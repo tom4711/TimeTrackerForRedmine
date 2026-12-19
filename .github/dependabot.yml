@@ -12,6 +12,12 @@ updates:
     labels:
       - dependencies
       - nuget
+    ignore:
+      # Avalonia.Headless.XUnit 12.2.x requires xunit.v3.extensibility.core < 4.0.
+      # Support for xunit v3 4.x is merged upstream (AvaloniaUI/Avalonia.Headless.Integrations)
+      # and expected in Avalonia.Headless.XUnit 12.3.0. Remove this rule after upgrading to it.
+      - dependency-name: "xunit.v3*"
+        update-types: ["version-update:semver-major"]
     groups:
       avalonia:
         patterns:
