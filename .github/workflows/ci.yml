@@ -41,8 +41,8 @@ jobs:
   ios:
     runs-on: macos-26
     env:
-      IOS_WORKLOAD_SET: 10.0.112        # contains Microsoft.NET.Sdk.iOS 26.5.10318
-      XCODE_APP: /Applications/Xcode_26.5.app
+      IOS_WORKLOAD_SET: 10.0.112  # contains Microsoft.NET.Sdk.iOS 26.5.10318
+      XCODE_APP: /Applications/Xcode_26.6.app  # 26.5.10318 requires Xcode 26.6
 
     steps:
       - name: Checkout
