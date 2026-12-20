@@ -29,3 +29,29 @@ jobs:
 
       - name: Test
         run: dotnet test EasyRedmineTool.slnx --no-build --configuration Release --verbosity normal
+
+  # Build check for the iOS head (not in the slnx because it needs macOS + Xcode).
+  # Simulator build only: no signing, no archive, no upload. Catches breaking
+  # Avalonia.iOS / iOS workload updates early.
+  ios:
+    runs-on: macos-26
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Show Xcode
+        run: xcodebuild -version
+
+      - name: Install iOS workload
+        run: dotnet workload install ios
+
+      - name: Build iOS (simulator, unsigned)
+        run: dotnet build src/EasyRedmineTool.iOS -c Debug -p:RuntimeIdentifier=iossimulator-arm64

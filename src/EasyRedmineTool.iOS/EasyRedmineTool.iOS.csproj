@@ -2,7 +2,8 @@
   <!--
     iOS head for the shared phone UI (EasyRedmineTool.Mobile).
     Needs macOS with Xcode and the workload: `dotnet workload install ios`.
-    Not part of EasyRedmineTool.slnx because CI builds on Linux; see docs/ios.md.
+    Not part of EasyRedmineTool.slnx because the main CI job builds on Linux; the separate `ios` CI job
+    builds it for the simulator on macOS. See docs/ios.md.
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
