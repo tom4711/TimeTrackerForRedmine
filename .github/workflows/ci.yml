@@ -69,4 +69,10 @@ jobs:
         run: dotnet workload install ios --version "$IOS_WORKLOAD_SET"
 
       - name: Build iOS (simulator, unsigned)
-        run: dotnet build src/EasyRedmineTool.iOS -c Debug -p:RuntimeIdentifier=iossimulator-arm64
+        # The runner has no signing identity. Entitlements force signing even for the
+        # simulator, so drop them and turn code signing off for this check.
+        run: >-
+          dotnet build src/EasyRedmineTool.iOS -c Debug
+          -p:RuntimeIdentifier=iossimulator-arm64
+          -p:EnableCodeSigning=false
+          -p:CodesignEntitlements=
