@@ -14,10 +14,12 @@ weiterhin nur in der Desktop-App.
 |---|---|---|
 | `src/EasyRedmineTool.Core` | API-Client, Services, ViewModels (gemeinsam mit Desktop) | jedem OS |
 | `src/EasyRedmineTool.Mobile` | Avalonia-Oberfläche fürs Handy (Tab-Leiste, Buchungsformular) | jedem OS, läuft in CI |
-| `src/EasyRedmineTool.iOS` | iOS-Einstieg, Keychain, Links öffnen, App-Icon | nur macOS mit Xcode |
+| `src/EasyRedmineTool.iOS` | iOS-Einstieg, Keychain, Links öffnen, App-Icon | nur macOS mit Xcode, eigener CI-Job |
 | `tests/EasyRedmineTool.Mobile.Tests` | Headless-Tests der Handy-Oberfläche | jedem OS |
 
-Das iOS-Projekt ist bewusst **nicht** in `EasyRedmineTool.slnx`, weil CI unter Linux baut und dort kein iOS-Workload existiert.
+Das iOS-Projekt ist bewusst **nicht** in `EasyRedmineTool.slnx`, weil der Haupt-CI-Job unter Linux baut und dort kein iOS-Workload existiert.
+Stattdessen baut der CI-Job `ios` (macOS-Runner) das Projekt bei jedem Push und PR für den Simulator, ohne Signieren, Archiv
+oder Upload. So fallen Updates von Avalonia.iOS oder dem iOS-Workload sofort auf.
 
 **API-Schlüssel:** liegt auf dem iPhone im Schlüsselbund (`AfterFirstUnlockThisDeviceOnly`), nicht in der
 Einstellungsdatei. Er wird nicht über iCloud synchronisiert und nicht auf ein neues Gerät übertragen; dort fragt die App
