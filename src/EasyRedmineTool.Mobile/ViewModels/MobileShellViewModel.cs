@@ -16,6 +16,7 @@ public enum MobileTab
 {
     Book,
     Today,
+    Week,
     Tickets,
     Settings
 }
@@ -31,7 +32,7 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
     private bool _disposed;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsBookTab), nameof(IsTodayTab), nameof(IsTicketsTab), nameof(IsSettingsTab), nameof(PageTitle))]
+    [NotifyPropertyChangedFor(nameof(IsBookTab), nameof(IsTodayTab), nameof(IsWeekTab), nameof(IsTicketsTab), nameof(IsSettingsTab), nameof(PageTitle))]
     private MobileTab selectedTab;
 
     [ObservableProperty]
@@ -42,11 +43,6 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
     [NotifyPropertyChangedFor(nameof(HasPersistenceWarning))]
     private string persistenceWarning = string.Empty;
 
-    /// <summary>The "today" tab shows either the day or the week overview.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PageTitle))]
-    private bool isWeekView;
-
     [ObservableProperty]
     private double dailyTargetHours = WorkTargets.DailyTargetHours(WorkTargets.DefaultWeeklyTargetHours);
 
@@ -55,12 +51,14 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
         TicketListViewModel ticketListViewModel,
         TimeEntriesViewModel timeEntriesViewModel,
         WeekOverviewViewModel weekOverviewViewModel,
+        RecentWeeksViewModel recentWeeksViewModel,
         IAppSettingsService appSettingsService)
     {
         Settings = settingsViewModel;
         Tickets = ticketListViewModel;
         TimeEntries = timeEntriesViewModel;
         Week = weekOverviewViewModel;
+        RecentWeeks = recentWeeksViewModel;
         _appSettingsService = appSettingsService;
 
         PersistenceWarning = _appSettingsService.LastPersistenceError ?? string.Empty;
@@ -81,9 +79,11 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
     public TicketListViewModel Tickets { get; }
     public TimeEntriesViewModel TimeEntries { get; }
     public WeekOverviewViewModel Week { get; }
+    public RecentWeeksViewModel RecentWeeks { get; }
 
     public bool IsBookTab => SelectedTab == MobileTab.Book;
     public bool IsTodayTab => SelectedTab == MobileTab.Today;
+    public bool IsWeekTab => SelectedTab == MobileTab.Week;
     public bool IsTicketsTab => SelectedTab == MobileTab.Tickets;
     public bool IsSettingsTab => SelectedTab == MobileTab.Settings;
     public bool IsListPageVisible => !IsDetailOpen;
@@ -92,7 +92,8 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
     public string PageTitle => IsDetailOpen ? UiText.Instance[TextKeys.ShellNavBookTime] : SelectedTab switch
     {
         MobileTab.Book => UiText.Instance[TextKeys.ShellTabBook],
-        MobileTab.Today => UiText.Instance[IsWeekView ? TextKeys.MobileWeekSegment : TextKeys.ShellTabToday],
+        MobileTab.Today => UiText.Instance[TextKeys.ShellTabToday],
+        MobileTab.Week => UiText.Instance[TextKeys.ShellTabWeek],
         MobileTab.Tickets => UiText.Instance[TextKeys.ShellNavTickets],
         _ => UiText.Instance[TextKeys.ShellNavSettings]
     };
@@ -132,22 +133,23 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
     {
         CloseDetail();
         _ = TimeEntries.ReloadTodayBookedHoursAsync();
-        if (IsWeekView) _ = Week.ReloadAsync();
         SelectedTab = MobileTab.Today;
-    }
-
-    [RelayCommand]
-    private void ShowDay()
-    {
-        IsWeekView = false;
-        _ = TimeEntries.ReloadTodayBookedHoursAsync();
     }
 
     [RelayCommand]
     private void ShowWeek()
     {
-        IsWeekView = true;
+        CloseDetail();
+        SelectedTab = MobileTab.Week;
+        _ = Week.ShowCurrentWeekAsync();
+        _ = RecentWeeks.ReloadAsync();
+    }
+
+    [RelayCommand]
+    private void RefreshWeek()
+    {
         _ = Week.ReloadAsync();
+        _ = RecentWeeks.ReloadAsync();
     }
 
     [RelayCommand]
@@ -199,7 +201,7 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
     {
         TimeEntries.OnAppResumed();
         _ = TimeEntries.ReloadTodayBookedHoursAsync();
-        if (IsWeekView && SelectedTab == MobileTab.Today) _ = Week.ReloadAsync();
+        if (IsWeekTab) RefreshWeek();
     }
 
     /// <summary>Called when the app goes to the background.</summary>
@@ -245,8 +247,11 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
         Tickets.ReloadSettings();
         TimeEntries.ClearFocusedIssue();
         TimeEntries.ReloadFavorites();
+        RecentWeeks.ResetForConnectionChange();
         _ = TimeEntries.ReloadTodayBookedHoursAsync();
         Week.Reset();
+        RecentWeeks.ResetForConnectionChange();
+        if (IsWeekTab) RefreshWeek();
     }
 
     private void OnDemoStarted(object? sender, EventArgs e)
@@ -259,6 +264,7 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
     {
         RefreshDailyTarget();
         Week.RefreshLocalized();
+        RecentWeeks.RefreshTargets();
     }
 
     private void RefreshDailyTarget() =>
@@ -317,6 +323,7 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
         Tickets.Dispose();
         TimeEntries.Dispose();
         Week.Dispose();
+        RecentWeeks.Dispose();
         GC.SuppressFinalize(this);
     }
 }
