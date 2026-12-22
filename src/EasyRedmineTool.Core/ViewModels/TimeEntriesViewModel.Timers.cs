@@ -29,6 +29,8 @@ public partial class TimeEntriesViewModel
             ActiveTimers.Add(new ActiveTimerViewModel(timer.IssueId, timer.Subject, timer.RunningSinceUtc.HasValue));
         }
 
+        if (RunningTimer is null) IsTimerReminderVisible = IsQuitQuestionVisible = false;
+        NotifyPrompt();
         TickTimers();
         foreach (var row in _rows.Values) row.NotifyTimer();
         OnPropertyChanged(nameof(HasActiveTimers));
@@ -38,6 +40,7 @@ public partial class TimeEntriesViewModel
     public void TickTimers()
     {
         var now = UtcNow;
+        if (IsTimerPromptVisible) OnPropertyChanged(nameof(PromptElapsedText));
         foreach (var item in ActiveTimers)
         {
             if (TimerFor(item.IssueId) is not { } timer) continue;

@@ -74,6 +74,7 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
 
         RefreshDailyTarget();
         ShowInitialTab();
+        TimeEntries.ShowTimerReminder();
     }
 
     public SettingsViewModel Settings { get; }
@@ -196,10 +197,13 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
     /// <summary>Called when the app returns to the foreground: "today" may have changed meanwhile.</summary>
     public void OnResumed()
     {
-        TimeEntries.TickTimers();
+        TimeEntries.OnAppResumed();
         _ = TimeEntries.ReloadTodayBookedHoursAsync();
         if (IsWeekView && SelectedTab == MobileTab.Today) _ = Week.ReloadAsync();
     }
+
+    /// <summary>Called when the app goes to the background.</summary>
+    public void OnSuspended() => TimeEntries.MarkAppClosed();
 
     private void ShowInitialTab()
     {

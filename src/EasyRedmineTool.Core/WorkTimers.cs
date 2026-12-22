@@ -33,11 +33,22 @@ public static class WorkTimers
         }
 
         own.RunningSinceUtc ??= nowUtc;
+        own.AppClosedUtc = null;
     }
 
     public static void Pause(List<WorkTimerState> timers, int issueId, DateTime nowUtc)
     {
         if (timers.FirstOrDefault(timer => timer.IssueId == issueId) is { } timer) Pause(timer, nowUtc);
+    }
+
+    public static void MarkClosed(List<WorkTimerState> timers, DateTime nowUtc)
+    {
+        foreach (var timer in timers.Where(timer => timer.RunningSinceUtc.HasValue)) timer.AppClosedUtc = nowUtc;
+    }
+
+    public static void ClearClosed(List<WorkTimerState> timers)
+    {
+        foreach (var timer in timers) timer.AppClosedUtc = null;
     }
 
     public static void Discard(List<WorkTimerState> timers, int issueId) =>
@@ -68,5 +79,6 @@ public static class WorkTimers
         if (timer.RunningSinceUtc is null) return;
         timer.AccumulatedSeconds = Elapsed(timer, nowUtc).TotalSeconds;
         timer.RunningSinceUtc = null;
+        timer.AppClosedUtc = null;
     }
 }

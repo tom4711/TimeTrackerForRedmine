@@ -189,6 +189,41 @@ public sealed class MobileShellTests
     }
 
     [AvaloniaFact]
+    public async Task Start_with_a_running_timer_asks_what_to_do_with_it()
+    {
+        UiLanguages.Use("de");
+        var (shell, _, settings) = ShellFactory.Create(timer: new()
+        {
+            IssueId = 4802, Subject = "Wöchentliches Team-Meeting",
+            RunningSinceUtc = DateTime.UtcNow.AddHours(-15), AppClosedUtc = DateTime.UtcNow.AddHours(-14)
+        });
+        using (shell)
+        {
+            var view = new MainView { DataContext = shell };
+            var window = CreatePhoneWindow(view);
+            window.Show();
+            try
+            {
+                await SettleAsync(window);
+                Assert.True(shell.TimeEntries.IsTimerReminderVisible);
+                AssertVisible<TimerPromptView>(view);
+                Capture(window, "timer-nachfrage");
+
+                shell.TimeEntries.PauseReminderTimerAtCloseCommand.Execute(null);
+                await SettleAsync(window);
+
+                Assert.False(shell.TimeEntries.IsTimerPromptVisible);
+                Assert.Equal("1:00:00", Assert.Single(shell.TimeEntries.ActiveTimers).ElapsedText);
+                Assert.Null(Assert.Single(settings.Load().WorkTimers).RunningSinceUtc);
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+    }
+
+    [AvaloniaFact]
     public async Task Hours_placeholder_on_booking_page_follows_the_active_language()
     {
         var culture = System.Globalization.CultureInfo.CurrentCulture;

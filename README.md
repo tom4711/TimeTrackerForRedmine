@@ -54,7 +54,7 @@ Aufbau und TestFlight: [docs/ios.md](docs/ios.md).
 | **Ticketliste** | Offene und kürzlich gebuchte Tickets laden, nach ID ergänzen, in Redmine öffnen |
 | **Favoriten** | Häufig genutzte Tickets markieren. Sie bleiben sichtbar, auch wenn die Liste mit einem anderen Zeitfilter neu geladen wird |
 | **Zeit buchen** | Stunden, Aktivität, Datum und Kommentar buchen. Am gewählten Tag siehst du die schon gebuchten Tickets und Stunden; der Tag bleibt beim Wechsel des Tickets. „Heute gebucht“ in der Seitenleiste kommt aus Redmine |
-| **Arbeitstimer** | Pro Ticket starten, pausieren und die gemessene Zeit in die Buchung übernehmen. Höchstens ein Timer läuft; er zählt auch bei geschlossener App weiter (Desktop und iPhone) |
+| **Arbeitstimer** | Pro Ticket starten, pausieren und die gemessene Zeit in die Buchung übernehmen. Höchstens ein Timer läuft; er zählt auch bei geschlossener App weiter. Damit er nicht vergessen wird, fragt die App beim Start nach (Desktop auch beim Beenden); das iPhone zusätzlich nach mehr als vier Stunden im Hintergrund (Desktop und iPhone) |
 | **Serienbuchung** | Mehrere Tage rückwirkend auf ein Ticket buchen, mit Kalender-Vorschau und Konflikterkennung (Desktop) |
 | **Auswertung** | Quartalsübersicht nach Kalenderwochen mit Wochenziel-Linie, Kennzahlen und Stunden pro Ticket (Desktop) |
 | **Sprache** | Deutsch und Englisch. Datum und Stunden folgen der gewählten Sprache |
