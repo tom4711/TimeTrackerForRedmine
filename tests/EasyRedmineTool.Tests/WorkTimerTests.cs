@@ -140,6 +140,78 @@ public class WorkTimerTests
     }
 
     [Fact]
+    public void Forgotten_timer_can_be_stopped_at_the_time_the_app_was_closed()
+    {
+        var (vm, settings, _, clock) = Create();
+        using var _vm = vm;
+        vm.FavoriteRows[0].StartTimerCommand.Execute(null);
+        clock.Advance(TimeSpan.FromMinutes(20));
+        vm.MarkAppClosed();
+        clock.Advance(TimeSpan.FromHours(14));
+
+        vm.ShowTimerReminder();
+
+        Assert.True(vm.IsTimerReminderVisible);
+        Assert.Equal("14:20:00", vm.PromptElapsedText);
+        Assert.Equal("Nur bis zum Schließen zählen (0:20:00)", vm.StopAtCloseLabel);
+        // An unanswered question is not overwritten by leaving the app again.
+        vm.MarkAppClosed();
+        vm.PauseReminderTimerAtCloseCommand.Execute(null);
+
+        Assert.False(vm.IsTimerPromptVisible);
+        var timer = Assert.Single(settings.Value.WorkTimers);
+        Assert.Null(timer.RunningSinceUtc);
+        Assert.Equal(1200, timer.AccumulatedSeconds);
+    }
+
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(5, true)]
+    public void Coming_back_to_the_app_asks_only_after_a_long_absence(int hours, bool asks)
+    {
+        var (vm, _, _, clock) = Create();
+        using var _vm = vm;
+        vm.FavoriteRows[0].StartTimerCommand.Execute(null);
+        vm.MarkAppClosed();
+        clock.Advance(TimeSpan.FromHours(hours));
+
+        vm.OnAppResumed();
+
+        Assert.Equal(asks, vm.IsTimerReminderVisible);
+        Assert.True(vm.FavoriteRows[0].IsTimerRunning);
+    }
+
+    [Fact]
+    public void Quitting_asks_and_can_pause_keep_or_cancel()
+    {
+        var (vm, settings, _, clock) = Create();
+        using var _vm = vm;
+        var quits = 0;
+        vm.QuitConfirmed += (_, _) => quits++;
+        Assert.False(vm.ShouldAskBeforeQuit);
+        vm.FavoriteRows[0].StartTimerCommand.Execute(null);
+        clock.Advance(TimeSpan.FromMinutes(10));
+
+        vm.AskBeforeQuit();
+        Assert.True(vm.IsQuitQuestionVisible);
+        vm.CancelQuitCommand.Execute(null);
+        Assert.Equal(0, quits);
+        Assert.Null(settings.Value.WorkTimers[0].AppClosedUtc);
+
+        vm.AskBeforeQuit();
+        vm.KeepAndQuitCommand.Execute(null);
+        Assert.Equal(1, quits);
+        Assert.NotNull(settings.Value.WorkTimers[0].RunningSinceUtc);
+        Assert.NotNull(settings.Value.WorkTimers[0].AppClosedUtc);
+
+        vm.AskBeforeQuit();
+        vm.PauseAndQuitCommand.Execute(null);
+        Assert.Equal(2, quits);
+        Assert.Null(settings.Value.WorkTimers[0].RunningSinceUtc);
+        Assert.False(vm.ShouldAskBeforeQuit);
+    }
+
+    [Fact]
     public async Task Timers_survive_a_restart_and_are_dropped_with_the_connection()
     {
         var directory = Directory.CreateTempSubdirectory().FullName;

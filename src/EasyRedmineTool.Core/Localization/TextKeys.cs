@@ -102,6 +102,12 @@ public static class TextKeys
     public const string TimerRunning = "timer.running";
     public const string TimerPaused = "timer.paused";
     public const string TimerList = "timer.list";
+    public const string TimerPromptTitle = "timer.prompt.title";
+    public const string TimerPromptKeep = "timer.prompt.keep";
+    public const string TimerPromptPause = "timer.prompt.pause";
+    public const string TimerPromptPauseAtClose = "timer.prompt.pauseAtClose";
+    public const string TimerQuitPause = "timer.quit.pause";
+    public const string TimerQuitKeep = "timer.quit.keep";
     public const string MobileWeekSegment = "mobile.week.segment";
     public const string MobileWeekPrevious = "mobile.week.previous";
     public const string MobileWeekNext = "mobile.week.next";

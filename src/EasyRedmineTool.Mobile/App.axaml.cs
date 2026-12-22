@@ -40,7 +40,11 @@ public partial class App : Application
         if (TryGetFeature(typeof(IActivatableLifetime)) is IActivatableLifetime activatable)
         {
             activatable.Activated += (_, _) => CurrentShell()?.OnResumed();
-            activatable.Deactivated += (_, _) => _ = FlushQuietlyAsync();
+            activatable.Deactivated += (_, _) =>
+            {
+                CurrentShell()?.OnSuspended();
+                _ = FlushQuietlyAsync();
+            };
         }
 
         base.OnFrameworkInitializationCompleted();

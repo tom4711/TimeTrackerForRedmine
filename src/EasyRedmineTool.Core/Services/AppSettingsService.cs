@@ -591,7 +591,8 @@ public sealed partial class AppSettingsService : IAppSettingsService
         (timers ?? []).Select(t => new WorkTimerState
         {
             IssueId = t.IssueId, Subject = t.Subject ?? string.Empty, ProjectId = t.ProjectId, ProjectName = t.ProjectName,
-            AccumulatedSeconds = t.AccumulatedSeconds, RunningSinceUtc = t.RunningSinceUtc
+            AccumulatedSeconds = t.AccumulatedSeconds, RunningSinceUtc = t.RunningSinceUtc,
+            AppClosedUtc = t.AppClosedUtc
         }).ToList();
 
     private static NamedEntityDto? CloneEntity(NamedEntityDto? entity) => entity is null ? null : new() { Id = entity.Id, Name = entity.Name };

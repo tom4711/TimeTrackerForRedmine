@@ -16,7 +16,8 @@
         Background="{DynamicResource AppPageBackgroundBrush}"
         Title="{Binding WindowTitle}">
 
-  <Grid ColumnDefinitions="232,*">
+  <Panel>
+  <Grid ColumnDefinitions="232,*" IsEnabled="{Binding !TimeEntriesViewModel.IsTimerPromptVisible}">
     <!-- Sidebar -->
     <Border Grid.Column="0"
             Background="{DynamicResource AppSidebarBackgroundBrush}"
@@ -235,5 +236,7 @@
       </Panel>
     </Grid>
   </Grid>
+  <views:TimerPromptView DataContext="{Binding TimeEntriesViewModel}" />
+  </Panel>
 
 </Window>

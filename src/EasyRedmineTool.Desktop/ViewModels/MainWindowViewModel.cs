@@ -108,6 +108,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
 
         ApplyThemeFromSettings();
         ShowInitialView();
+        TimeEntriesViewModel.ShowTimerReminder();
         _ = CheckForUpdatesOnStartupAsync();
     }
 

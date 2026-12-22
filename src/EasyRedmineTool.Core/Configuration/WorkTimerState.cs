@@ -16,4 +16,7 @@ public sealed class WorkTimerState
 
     /// <summary>Start of the current stretch; null while paused.</summary>
     public DateTime? RunningSinceUtc { get; set; }
+
+    /// <summary>When the app was last left while this timer ran; offered as the stop time if it was forgotten.</summary>
+    public DateTime? AppClosedUtc { get; set; }
 }
