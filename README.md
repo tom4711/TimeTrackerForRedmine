@@ -39,7 +39,7 @@ Basis-URL und API-Schlüssel hinterlegen und Verbindung testen, dazu Wochenziel 
 ![Einstellungen](docs/screenshots/settings.png)
 
 ### iPhone
-Dieselbe Buchung für unterwegs: Favoriten, heutige Einträge, Tickets und Einstellungen, inklusive Sprache. Serienbuchung und Auswertung gibt es in der Desktop-App. Der API-Schlüssel liegt im Schlüsselbund.
+Dieselbe Buchung für unterwegs: Favoriten, heutige Einträge, Wochenübersicht, Tickets und Einstellungen, inklusive Sprache. Serienbuchung und Quartalsauswertung gibt es in der Desktop-App. Der API-Schlüssel liegt im Schlüsselbund.
 
 [![Laden im App Store](https://tools.applemediaservices.com/api/badges/download-on-the-app-store/black/de-de?size=250x83)](https://apps.apple.com/de/app/time-tracker-for-redmine/id6841851429)
 

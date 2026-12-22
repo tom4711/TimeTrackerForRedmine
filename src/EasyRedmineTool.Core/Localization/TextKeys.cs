@@ -92,6 +92,10 @@ public static class TextKeys
     public const string ShellTabBook = "shell.tab.book";
     public const string ShellTabToday = "shell.tab.today";
     public const string ShellProgressLabel = "shell.progress.label";
+    public const string MobileWeekSegment = "mobile.week.segment";
+    public const string MobileWeekPrevious = "mobile.week.previous";
+    public const string MobileWeekNext = "mobile.week.next";
+    public const string MobileWeekEmpty = "mobile.week.empty";
     public const string TicketsTitle = "tickets.title";
     public const string TicketsIdPlaceholder = "tickets.idPlaceholder";
     public const string TicketsIdAutomation = "tickets.idAutomation";
