@@ -125,6 +125,52 @@
             </TextBox>
           </StackPanel>
 
+          <StackPanel Spacing="8">
+            <Button Classes="secondary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                    IsVisible="{Binding !HasTimer}"
+                    Command="{Binding StartTimerCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <mi:MaterialIcon Kind="Play" Width="18" Height="18" />
+                <TextBlock Text="{Binding [timer.start], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+              </StackPanel>
+            </Button>
+            <Border Classes="card" Padding="14" IsVisible="{Binding HasTimer}">
+              <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Grid.Column="0">
+                    <TextBlock FontSize="28" FontWeight="Bold" Text="{Binding TimerElapsedText}" />
+                    <TextBlock Classes="caption" IsVisible="{Binding IsTimerRunning}" Text="{Binding [timer.running], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+                    <TextBlock Classes="caption" IsVisible="{Binding IsTimerPaused}" Text="{Binding [timer.paused], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+                  </StackPanel>
+                  <Button Grid.Column="1" Classes="ghost icon-button" VerticalAlignment="Top"
+                          AutomationProperties.Name="{Binding [timer.discard], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
+                          Command="{Binding RequestDiscardTimerCommand}">
+                    <mi:MaterialIcon Kind="DeleteOutline" />
+                  </Button>
+                </Grid>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                  <Button Grid.Column="0" Classes="secondary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                          IsVisible="{Binding IsTimerRunning}" Command="{Binding PauseTimerCommand}" Content="{Binding [timer.pause], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+                  <Button Grid.Column="0" Classes="secondary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                          IsVisible="{Binding IsTimerPaused}" Command="{Binding StartTimerCommand}" Content="{Binding [timer.resume], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+                  <Button Grid.Column="1" Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                          Command="{Binding TakeOverTimerCommand}" Content="{Binding [timer.takeOver], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+                </Grid>
+                <Border Classes="notice" IsVisible="{Binding IsTimerDiscardConfirmationVisible}">
+                  <StackPanel Spacing="10">
+                    <TextBlock Text="{Binding [timer.discardConfirm], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" TextWrapping="Wrap" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                      <Button Grid.Column="0" Classes="secondary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                              Command="{Binding CancelDiscardTimerCommand}" Content="{Binding [booking.cancel], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+                      <Button Grid.Column="1" Classes="destructive" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                              Command="{Binding DiscardTimerCommand}" Content="{Binding [timer.discardAction], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+                    </Grid>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
           <StackPanel Spacing="6">
             <TextBlock Classes="form-label" Text="{Binding [booking.activity], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
             <ComboBox HorizontalAlignment="Stretch"

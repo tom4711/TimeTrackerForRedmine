@@ -94,6 +94,7 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
         _timeEntryService = timeEntryService;
         var settings = _appSettingsService.Load();
         _connectionIdentity = ConnectionIdentity.Get(settings.BaseUrl, settings.ApiKey);
+        RefreshTimers();
     }
 
     public string TodayBookedHoursDisplay => UiFormats.Hours(TodayBookedHours);
@@ -222,9 +223,14 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
         var identity = SynchronizeConnection(settings);
         _rowLoadCts ??= new CancellationTokenSource();
         var favorites = settings.FavoriteTicketIds.ToHashSet();
-        var tickets = (ShowFavoritesOnly
+        var listed = (ShowFavoritesOnly
                 ? settings.CachedTickets.Where(t => favorites.Contains(t.Id))
                 : settings.CachedTickets)
+            .ToList();
+        var listedIds = listed.Select(t => t.Id).ToHashSet();
+        var timed = settings.WorkTimers.Where(timer => !listedIds.Contains(timer.IssueId))
+            .Select(timer => settings.CachedTickets.FirstOrDefault(t => t.Id == timer.IssueId) ?? TicketOf(timer));
+        var tickets = listed.Concat(timed)
             .OrderByDescending(t => t.LastTimeEntryOn.HasValue)
             .ThenByDescending(t => t.LastTimeEntryOn)
             .ThenBy(t => t.Id).ToList();
@@ -241,6 +247,7 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
         }
 
         ApplyFavoriteFilter();
+        RefreshTimers();
 
         if (FavoriteRows.Count == 0)
         {
@@ -299,6 +306,7 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
             FocusedIssueId = null;
             OnPropertyChanged(nameof(HasTodayTimeEntries));
             OnPropertyChanged(nameof(TodayEntriesSummary));
+            RefreshTimers();
         }
         return identity;
     }
@@ -390,7 +398,8 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
     public void PrepareForIssue(int issueId)
     {
         var settings = _appSettingsService.Load();
-        var ticket = settings.CachedTickets.FirstOrDefault(t => t.Id == issueId);
+        var ticket = settings.CachedTickets.FirstOrDefault(t => t.Id == issueId)
+            ?? (settings.WorkTimers.FirstOrDefault(timer => timer.IssueId == issueId) is { } timer ? TicketOf(timer) : null);
 
         if (ticket is null)
         {

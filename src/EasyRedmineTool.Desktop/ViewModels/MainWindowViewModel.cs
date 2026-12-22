@@ -108,6 +108,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
 
         ApplyThemeFromSettings();
         ShowInitialView();
+        TimeEntriesViewModel.ShowTimerReminder();
         _ = CheckForUpdatesOnStartupAsync();
     }
 
@@ -262,6 +263,14 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         TimeEntriesViewModel.ClearFocusedIssue();
         TimeEntriesViewModel.ShowFavoritesOnly = true;
         TimeEntriesViewModel.ReloadFavorites();
+        _ = TimeEntriesViewModel.ReloadTodayBookedHoursAsync();
+        ShowTimeEntries();
+    }
+
+    [RelayCommand]
+    private void OpenTimer(int issueId)
+    {
+        TimeEntriesViewModel.SelectTimerTicket(issueId);
         _ = TimeEntriesViewModel.ReloadTodayBookedHoursAsync();
         ShowTimeEntries();
     }

@@ -391,6 +391,7 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
 
         var submittedDate = SpentOn.Value;
         var submittedComments = Comments;
+        var submittedTimerTime = _takenTimerTime;
         var submittedFields = CustomFields.Select(field => new TimeEntryCustomFieldRowViewModel(
             field.Id, field.Name, field.IsRequired, field.HasPossibleValues, field.PossibleValues.ToList(), field.Value)).ToList();
         try
@@ -426,6 +427,7 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
             if (result.Success)
             {
                 if (Comments == submittedComments) Comments = string.Empty;
+                ConsumeTakenTimerTime(submittedTimerTime);
                 try
                 {
                     TimeEntryCustomFieldSupport.SaveDefaults(_appSettingsService, submittedFields);

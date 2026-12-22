@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using EasyRedmineTool.Core;
 using EasyRedmineTool.Core.Localization;
+using EasyRedmineTool.Core.ViewModels;
 using EasyRedmineTool.Core.Models.TimeEntries;
 using EasyRedmineTool.Mobile.ViewModels;
 using EasyRedmineTool.Mobile.Views;
@@ -94,6 +95,129 @@ public sealed class MobileShellTests
             finally
             {
                 UiLanguages.Use("de");
+                window.Close();
+            }
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Today_tab_switches_to_the_week_overview()
+    {
+        UiLanguages.Use("de");
+        var (shell, timeEntries, _) = ShellFactory.Create();
+        var monday = BookingWeek.MondayOf(DateTime.Today);
+        void Add(int id, int issue, double hours, DateTime date) => timeEntries.Today.Add(new TimeEntryDto
+        {
+            Id = id, Issue_Id = issue, Hours = hours, Spent_On = RedmineDates.FormatSpentOn(date)
+        });
+        Add(1, 4711, 6.5, monday);
+        Add(2, 4802, 1.5, monday);
+        Add(3, 4920, 7, monday.AddDays(1));
+        Add(4, 4711, 4.25, monday.AddDays(2));
+        Add(5, 4711, 8, monday.AddDays(-7));
+
+        using (shell)
+        {
+            var view = new MainView { DataContext = shell };
+            var window = CreatePhoneWindow(view);
+            window.Show();
+            try
+            {
+                shell.ShowTodayCommand.Execute(null);
+                shell.ShowWeekCommand.Execute(null);
+                await SettleAsync(window);
+
+                Assert.Equal("Woche", shell.PageTitle);
+                AssertVisible<WeekView>(view);
+                Assert.Equal("19,25 h von 40 h", shell.Week.TotalLabel);
+                Assert.Equal(3, shell.Week.Tickets.Count);
+                Capture(window, "woche");
+
+                await shell.Week.ShowPreviousWeekCommand.ExecuteAsync(null);
+                Assert.Equal("8 h von 40 h", shell.Week.TotalLabel);
+
+                shell.ShowDayCommand.Execute(null);
+                await SettleAsync(window);
+                Assert.Equal("Heute", shell.PageTitle);
+                Assert.DoesNotContain(view.GetVisualDescendants().OfType<WeekView>(), week => week.IsEffectivelyVisible);
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Timer_is_shown_on_every_page_and_leads_back_to_its_ticket()
+    {
+        UiLanguages.Use("de");
+        var (shell, _, _) = ShellFactory.Create();
+        using (shell)
+        {
+            var view = new MainView { DataContext = shell };
+            var window = CreatePhoneWindow(view);
+            window.Show();
+            try
+            {
+                shell.OpenRowCommand.Execute(shell.TimeEntries.FilteredFavoriteRows.Single(row => row.Ticket.Id == 4802));
+                await SettleAsync(window);
+                shell.TimeEntries.SelectedRow!.StartTimerCommand.Execute(null);
+                await SettleAsync(window);
+                Assert.True(shell.TimeEntries.SelectedRow.IsTimerRunning);
+                Capture(window, "timer-buchen");
+
+                shell.CloseDetailCommand.Execute(null);
+                shell.ShowSettingsCommand.Execute(null);
+                await SettleAsync(window);
+                Assert.Contains(view.GetVisualDescendants().OfType<TextBlock>(),
+                    block => block.IsEffectivelyVisible && block.Text == shell.TimeEntries.ActiveTimers[0].ElapsedText);
+                shell.ShowTodayCommand.Execute(null);
+                await SettleAsync(window);
+                Capture(window, "timer-leiste");
+
+                shell.OpenTimerCommand.Execute(4802);
+                await SettleAsync(window);
+                Assert.True(shell.IsDetailOpen);
+                Assert.Equal(4802, shell.TimeEntries.SelectedRow!.Ticket.Id);
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Start_with_a_running_timer_asks_what_to_do_with_it()
+    {
+        UiLanguages.Use("de");
+        var (shell, _, settings) = ShellFactory.Create(timer: new()
+        {
+            IssueId = 4802, Subject = "Wöchentliches Team-Meeting",
+            RunningSinceUtc = DateTime.UtcNow.AddHours(-15), AppClosedUtc = DateTime.UtcNow.AddHours(-14)
+        });
+        using (shell)
+        {
+            var view = new MainView { DataContext = shell };
+            var window = CreatePhoneWindow(view);
+            window.Show();
+            try
+            {
+                await SettleAsync(window);
+                Assert.True(shell.TimeEntries.IsTimerReminderVisible);
+                AssertVisible<TimerPromptView>(view);
+                Capture(window, "timer-nachfrage");
+
+                shell.TimeEntries.PauseReminderTimerAtCloseCommand.Execute(null);
+                await SettleAsync(window);
+
+                Assert.False(shell.TimeEntries.IsTimerPromptVisible);
+                Assert.Equal("1:00:00", Assert.Single(shell.TimeEntries.ActiveTimers).ElapsedText);
+                Assert.Null(Assert.Single(settings.Load().WorkTimers).RunningSinceUtc);
+            }
+            finally
+            {
                 window.Close();
             }
         }

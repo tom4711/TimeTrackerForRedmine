@@ -3,12 +3,29 @@
              xmlns:vm="using:EasyRedmineTool.Mobile.ViewModels"
              xmlns:core="using:EasyRedmineTool.Core.ViewModels"
              xmlns:loc="using:EasyRedmineTool.Core.Localization"
+             xmlns:views="using:EasyRedmineTool.Mobile.Views"
              xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              x:Class="EasyRedmineTool.Mobile.Views.TodayView"
              x:DataType="vm:MobileShellViewModel">
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
     <Border Classes="page">
       <StackPanel Spacing="16">
+        <Border Classes="filter-segment-group">
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="2">
+            <Button Grid.Column="0" Classes="filter-segment" HorizontalAlignment="Stretch"
+                    Classes.active="{Binding !IsWeekView}"
+                    Content="{Binding [shell.tab.today], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
+                    Command="{Binding ShowDayCommand}" />
+            <Button Grid.Column="1" Classes="filter-segment" HorizontalAlignment="Stretch"
+                    Classes.active="{Binding IsWeekView}"
+                    Content="{Binding [mobile.week.segment], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
+                    Command="{Binding ShowWeekCommand}" />
+          </Grid>
+        </Border>
+
+        <views:WeekView DataContext="{Binding Week}" IsVisible="{Binding $parent[ScrollViewer].((vm:MobileShellViewModel)DataContext).IsWeekView}" />
+
+        <StackPanel Spacing="16" IsVisible="{Binding !IsWeekView}">
         <Border Classes="card" Padding="16">
           <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
             <TextBlock Grid.Row="0" Grid.Column="0" Classes="card-title" Text="{Binding [booking.todayBooked], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
@@ -115,6 +132,7 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </Border>
+        </StackPanel>
       </StackPanel>
     </Border>
   </ScrollViewer>

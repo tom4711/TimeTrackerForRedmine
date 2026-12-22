@@ -39,6 +39,7 @@ public static class MobileServiceCollectionExtensions
         services.AddTransient<SettingsViewModel>();
         services.AddTransient<TicketListViewModel>();
         services.AddTransient<TimeEntriesViewModel>();
+        services.AddTransient<WeekOverviewViewModel>();
         services.AddTransient<MobileShellViewModel>();
 
         return services;
