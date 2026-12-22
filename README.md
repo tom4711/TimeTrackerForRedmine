@@ -98,7 +98,7 @@ Alle Einstellungen liegen **nur im Benutzerverzeichnis** — nicht neben der Anw
 Gespeichert werden u. a.:
 
 - Basis-URL der Redmine-Instanz
-- API-Schlüssel
+- API-Schlüssel (nur unter Linux; auf macOS, Windows und iPhone im geschützten Speicher des Systems)
 - Hell/Dunkel-Modus (`IsDarkMode`) und Oberflächensprache — bleiben über Neustarts erhalten
 - Zwischengespeicherte Ticketliste
 - Favoriten und Vorlage für den letzten Zeiteintrag
@@ -113,7 +113,8 @@ Bei beschädigten oder unlesbaren Einstellungen bleiben die Originaldateien erha
 
 ## Sicherheit
 
-- Der API-Schlüssel wird **unverschlüsselt** in `settings.json` abgelegt.
+- **macOS und iPhone:** Der API-Schlüssel liegt im Schlüsselbund, **Windows:** in der Anmeldeinformationsverwaltung. Ein vorhandener Klartext-Schlüssel wird beim ersten Start automatisch dorthin verschoben.
+- **Linux:** Der API-Schlüssel wird **unverschlüsselt** in `settings.json` abgelegt.
 - Die Datei gehört nur in dein Benutzerprofil — **nicht** in Cloud-Sync-Ordner oder Git.
 - Verwende einen persönlichen Schlüssel mit den **minimal nötigen Rechten**.
 - Nach Deinstallation bleibt `settings.json` erhalten, bis du sie manuell löschst.

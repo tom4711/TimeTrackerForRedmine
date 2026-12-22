@@ -34,8 +34,12 @@ public sealed partial class AppSettingsService : IAppSettingsService
     private readonly Dictionary<string, TicketRevisionHistory> _committedRevisions = new();
 
     public AppSettingsService(ILogger<AppSettingsService> logger)
-        : this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            AppConstants.SettingsAppName, AppConstants.SettingsFileName), logger) { }
+        : this(DefaultSettingsFilePath, logger) { }
+
+    /// <summary>Settings file in the user's application data folder (desktop).</summary>
+    public static string DefaultSettingsFilePath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        AppConstants.SettingsAppName, AppConstants.SettingsFileName);
 
     internal AppSettingsService(string settingsFilePath, ILogger<AppSettingsService> logger)
         : this(settingsFilePath, logger, secretStore: null) { }
