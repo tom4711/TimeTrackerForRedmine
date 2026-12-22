@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using EasyRedmineTool.Core;
 using EasyRedmineTool.Core.Localization;
+using EasyRedmineTool.Core.ViewModels;
 using EasyRedmineTool.Core.Models.TimeEntries;
 using EasyRedmineTool.Mobile.ViewModels;
 using EasyRedmineTool.Mobile.Views;
@@ -94,6 +95,54 @@ public sealed class MobileShellTests
             finally
             {
                 UiLanguages.Use("de");
+                window.Close();
+            }
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Today_tab_switches_to_the_week_overview()
+    {
+        UiLanguages.Use("de");
+        var (shell, timeEntries, _) = ShellFactory.Create();
+        var monday = BookingWeek.MondayOf(DateTime.Today);
+        void Add(int id, int issue, double hours, DateTime date) => timeEntries.Today.Add(new TimeEntryDto
+        {
+            Id = id, Issue_Id = issue, Hours = hours, Spent_On = RedmineDates.FormatSpentOn(date)
+        });
+        Add(1, 4711, 6.5, monday);
+        Add(2, 4802, 1.5, monday);
+        Add(3, 4920, 7, monday.AddDays(1));
+        Add(4, 4711, 4.25, monday.AddDays(2));
+        Add(5, 4711, 8, monday.AddDays(-7));
+
+        using (shell)
+        {
+            var view = new MainView { DataContext = shell };
+            var window = CreatePhoneWindow(view);
+            window.Show();
+            try
+            {
+                shell.ShowTodayCommand.Execute(null);
+                shell.ShowWeekCommand.Execute(null);
+                await SettleAsync(window);
+
+                Assert.Equal("Woche", shell.PageTitle);
+                AssertVisible<WeekView>(view);
+                Assert.Equal("19,25 h von 40 h", shell.Week.TotalLabel);
+                Assert.Equal(3, shell.Week.Tickets.Count);
+                Capture(window, "woche");
+
+                await shell.Week.ShowPreviousWeekCommand.ExecuteAsync(null);
+                Assert.Equal("8 h von 40 h", shell.Week.TotalLabel);
+
+                shell.ShowDayCommand.Execute(null);
+                await SettleAsync(window);
+                Assert.Equal("Heute", shell.PageTitle);
+                Assert.DoesNotContain(view.GetVisualDescendants().OfType<WeekView>(), week => week.IsEffectivelyVisible);
+            }
+            finally
+            {
                 window.Close();
             }
         }

@@ -42,6 +42,11 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
     [NotifyPropertyChangedFor(nameof(HasPersistenceWarning))]
     private string persistenceWarning = string.Empty;
 
+    /// <summary>The "today" tab shows either the day or the week overview.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PageTitle))]
+    private bool isWeekView;
+
     [ObservableProperty]
     private double dailyTargetHours = WorkTargets.DailyTargetHours(WorkTargets.DefaultWeeklyTargetHours);
 
@@ -49,11 +54,13 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
         SettingsViewModel settingsViewModel,
         TicketListViewModel ticketListViewModel,
         TimeEntriesViewModel timeEntriesViewModel,
+        WeekOverviewViewModel weekOverviewViewModel,
         IAppSettingsService appSettingsService)
     {
         Settings = settingsViewModel;
         Tickets = ticketListViewModel;
         TimeEntries = timeEntriesViewModel;
+        Week = weekOverviewViewModel;
         _appSettingsService = appSettingsService;
 
         PersistenceWarning = _appSettingsService.LastPersistenceError ?? string.Empty;
@@ -72,6 +79,7 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
     public SettingsViewModel Settings { get; }
     public TicketListViewModel Tickets { get; }
     public TimeEntriesViewModel TimeEntries { get; }
+    public WeekOverviewViewModel Week { get; }
 
     public bool IsBookTab => SelectedTab == MobileTab.Book;
     public bool IsTodayTab => SelectedTab == MobileTab.Today;
@@ -83,7 +91,7 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
     public string PageTitle => IsDetailOpen ? UiText.Instance[TextKeys.ShellNavBookTime] : SelectedTab switch
     {
         MobileTab.Book => UiText.Instance[TextKeys.ShellTabBook],
-        MobileTab.Today => UiText.Instance[TextKeys.ShellTabToday],
+        MobileTab.Today => UiText.Instance[IsWeekView ? TextKeys.MobileWeekSegment : TextKeys.ShellTabToday],
         MobileTab.Tickets => UiText.Instance[TextKeys.ShellNavTickets],
         _ => UiText.Instance[TextKeys.ShellNavSettings]
     };
@@ -123,7 +131,22 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
     {
         CloseDetail();
         _ = TimeEntries.ReloadTodayBookedHoursAsync();
+        if (IsWeekView) _ = Week.ReloadAsync();
         SelectedTab = MobileTab.Today;
+    }
+
+    [RelayCommand]
+    private void ShowDay()
+    {
+        IsWeekView = false;
+        _ = TimeEntries.ReloadTodayBookedHoursAsync();
+    }
+
+    [RelayCommand]
+    private void ShowWeek()
+    {
+        IsWeekView = true;
+        _ = Week.ReloadAsync();
     }
 
     [RelayCommand]
@@ -162,7 +185,11 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
     }
 
     /// <summary>Called when the app returns to the foreground: "today" may have changed meanwhile.</summary>
-    public void OnResumed() => _ = TimeEntries.ReloadTodayBookedHoursAsync();
+    public void OnResumed()
+    {
+        _ = TimeEntries.ReloadTodayBookedHoursAsync();
+        if (IsWeekView && SelectedTab == MobileTab.Today) _ = Week.ReloadAsync();
+    }
 
     private void ShowInitialTab()
     {
@@ -205,6 +232,7 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
         TimeEntries.ClearFocusedIssue();
         TimeEntries.ReloadFavorites();
         _ = TimeEntries.ReloadTodayBookedHoursAsync();
+        Week.Reset();
     }
 
     private void OnDemoStarted(object? sender, EventArgs e)
@@ -213,7 +241,11 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
         _ = Tickets.LoadTicketsCommand.ExecuteAsync(null);
     }
 
-    private void OnWorkPreferencesChanged(object? sender, EventArgs e) => RefreshDailyTarget();
+    private void OnWorkPreferencesChanged(object? sender, EventArgs e)
+    {
+        RefreshDailyTarget();
+        Week.RefreshLocalized();
+    }
 
     private void RefreshDailyTarget() =>
         DailyTargetHours = WorkTargets.DailyTargetHours(_appSettingsService.Load().WeeklyTargetHours);
@@ -270,6 +302,7 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
         Settings.Dispose();
         Tickets.Dispose();
         TimeEntries.Dispose();
+        Week.Dispose();
         GC.SuppressFinalize(this);
     }
 }
