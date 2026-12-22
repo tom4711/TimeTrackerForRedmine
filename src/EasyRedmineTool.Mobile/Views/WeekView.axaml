@@ -1,80 +1,126 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EasyRedmineTool.Mobile.ViewModels"
              xmlns:core="using:EasyRedmineTool.Core.ViewModels"
              xmlns:loc="using:EasyRedmineTool.Core.Localization"
              xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              x:Class="EasyRedmineTool.Mobile.Views.WeekView"
-             x:DataType="core:WeekOverviewViewModel">
-  <StackPanel Spacing="16">
-    <Border Classes="card" Padding="16">
-      <StackPanel Spacing="10">
-        <Grid ColumnDefinitions="Auto,*,Auto">
-          <Button Grid.Column="0" Classes="ghost icon-button"
-                  AutomationProperties.Name="{Binding [mobile.week.previous], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
-                  Command="{Binding ShowPreviousWeekCommand}">
-            <mi:MaterialIcon Kind="ChevronLeft" />
-          </Button>
-          <StackPanel Grid.Column="1" VerticalAlignment="Center">
-            <TextBlock Classes="card-title" HorizontalAlignment="Center" Text="{Binding Title}" />
-            <TextBlock Classes="caption" HorizontalAlignment="Center" Text="{Binding RangeLabel}" />
+             x:DataType="vm:MobileShellViewModel">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <Border Classes="page">
+      <StackPanel Spacing="16">
+        <Border Classes="card" Padding="16">
+          <StackPanel Spacing="10">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <Button Grid.Column="0" Classes="ghost icon-button"
+                      AutomationProperties.Name="{Binding [mobile.week.previous], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
+                      Command="{Binding Week.ShowPreviousWeekCommand}">
+                <mi:MaterialIcon Kind="ChevronLeft" />
+              </Button>
+              <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <TextBlock Classes="card-title" HorizontalAlignment="Center" Text="{Binding Week.Title}" />
+                <TextBlock Classes="caption" HorizontalAlignment="Center" Text="{Binding Week.RangeLabel}" />
+              </StackPanel>
+              <Button Grid.Column="2" Classes="ghost icon-button"
+                      AutomationProperties.Name="{Binding [mobile.week.next], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
+                      Command="{Binding Week.ShowNextWeekCommand}"
+                      IsEnabled="{Binding Week.CanShowNextWeek}">
+                <mi:MaterialIcon Kind="ChevronRight" />
+              </Button>
+            </Grid>
+            <Grid ColumnDefinitions="44,*,44">
+              <TextBlock Grid.Column="1" FontSize="30" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Text="{Binding Week.TotalLabel}" />
+              <Button Grid.Column="2" Classes="ghost icon-button"
+                      AutomationProperties.Name="{Binding [summary.refresh], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
+                      Command="{Binding RefreshWeekCommand}">
+                <mi:MaterialIcon Kind="Refresh" />
+              </Button>
+            </Grid>
+            <ProgressBar Minimum="0" Maximum="{Binding Week.TargetHours}" Value="{Binding Week.ProgressValue}" Height="8" MinHeight="8" CornerRadius="4" />
+            <TextBlock Classes="caption" Text="{Binding Week.TargetCaption}" />
           </StackPanel>
-          <Button Grid.Column="2" Classes="ghost icon-button"
-                  AutomationProperties.Name="{Binding [mobile.week.next], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
-                  Command="{Binding ShowNextWeekCommand}"
-                  IsEnabled="{Binding CanShowNextWeek}">
-            <mi:MaterialIcon Kind="ChevronRight" />
-          </Button>
-        </Grid>
-        <TextBlock FontSize="30" FontWeight="Bold" HorizontalAlignment="Center" Text="{Binding TotalLabel}" />
-        <ProgressBar Minimum="0" Maximum="{Binding TargetHours}" Value="{Binding ProgressValue}" Height="8" MinHeight="8" CornerRadius="4" />
-        <TextBlock Classes="caption" Text="{Binding TargetCaption}" />
+        </Border>
+
+        <TextBlock Classes="warning-text" TextWrapping="Wrap" Text="{Binding Week.ErrorMessage}" IsVisible="{Binding Week.HasError}" />
+
+        <Border Classes="card" Padding="16,8">
+          <ItemsControl ItemsSource="{Binding Week.Days}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="core:WeekOverviewDay">
+                <Grid ColumnDefinitions="92,*,64" ColumnSpacing="10" MinHeight="34">
+                  <TextBlock Grid.Column="0" VerticalAlignment="Center" Text="{Binding Label}"
+                             Classes.today="{Binding IsToday}">
+                    <TextBlock.Styles>
+                      <Style Selector="TextBlock.today">
+                        <Setter Property="FontWeight" Value="Bold" />
+                      </Style>
+                    </TextBlock.Styles>
+                  </TextBlock>
+                  <ProgressBar Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding Share}" VerticalAlignment="Center"
+                               Height="8" MinHeight="8" MinWidth="0" CornerRadius="4" />
+                  <TextBlock Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" FontWeight="SemiBold" Text="{Binding HoursDisplay}" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+
+        <Border Classes="card" Padding="16" IsVisible="{Binding Week.IsEmpty}">
+          <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding [mobile.week.empty], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+        </Border>
+
+        <Border Classes="card" ClipToBounds="True" IsVisible="{Binding Week.HasTickets}">
+          <ItemsControl ItemsSource="{Binding Week.Tickets}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="core:WeekOverviewTicket">
+                <Border Classes="row-divider" Padding="16,12">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <StackPanel Grid.Column="0" Spacing="2">
+                      <TextBlock Classes="caption" FontWeight="SemiBold" Text="{Binding IdLabel}" />
+                      <TextBlock Text="{Binding Subject}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="17" FontWeight="Bold" Text="{Binding HoursDisplay}" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+
+        <!-- A failed load is already reported above for the shown week -->
+        <Panel IsVisible="{Binding !Week.HasError}">
+          <TextBlock Classes="caption" TextWrapping="Wrap"
+                     Text="{Binding RecentWeeks.StatusMessage}"
+                     IsVisible="{Binding RecentWeeks.StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        </Panel>
+
+        <TextBlock Classes="card-title" Text="{Binding [mobile.week.recent], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
+                   IsVisible="{Binding RecentWeeks.HasWeeks}" />
+
+        <Border Classes="card" ClipToBounds="True" IsVisible="{Binding RecentWeeks.HasWeeks}">
+          <ItemsControl ItemsSource="{Binding RecentWeeks.Weeks}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="core:RecentWeekRowViewModel">
+                <Border Classes="row-divider" Padding="16,12">
+                  <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" RowSpacing="4">
+                    <TextBlock Grid.Row="0" Grid.Column="0" FontWeight="Medium" VerticalAlignment="Center" Text="{Binding Label}" />
+                    <TextBlock Grid.Row="0" Grid.Column="1" FontSize="17" FontWeight="Bold" Text="{Binding HoursDisplay}" />
+                    <ProgressBar Grid.Row="1" Grid.ColumnSpan="2"
+                                 Minimum="0"
+                                 Maximum="{Binding ProgressMaximum}"
+                                 Value="{Binding ProgressValue}"
+                                 Height="6" MinHeight="6" CornerRadius="3" />
+                    <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Classes="caption"
+                               Foreground="{DynamicResource AppWarningBrush}"
+                               Text="{Binding BelowTargetLabel}"
+                               IsVisible="{Binding IsBelowTarget}" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
       </StackPanel>
     </Border>
-
-    <TextBlock Classes="warning-text" TextWrapping="Wrap" Text="{Binding ErrorMessage}" IsVisible="{Binding HasError}" />
-
-    <Border Classes="card" Padding="16,8">
-      <ItemsControl ItemsSource="{Binding Days}">
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="core:WeekOverviewDay">
-            <Grid ColumnDefinitions="92,*,64" ColumnSpacing="10" MinHeight="34">
-              <TextBlock Grid.Column="0" VerticalAlignment="Center" Text="{Binding Label}"
-                         Classes.today="{Binding IsToday}">
-                <TextBlock.Styles>
-                  <Style Selector="TextBlock.today">
-                    <Setter Property="FontWeight" Value="Bold" />
-                  </Style>
-                </TextBlock.Styles>
-              </TextBlock>
-              <ProgressBar Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding Share}" VerticalAlignment="Center"
-                           Height="8" MinHeight="8" MinWidth="0" CornerRadius="4" />
-              <TextBlock Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" FontWeight="SemiBold" Text="{Binding HoursDisplay}" />
-            </Grid>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-    </Border>
-
-    <Border Classes="card" Padding="16" IsVisible="{Binding IsEmpty}">
-      <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding [mobile.week.empty], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
-    </Border>
-
-    <Border Classes="card" ClipToBounds="True" IsVisible="{Binding HasTickets}">
-      <ItemsControl ItemsSource="{Binding Tickets}">
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="core:WeekOverviewTicket">
-            <Border Classes="row-divider" Padding="16,12">
-              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                <StackPanel Grid.Column="0" Spacing="2">
-                  <TextBlock Classes="caption" FontWeight="SemiBold" Text="{Binding IdLabel}" />
-                  <TextBlock Text="{Binding Subject}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
-                </StackPanel>
-                <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="17" FontWeight="Bold" Text="{Binding HoursDisplay}" />
-              </Grid>
-            </Border>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-    </Border>
-  </StackPanel>
+  </ScrollViewer>
 </UserControl>
