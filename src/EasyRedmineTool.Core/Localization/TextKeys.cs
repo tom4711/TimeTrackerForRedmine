@@ -89,6 +89,7 @@ public static class TextKeys
     public const string ShellBack = "shell.back";
     public const string ShellTabBook = "shell.tab.book";
     public const string ShellTabToday = "shell.tab.today";
+    public const string ShellTabWeek = "shell.tab.week";
     public const string ShellProgressLabel = "shell.progress.label";
     public const string TicketsTitle = "tickets.title";
     public const string TicketsIdPlaceholder = "tickets.idPlaceholder";
@@ -354,6 +355,9 @@ public static class TextKeys
     public const string MobileBookAllTickets = "mobile.book.allTickets";
     public const string MobileSearchPlaceholder = "mobile.search.placeholder";
     public const string MobileTodayEmpty = "mobile.today.empty";
+    public const string MobileWeekApiKeyMissing = "mobile.week.apiKeyMissing";
+    public const string MobileWeekBelowTarget = "mobile.week.belowTarget";
+    public const string MobileWeekRecent = "mobile.week.recent";
     public const string MobileTicketsFilterHeader = "mobile.tickets.filterHeader";
     public const string MobileTicketsAssignee = "mobile.tickets.assignee";
     public const string MobileTicketsOnlyBooked = "mobile.tickets.onlyBooked";

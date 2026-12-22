@@ -19,6 +19,7 @@ public partial class MainView : UserControl
     // One instance per page, created on first use and kept so that scroll position and input survive tab switches.
     private BookView? _bookView;
     private TodayView? _todayView;
+    private WeekView? _weekView;
     private TicketsView? _ticketsView;
     private SettingsView? _settingsView;
 
@@ -68,6 +69,7 @@ public partial class MainView : UserControl
         {
             MobileTab.Book => _bookView ??= new BookView(),
             MobileTab.Today => _todayView ??= new TodayView(),
+            MobileTab.Week => _weekView ??= new WeekView(),
             MobileTab.Tickets => _ticketsView ??= new TicketsView(),
             _ => _settingsView ??= new SettingsView()
         };
