@@ -124,6 +124,7 @@ public sealed partial class AppSettingsService : IAppSettingsService
             updated.SuspendedFavoriteTicketIds = [.. previous.FavoriteTicketIds];
             updated.SuspendedLastLoadedTicketIds = [.. previous.LastLoadedTicketIds];
             updated.SuspendedTimeEntryCustomFieldDefaults = CloneCustomFieldDefaults(previous.TimeEntryCustomFieldDefaults);
+            updated.SuspendedWorkTimers = CloneTimers(previous.WorkTimers);
         }
 
         if (identityChanged)
@@ -132,6 +133,7 @@ public sealed partial class AppSettingsService : IAppSettingsService
             updated.FavoriteTicketIds = [];
             updated.LastLoadedTicketIds = [];
             updated.TimeEntryCustomFieldDefaults = [];
+            updated.WorkTimers = [];
         }
 
         if (restoringSuspended)
@@ -139,6 +141,7 @@ public sealed partial class AppSettingsService : IAppSettingsService
             updated.FavoriteTicketIds = [.. previous.SuspendedFavoriteTicketIds];
             updated.LastLoadedTicketIds = [.. previous.SuspendedLastLoadedTicketIds];
             updated.TimeEntryCustomFieldDefaults = CloneCustomFieldDefaults(previous.SuspendedTimeEntryCustomFieldDefaults);
+            updated.WorkTimers = CloneTimers(previous.SuspendedWorkTimers);
             ClearSuspended(updated);
         }
         else if (identityChanged && DemoMode.IsDemo(previous.BaseUrl) && !DemoMode.IsDemo(updated.BaseUrl))
@@ -175,7 +178,9 @@ public sealed partial class AppSettingsService : IAppSettingsService
             var settings = wrapper.AppSettings ?? throw new JsonException("Missing settings.");
             if (settings.CachedTickets?.Any(ticket => ticket is null) == true ||
                 settings.TimeEntryCustomFieldDefaults?.Any(field => field is null) == true ||
-                settings.SuspendedTimeEntryCustomFieldDefaults?.Any(field => field is null) == true)
+                settings.SuspendedTimeEntryCustomFieldDefaults?.Any(field => field is null) == true ||
+                settings.WorkTimers?.Any(timer => timer is null) == true ||
+                settings.SuspendedWorkTimers?.Any(timer => timer is null) == true)
                 throw new JsonException("Invalid settings collection.");
             var secret = HydrateApiKey(wrapper);
             var loaded = Normalize(settings);
@@ -189,6 +194,7 @@ public sealed partial class AppSettingsService : IAppSettingsService
                 loaded.FavoriteTicketIds = [];
                 loaded.LastLoadedTicketIds = [];
                 loaded.TimeEntryCustomFieldDefaults = [];
+                loaded.WorkTimers = [];
             }
             else if (wrapper.SchemaVersion >= 2)
             {
@@ -461,6 +467,7 @@ public sealed partial class AppSettingsService : IAppSettingsService
         settings.SuspendedFavoriteTicketIds = [];
         settings.SuspendedLastLoadedTicketIds = [];
         settings.SuspendedTimeEntryCustomFieldDefaults = [];
+        settings.SuspendedWorkTimers = [];
     }
 
     private void CleanupSecrets(string identity, bool keyIsEmpty)
@@ -565,7 +572,9 @@ public sealed partial class AppSettingsService : IAppSettingsService
         TicketLoadTimeEntryLookbackMonths = TicketLoadFilterDefaults.NormalizeTimeEntryLookbackMonths(settings.TicketLoadTimeEntryLookbackMonths),
         TimeEntryCustomFieldDefaults = CloneCustomFieldDefaults(settings.TimeEntryCustomFieldDefaults),
         WeeklyTargetHours = WorkTargets.NormalizeWeeklyTargetHours(settings.WeeklyTargetHours),
-        DefaultActivityName = string.IsNullOrWhiteSpace(settings.DefaultActivityName) ? null : settings.DefaultActivityName.Trim()
+        DefaultActivityName = string.IsNullOrWhiteSpace(settings.DefaultActivityName) ? null : settings.DefaultActivityName.Trim(),
+        WorkTimers = CloneTimers(settings.WorkTimers),
+        SuspendedWorkTimers = CloneTimers(settings.SuspendedWorkTimers)
     };
 
     private static IssueDto CloneTicket(IssueDto issue) => new()
@@ -577,6 +586,13 @@ public sealed partial class AppSettingsService : IAppSettingsService
     };
     private static List<TimeEntryCustomFieldDefault> CloneCustomFieldDefaults(List<TimeEntryCustomFieldDefault>? fields) =>
         (fields ?? []).Select(f => new TimeEntryCustomFieldDefault { Id = f.Id, Name = f.Name, Value = f.Value }).ToList();
+
+    private static List<WorkTimerState> CloneTimers(List<WorkTimerState>? timers) =>
+        (timers ?? []).Select(t => new WorkTimerState
+        {
+            IssueId = t.IssueId, Subject = t.Subject ?? string.Empty, ProjectId = t.ProjectId, ProjectName = t.ProjectName,
+            AccumulatedSeconds = t.AccumulatedSeconds, RunningSinceUtc = t.RunningSinceUtc
+        }).ToList();
 
     private static NamedEntityDto? CloneEntity(NamedEntityDto? entity) => entity is null ? null : new() { Id = entity.Id, Name = entity.Name };
     private static bool EntityEqual(NamedEntityDto? left, NamedEntityDto? right) => left?.Id == right?.Id && left?.Name == right?.Name;

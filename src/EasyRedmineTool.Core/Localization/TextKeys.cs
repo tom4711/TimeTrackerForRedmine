@@ -92,6 +92,16 @@ public static class TextKeys
     public const string ShellTabBook = "shell.tab.book";
     public const string ShellTabToday = "shell.tab.today";
     public const string ShellProgressLabel = "shell.progress.label";
+    public const string TimerStart = "timer.start";
+    public const string TimerPause = "timer.pause";
+    public const string TimerResume = "timer.resume";
+    public const string TimerTakeOver = "timer.takeOver";
+    public const string TimerDiscard = "timer.discard";
+    public const string TimerDiscardConfirm = "timer.discardConfirm";
+    public const string TimerDiscardAction = "timer.discardAction";
+    public const string TimerRunning = "timer.running";
+    public const string TimerPaused = "timer.paused";
+    public const string TimerList = "timer.list";
     public const string MobileWeekSegment = "mobile.week.segment";
     public const string MobileWeekPrevious = "mobile.week.previous";
     public const string MobileWeekNext = "mobile.week.next";
