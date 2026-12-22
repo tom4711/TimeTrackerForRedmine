@@ -29,3 +29,50 @@ jobs:
 
       - name: Test
         run: dotnet test EasyRedmineTool.slnx --no-build --configuration Release --verbosity normal
+
+  # Build check for the iOS head (not in the slnx because it needs macOS + Xcode).
+  # Simulator build only: no signing, no archive, no upload. Catches breaking
+  # Avalonia.iOS updates early.
+  #
+  # The iOS workload is pinned, because every .NET for iOS release requires one exact
+  # Xcode version and the newest one often needs an Xcode the runners only have as RC.
+  # To move on: pick a workload set whose Microsoft.NET.Sdk.iOS matches an Xcode on the
+  # runner image, then update IOS_WORKLOAD_SET and XCODE_APP together.
+  ios:
+    runs-on: macos-26
+    env:
+      IOS_WORKLOAD_SET: 10.0.112  # contains Microsoft.NET.Sdk.iOS 26.5.10318
+      XCODE_APP: /Applications/Xcode_26.6.app  # 26.5.10318 requires Xcode 26.6
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET
+        id: dotnet
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.1xx
+
+      # The runner image also ships a .NET 11 SDK, which would otherwise win.
+      - name: Pin .NET SDK
+        run: dotnet new globaljson --sdk-version "${{ steps.dotnet.outputs.dotnet-version }}" --force
+
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s "$XCODE_APP"
+          xcodebuild -version
+
+      - name: Install iOS workload
+        run: dotnet workload install ios --version "$IOS_WORKLOAD_SET"
+
+      - name: Build iOS (simulator, unsigned)
+        # The runner has no signing identity. Entitlements force signing even for the
+        # simulator, so drop them and turn code signing off for this check.
+        run: >-
+          dotnet build src/EasyRedmineTool.iOS -c Debug
+          -p:RuntimeIdentifier=iossimulator-arm64
+          -p:EnableCodeSigning=false
+          -p:CodesignEntitlements=
