@@ -39,7 +39,7 @@ Basis-URL und API-Schlüssel hinterlegen und Verbindung testen, dazu Wochenziel 
 ![Einstellungen](docs/screenshots/settings.png)
 
 ### iPhone
-Dieselbe Buchung für unterwegs: Favoriten, Arbeitstimer, heutige Einträge, Wochenübersicht, Tickets und Einstellungen, inklusive Sprache. Serienbuchung und Quartalsauswertung gibt es in der Desktop-App. Der API-Schlüssel liegt im Schlüsselbund.
+Dieselbe Buchung für unterwegs: Favoriten, Arbeitstimer, heutige Einträge, Tickets und Einstellungen, inklusive Sprache. Der Tab Woche zeigt eine Woche gegen das Ziel mit Stunden pro Tag und Ticket und darunter die fünf vorigen Wochen. Serienbuchung und Quartalsauswertung gibt es in der Desktop-App. Der API-Schlüssel liegt im Schlüsselbund.
 
 [![Laden im App Store](https://tools.applemediaservices.com/api/badges/download-on-the-app-store/black/de-de?size=250x83)](https://apps.apple.com/de/app/time-tracker-for-redmine/id6841851429)
 
@@ -56,6 +56,7 @@ Aufbau und TestFlight: [docs/ios.md](docs/ios.md).
 | **Zeit buchen** | Stunden, Aktivität, Datum und Kommentar buchen. Am gewählten Tag siehst du die schon gebuchten Tickets und Stunden; der Tag bleibt beim Wechsel des Tickets. „Heute gebucht“ in der Seitenleiste kommt aus Redmine |
 | **Arbeitstimer** | Pro Ticket starten, pausieren und die gemessene Zeit in die Buchung übernehmen. Höchstens ein Timer läuft; er zählt auch bei geschlossener App weiter. Damit er nicht vergessen wird, fragt die App beim Start nach (Desktop auch beim Beenden); das iPhone zusätzlich nach mehr als vier Stunden im Hintergrund (Desktop und iPhone) |
 | **Serienbuchung** | Mehrere Tage rückwirkend auf ein Ticket buchen, mit Kalender-Vorschau und Konflikterkennung (Desktop) |
+| **Woche (iPhone)** | Wochensumme gegen das Ziel, Stunden pro Tag und Ticket, frühere Wochen zum Blättern, darunter die fünf vorigen Wochen |
 | **Auswertung** | Quartalsübersicht nach Kalenderwochen mit Wochenziel-Linie, Kennzahlen und Stunden pro Ticket (Desktop) |
 | **Sprache** | Deutsch und Englisch. Datum und Stunden folgen der gewählten Sprache |
 | **Einstellungen** | Basis-URL, API-Schlüssel, Verbindungstest, Wochenziel, Standard-Aktivität, Sprache, Hell/Dunkel-Modus (persistiert) |

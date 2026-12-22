@@ -101,7 +101,7 @@ public sealed class MobileShellTests
     }
 
     [AvaloniaFact]
-    public async Task Today_tab_switches_to_the_week_overview()
+    public async Task Week_tab_shows_days_tickets_and_the_previous_weeks()
     {
         UiLanguages.Use("de");
         var (shell, timeEntries, _) = ShellFactory.Create();
@@ -131,15 +131,21 @@ public sealed class MobileShellTests
                 AssertVisible<WeekView>(view);
                 Assert.Equal("19,25 h von 40 h", shell.Week.TotalLabel);
                 Assert.Equal(3, shell.Week.Tickets.Count);
+                Assert.Equal(5, shell.RecentWeeks.Weeks.Count);
+                Assert.Equal(8, shell.RecentWeeks.Weeks[0].Hours);
                 Capture(window, "woche");
 
                 await shell.Week.ShowPreviousWeekCommand.ExecuteAsync(null);
                 Assert.Equal("8 h von 40 h", shell.Week.TotalLabel);
 
-                shell.ShowDayCommand.Execute(null);
+                // Tapping the tab again returns to the current week.
+                shell.ShowTodayCommand.Execute(null);
                 await SettleAsync(window);
                 Assert.Equal("Heute", shell.PageTitle);
                 Assert.DoesNotContain(view.GetVisualDescendants().OfType<WeekView>(), week => week.IsEffectivelyVisible);
+                shell.ShowWeekCommand.Execute(null);
+                await SettleAsync(window);
+                Assert.Equal("19,25 h von 40 h", shell.Week.TotalLabel);
             }
             finally
             {
@@ -346,6 +352,11 @@ public sealed class MobileShellTests
                 Capture(window, "3-heute");
                 AssertVisible<TodayView>(view);
 
+                shell.ShowWeekCommand.Execute(null);
+                await SettleAsync(window);
+                Capture(window, "6-woche");
+                AssertVisible<WeekView>(view);
+
                 shell.ShowTicketsCommand.Execute(null);
                 await shell.Tickets.LoadTicketsCommand.ExecuteAsync(null);
                 await SettleAsync(window);
@@ -406,6 +417,9 @@ public sealed class MobileShellTests
                 shell.ShowTodayCommand.Execute(null);
                 await SettleAsync(window);
                 AssertOnlyVisible<TodayView>(view);
+                shell.ShowWeekCommand.Execute(null);
+                await SettleAsync(window);
+                AssertOnlyVisible<WeekView>(view);
                 shell.ShowTicketsCommand.Execute(null);
                 await SettleAsync(window);
                 AssertOnlyVisible<TicketsView>(view);
@@ -416,7 +430,7 @@ public sealed class MobileShellTests
 
     private static void AssertOnlyVisible<TView>(MainView view) where TView : Control
     {
-        Control[] pages = [.. view.GetVisualDescendants().OfType<UserControl>().Where(c => c is BookView or TodayView or TicketsView or SettingsView)];
+        Control[] pages = [.. view.GetVisualDescendants().OfType<UserControl>().Where(c => c is BookView or TodayView or WeekView or TicketsView or SettingsView)];
         // Only the selected page is in the visual tree, so no other page can be drawn on top of it.
         var page = Assert.Single(pages);
         Assert.IsType<TView>(page);
