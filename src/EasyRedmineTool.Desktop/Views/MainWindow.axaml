@@ -3,6 +3,7 @@
         xmlns:vm="using:EasyRedmineTool.Desktop.ViewModels"
         xmlns:views="using:EasyRedmineTool.Desktop.Views"
         xmlns:loc="using:EasyRedmineTool.Core.Localization"
+        xmlns:core="using:EasyRedmineTool.Core.ViewModels"
         xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -15,7 +16,8 @@
         Background="{DynamicResource AppPageBackgroundBrush}"
         Title="{Binding WindowTitle}">
 
-  <Grid ColumnDefinitions="232,*">
+  <Panel>
+  <Grid ColumnDefinitions="232,*" IsEnabled="{Binding !TimeEntriesViewModel.IsTimerPromptVisible}">
     <!-- Sidebar -->
     <Border Grid.Column="0"
             Background="{DynamicResource AppSidebarBackgroundBrush}"
@@ -91,6 +93,32 @@
               <TextBlock Classes="caption" FontSize="11" Text="{Binding TodayProgressSummary}" TextWrapping="Wrap" />
             </StackPanel>
           </Border>
+
+          <!-- Running and paused work timers -->
+          <StackPanel Spacing="4" Margin="0,12,0,0" IsVisible="{Binding TimeEntriesViewModel.HasActiveTimers}">
+            <TextBlock Classes="caption" FontWeight="Medium" Margin="4,0" Text="{Binding [timer.list], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+            <ScrollViewer MaxHeight="150" HorizontalScrollBarVisibility="Disabled">
+              <ItemsControl ItemsSource="{Binding TimeEntriesViewModel.ActiveTimers}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="core:ActiveTimerViewModel">
+                    <Button Classes="sidebar-nav" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                            ToolTip.Tip="{Binding Subject}"
+                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenTimerCommand}"
+                            CommandParameter="{Binding IssueId}">
+                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                        <Panel Grid.Column="0" VerticalAlignment="Center">
+                          <materialIcons:MaterialIcon Kind="Play" IsVisible="{Binding IsRunning}" Foreground="{DynamicResource AppAccentBrush}" />
+                          <materialIcons:MaterialIcon Kind="Pause" IsVisible="{Binding !IsRunning}" />
+                        </Panel>
+                        <TextBlock Grid.Column="1" Text="{Binding IdLabel}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="2" FontWeight="SemiBold" Text="{Binding ElapsedText}" VerticalAlignment="Center" />
+                      </Grid>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </StackPanel>
         </StackPanel>
 
         <StackPanel DockPanel.Dock="Bottom" Spacing="4">
@@ -208,5 +236,7 @@
       </Panel>
     </Grid>
   </Grid>
+  <views:TimerPromptView DataContext="{Binding TimeEntriesViewModel}" />
+  </Panel>
 
 </Window>

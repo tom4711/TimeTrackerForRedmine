@@ -27,6 +27,7 @@ public partial class App : Application
     public IServiceProvider? Services { get; private set; }
     private bool _shutdownRequested;
     private bool _shutdownComplete;
+    private bool _quitConfirmed;
 
     public override void Initialize()
     {
@@ -48,9 +49,22 @@ public partial class App : Application
             window.Content = new TextBlock { Text = UiText.Instance[TextKeys.StartupLoading], Margin = new Thickness(24) };
             desktop.MainWindow = window;
             _ = InitializeDesktopAsync(window, content, settings);
+            // The close button of the window: ask before the window is gone.
+            window.Closing += (_, e) =>
+            {
+                if (_shutdownComplete || e.CloseReason == WindowCloseReason.OSShutdown) return;
+                if (AskAboutRunningTimer(window)) e.Cancel = true;
+            };
             desktop.ShutdownRequested += (_, e) =>
             {
                 if (_shutdownComplete) return;
+                if (AskAboutRunningTimer(window))
+                {
+                    e.Cancel = true;
+                    return;
+                }
+
+                (window.DataContext as MainWindowViewModel)?.TimeEntriesViewModel.MarkAppClosed();
                 e.Cancel = true;
                 if (_shutdownRequested) return;
                 _shutdownRequested = true;
@@ -73,7 +87,13 @@ public partial class App : Application
             var saved = settings.Load().UiLanguage;
             var resolved = UiLanguages.Resolve(CultureInfo.CurrentUICulture, saved);
             UiLanguages.Apply(resolved, persist: !string.Equals(saved, resolved, StringComparison.Ordinal), settings);
-            window.DataContext = Services!.GetRequiredService<MainWindowViewModel>();
+            var viewModel = Services!.GetRequiredService<MainWindowViewModel>();
+            viewModel.TimeEntriesViewModel.QuitConfirmed += (_, _) =>
+            {
+                _quitConfirmed = true;
+                (ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.TryShutdown();
+            };
+            window.DataContext = viewModel;
             window.Content = content;
         }
         catch (Exception)
@@ -84,6 +104,20 @@ public partial class App : Application
                 TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new Thickness(24)
             };
         }
+    }
+
+    /// <summary>Shows the question about a running timer; true means quitting has to wait for the answer.</summary>
+    private bool AskAboutRunningTimer(Window window)
+    {
+        if (_quitConfirmed || window.DataContext is not MainWindowViewModel { TimeEntriesViewModel: var timeEntries } ||
+            !timeEntries.ShouldAskBeforeQuit)
+        {
+            return false;
+        }
+
+        timeEntries.AskBeforeQuit();
+        window.Activate();
+        return true;
     }
 
     private async Task FlushAndShutdownAsync(IClassicDesktopStyleApplicationLifetime desktop, IAppSettingsService settings)

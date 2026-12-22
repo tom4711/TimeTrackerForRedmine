@@ -81,7 +81,7 @@ internal static class ShellFactory
         new() { Id = 5013, Subject = "Code-Review Release 2.4", Project = new() { Id = 1, Name = "Kundenportal" }, Status = new() { Id = 2, Name = "In Bearbeitung" } },
     ];
 
-    public static (MobileShellViewModel Shell, FakeTimeEntries TimeEntries, MemorySettings Settings) Create(bool configured = true, bool withFavorites = true)
+    public static (MobileShellViewModel Shell, FakeTimeEntries TimeEntries, MemorySettings Settings) Create(bool configured = true, bool withFavorites = true, WorkTimerState? timer = null)
     {
         var tickets = SampleTickets();
         var settings = new MemorySettings(new AppSettings
@@ -90,13 +90,15 @@ internal static class ShellFactory
             ApiKey = configured ? "fake-key" : string.Empty,
             CachedTickets = configured ? tickets : [],
             FavoriteTicketIds = configured && withFavorites ? [4711, 4802, 5013] : [],
-            WeeklyTargetHours = 40
+            WeeklyTargetHours = 40,
+            WorkTimers = timer is null ? [] : [timer]
         });
         var timeEntries = new FakeTimeEntries();
         var shell = new MobileShellViewModel(
             new SettingsViewModel(new FakeConnectionTest(), settings, timeEntries),
             new TicketListViewModel(new FakeTickets(tickets), settings),
             new TimeEntriesViewModel(settings, timeEntries),
+            new WeekOverviewViewModel(settings, timeEntries),
             settings);
         return (shell, timeEntries, settings);
     }
