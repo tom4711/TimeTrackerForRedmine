@@ -149,6 +149,46 @@ public sealed class MobileShellTests
     }
 
     [AvaloniaFact]
+    public async Task Timer_is_shown_on_every_page_and_leads_back_to_its_ticket()
+    {
+        UiLanguages.Use("de");
+        var (shell, _, _) = ShellFactory.Create();
+        using (shell)
+        {
+            var view = new MainView { DataContext = shell };
+            var window = CreatePhoneWindow(view);
+            window.Show();
+            try
+            {
+                shell.OpenRowCommand.Execute(shell.TimeEntries.FilteredFavoriteRows.Single(row => row.Ticket.Id == 4802));
+                await SettleAsync(window);
+                shell.TimeEntries.SelectedRow!.StartTimerCommand.Execute(null);
+                await SettleAsync(window);
+                Assert.True(shell.TimeEntries.SelectedRow.IsTimerRunning);
+                Capture(window, "timer-buchen");
+
+                shell.CloseDetailCommand.Execute(null);
+                shell.ShowSettingsCommand.Execute(null);
+                await SettleAsync(window);
+                Assert.Contains(view.GetVisualDescendants().OfType<TextBlock>(),
+                    block => block.IsEffectivelyVisible && block.Text == shell.TimeEntries.ActiveTimers[0].ElapsedText);
+                shell.ShowTodayCommand.Execute(null);
+                await SettleAsync(window);
+                Capture(window, "timer-leiste");
+
+                shell.OpenTimerCommand.Execute(4802);
+                await SettleAsync(window);
+                Assert.True(shell.IsDetailOpen);
+                Assert.Equal(4802, shell.TimeEntries.SelectedRow!.Ticket.Id);
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+    }
+
+    [AvaloniaFact]
     public async Task Hours_placeholder_on_booking_page_follows_the_active_language()
     {
         var culture = System.Globalization.CultureInfo.CurrentCulture;

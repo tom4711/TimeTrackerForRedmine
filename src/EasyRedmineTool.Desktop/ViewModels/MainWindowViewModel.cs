@@ -267,6 +267,14 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     }
 
     [RelayCommand]
+    private void OpenTimer(int issueId)
+    {
+        TimeEntriesViewModel.SelectTimerTicket(issueId);
+        _ = TimeEntriesViewModel.ReloadTodayBookedHoursAsync();
+        ShowTimeEntries();
+    }
+
+    [RelayCommand]
     private void OpenWeeklySummary()
     {
         WeeklySummaryViewModel.PrepareView();

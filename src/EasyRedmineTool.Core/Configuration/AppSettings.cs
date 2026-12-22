@@ -16,6 +16,7 @@ public class AppSettings
     public List<int> SuspendedFavoriteTicketIds { get; set; } = [];
     public List<int> SuspendedLastLoadedTicketIds { get; set; } = [];
     public List<TimeEntryCustomFieldDefault> SuspendedTimeEntryCustomFieldDefaults { get; set; } = [];
+    public List<WorkTimerState> SuspendedWorkTimers { get; set; } = [];
     public bool IsDarkMode { get; set; }
     public string UiLanguage { get; set; } = string.Empty;
     public List<IssueDto> CachedTickets { get; set; } = [];
@@ -34,4 +35,7 @@ public class AppSettings
     public double WeeklyTargetHours { get; set; } = WorkTargets.DefaultWeeklyTargetHours;
 
     public string? DefaultActivityName { get; set; }
+
+    /// <summary>Running and paused work timers of the current connection.</summary>
+    public List<WorkTimerState> WorkTimers { get; set; } = [];
 }

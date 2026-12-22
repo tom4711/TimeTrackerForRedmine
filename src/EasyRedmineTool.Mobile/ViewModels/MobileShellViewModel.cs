@@ -166,6 +166,15 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
     }
 
     [RelayCommand]
+    private void OpenTimer(int issueId)
+    {
+        CloseDetail();
+        TimeEntries.SelectTimerTicket(issueId);
+        _ = TimeEntries.ReloadTodayBookedHoursAsync();
+        if (TimeEntries.FilteredFavoriteRows.FirstOrDefault(row => row.Ticket.Id == issueId) is { } row) OpenRow(row);
+    }
+
+    [RelayCommand]
     private void OpenRow(FavoriteTimeEntryRowViewModel? row)
     {
         if (row is null) return;
@@ -187,6 +196,7 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
     /// <summary>Called when the app returns to the foreground: "today" may have changed meanwhile.</summary>
     public void OnResumed()
     {
+        TimeEntries.TickTimers();
         _ = TimeEntries.ReloadTodayBookedHoursAsync();
         if (IsWeekView && SelectedTab == MobileTab.Today) _ = Week.ReloadAsync();
     }

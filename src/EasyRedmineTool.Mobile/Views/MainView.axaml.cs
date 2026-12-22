@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Platform;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 
 using EasyRedmineTool.Mobile.ViewModels;
@@ -15,6 +16,7 @@ public partial class MainView : UserControl
 {
     private IInsetsManager? _insets;
     private MobileShellViewModel? _shell;
+    private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromSeconds(1) };
 
     // One instance per page, created on first use and kept so that scroll position and input survive tab switches.
     private BookView? _bookView;
@@ -25,6 +27,7 @@ public partial class MainView : UserControl
     public MainView()
     {
         InitializeComponent();
+        _clock.Tick += (_, _) => _shell?.TimeEntries.TickTimers();
         // iOS has no hardware "done" key: a tap outside a text field closes the on-screen keyboard,
         // which otherwise covers the tab bar and traps the user on the current page.
         AddHandler(PointerPressedEvent, OnPointerPressedAnywhere, RoutingStrategies.Tunnel, handledEventsToo: true);
@@ -84,6 +87,7 @@ public partial class MainView : UserControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        _clock.Start();
         _insets = TopLevel.GetTopLevel(this)?.InsetsManager;
         if (_insets is null) return;
         // Draw header and tab bar behind the status bar / home indicator, keep their content in the safe area.
@@ -95,6 +99,7 @@ public partial class MainView : UserControl
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        _clock.Stop();
         if (_insets is not null) _insets.SafeAreaChanged -= OnSafeAreaChanged;
         _insets = null;
         base.OnDetachedFromVisualTree(e);
