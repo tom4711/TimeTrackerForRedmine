@@ -97,6 +97,7 @@ internal static class ShellFactory
             new SettingsViewModel(new FakeConnectionTest(), settings, timeEntries),
             new TicketListViewModel(new FakeTickets(tickets), settings),
             new TimeEntriesViewModel(settings, timeEntries),
+            new RecentWeeksViewModel(settings, timeEntries),
             settings);
         return (shell, timeEntries, settings);
     }

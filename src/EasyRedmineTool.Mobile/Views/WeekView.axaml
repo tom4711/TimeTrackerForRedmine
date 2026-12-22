@@ -1,0 +1,67 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EasyRedmineTool.Mobile.ViewModels"
+             xmlns:core="using:EasyRedmineTool.Core.ViewModels"
+             xmlns:loc="using:EasyRedmineTool.Core.Localization"
+             xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             x:Class="EasyRedmineTool.Mobile.Views.WeekView"
+             x:DataType="vm:MobileShellViewModel">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <Border Classes="page">
+      <StackPanel Spacing="16">
+        <Border Classes="card" Padding="16">
+          <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="8">
+            <TextBlock Grid.Row="0" Grid.Column="0" Classes="card-title" Text="{Binding RecentWeeks.CurrentWeekTitle}" />
+            <Button Grid.Row="0" Grid.Column="1" Classes="ghost icon-button"
+                    AutomationProperties.Name="{Binding [summary.refresh], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
+                    IsEnabled="{Binding !RecentWeeks.IsBusy}"
+                    Command="{Binding RecentWeeks.ReloadCommand}">
+              <mi:MaterialIcon Kind="Refresh" />
+            </Button>
+            <TextBlock Grid.Row="1" Grid.ColumnSpan="2" FontSize="30" FontWeight="Bold" Text="{Binding RecentWeeks.CurrentWeekHoursDisplay}" />
+            <StackPanel Grid.Row="2" Grid.ColumnSpan="2" Spacing="6">
+              <ProgressBar Minimum="0"
+                           Maximum="{Binding RecentWeeks.WeeklyTargetHours}"
+                           Value="{Binding RecentWeeks.CurrentWeekProgressValue}"
+                           Height="8" MinHeight="8" CornerRadius="4" />
+              <TextBlock Classes="caption" Text="{Binding RecentWeeks.WeeklyTargetLabel}" />
+            </StackPanel>
+            <TextBlock Grid.Row="3" Grid.ColumnSpan="2" Text="{Binding RecentWeeks.CurrentWeekCaption}"
+                       IsVisible="{Binding RecentWeeks.CurrentWeekCaption, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </Grid>
+        </Border>
+
+        <TextBlock Classes="caption" TextWrapping="Wrap"
+                   Text="{Binding RecentWeeks.StatusMessage}"
+                   IsVisible="{Binding RecentWeeks.StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+        <TextBlock Classes="card-title" Text="{Binding [mobile.week.recent], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
+                   IsVisible="{Binding RecentWeeks.HasWeeks}" />
+
+        <Border Classes="card" ClipToBounds="True" IsVisible="{Binding RecentWeeks.HasWeeks}">
+          <ItemsControl ItemsSource="{Binding RecentWeeks.Weeks}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="core:RecentWeekRowViewModel">
+                <Border Classes="row-divider" Padding="16,12">
+                  <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" RowSpacing="4">
+                    <TextBlock Grid.Row="0" Grid.Column="0" FontWeight="Medium" VerticalAlignment="Center" Text="{Binding Label}" />
+                    <TextBlock Grid.Row="0" Grid.Column="1" FontSize="17" FontWeight="Bold" Text="{Binding HoursDisplay}" />
+                    <ProgressBar Grid.Row="1" Grid.ColumnSpan="2"
+                                 Minimum="0"
+                                 Maximum="{Binding ProgressMaximum}"
+                                 Value="{Binding ProgressValue}"
+                                 Height="6" MinHeight="6" CornerRadius="3" />
+                    <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Classes="caption"
+                               Foreground="{DynamicResource AppWarningBrush}"
+                               Text="{Binding BelowTargetLabel}"
+                               IsVisible="{Binding IsBelowTarget}" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+      </StackPanel>
+    </Border>
+  </ScrollViewer>
+</UserControl>

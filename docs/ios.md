@@ -1,8 +1,8 @@
 # iOS-App (Vorschau)
 
 Schlanke iPhone-Version für unterwegs: **Favoriten buchen**, **heutige Einträge** ansehen, bearbeiten und löschen,
-**Tickets laden** und als Favorit markieren sowie die **Verbindung einrichten**. Serienbuchung und Auswertung gibt es
-weiterhin nur in der Desktop-App.
+**Tickets laden** und als Favorit markieren, die **Woche** gegen das Ziel sehen sowie die **Verbindung einrichten**.
+Serienbuchung und die Quartalsauswertung gibt es weiterhin nur in der Desktop-App.
 
 | Buchen | Zeit buchen | Heute | Tickets | Einstellungen |
 |---|---|---|---|---|
