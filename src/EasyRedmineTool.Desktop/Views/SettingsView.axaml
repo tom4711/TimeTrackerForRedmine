@@ -166,7 +166,7 @@
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
           <materialIcons:MaterialIcon Grid.Column="0" Kind="LockOutline" Width="18" Height="18" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource AppMutedTextBrush}" />
           <StackPanel Grid.Column="1" Spacing="4">
-            <TextBlock Text="{Binding [settings.apiKeyFileTitle], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" FontWeight="SemiBold" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding ApiKeyStorageTitle}" FontWeight="SemiBold" TextWrapping="Wrap" />
             <TextBlock Classes="caption" Text="{Binding ApiKeyStorageWarning}" TextWrapping="Wrap" />
             <SelectableTextBlock Classes="caption" FontSize="12" Foreground="{DynamicResource AppMutedTextBrush}" Text="{Binding ApiKeyStoragePath}" TextWrapping="Wrap" />
           </StackPanel>

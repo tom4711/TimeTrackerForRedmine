@@ -4,6 +4,7 @@ using EasyRedmineTool.Core.Api;
 using EasyRedmineTool.Core.Services;
 using EasyRedmineTool.Core.Services.Interfaces;
 using EasyRedmineTool.Core.ViewModels;
+using EasyRedmineTool.Desktop.Platform;
 using EasyRedmineTool.Desktop.ViewModels;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -40,7 +41,10 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IConnectionTestService, ConnectionTestService>();
         services.AddSingleton<ITicketService, TicketService>();
         services.AddSingleton<ITimeEntryService, TimeEntryService>();
-        services.AddSingleton<IAppSettingsService, AppSettingsService>();
+        services.AddSingleton<IAppSettingsService>(provider => new AppSettingsService(
+            AppSettingsService.DefaultSettingsFilePath,
+            provider.GetRequiredService<ILogger<AppSettingsService>>(),
+            DesktopSecretStore.CreateForCurrentPlatform()));
 
         services.AddTransient<SettingsViewModel>();
         services.AddTransient<AboutViewModel>();

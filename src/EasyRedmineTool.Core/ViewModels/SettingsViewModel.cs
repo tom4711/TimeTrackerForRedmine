@@ -111,8 +111,12 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
     public event EventHandler? WorkPreferencesChanged;
 
     public string ApiKeyStorageWarning => _appSettingsService.IsApiKeyStoredSecurely
-        ? UiText.Instance[TextKeys.SettingsKeychain]
+        ? UiText.Instance[OperatingSystem.IsWindows() ? TextKeys.SettingsCredentialManager : TextKeys.SettingsKeychain]
         : UiText.Instance[TextKeys.SettingsPlaintext];
+
+    public string ApiKeyStorageTitle => UiText.Instance[_appSettingsService.IsApiKeyStoredSecurely
+        ? TextKeys.SettingsApiKeySecureTitle
+        : TextKeys.SettingsApiKeyFileTitle];
 
     public string ApiKeyStoragePath => _appSettingsService.SettingsFilePath;
 

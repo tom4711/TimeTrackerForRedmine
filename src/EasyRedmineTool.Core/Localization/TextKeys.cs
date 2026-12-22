@@ -32,12 +32,14 @@ public static class TextKeys
     public const string SettingsDefaultActivityHint = "settings.defaultActivityHint";
     public const string SettingsFirstActivity = "settings.firstActivity";
     public const string SettingsApiKeyFileTitle = "settings.apiKeyFileTitle";
+    public const string SettingsApiKeySecureTitle = "settings.apiKeySecureTitle";
     public const string SettingsConnected = "settings.connected";
     public const string SettingsNotConnected = "settings.notConnected";
     public const string SettingsDailyHint = "settings.dailyHint";
     public const string SettingsShowKey = "settings.showKey";
     public const string SettingsHideKey = "settings.hideKey";
     public const string SettingsKeychain = "settings.keychain";
+    public const string SettingsCredentialManager = "settings.credentialManager";
     public const string SettingsPlaintext = "settings.plaintext";
     public const string SettingsUnsaved = "settings.unsaved";
     public const string SettingsSaved = "settings.saved";
