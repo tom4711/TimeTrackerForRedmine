@@ -7,7 +7,7 @@ using EasyRedmineTool.Core.Models.TimeEntries;
 using EasyRedmineTool.Core.Models.Tickets;
 using EasyRedmineTool.Core.Services.Interfaces;
 
-public class TicketService(IEasyRedmineApiClient apiClient) : ITicketService
+public class TicketService(IEasyRedmineApiClient apiClient, TimeProvider? clock = null) : ITicketService
 {
     public const int DefaultTimeEntryLookbackMonths = TicketLoadFilterDefaults.DefaultTimeEntryLookbackMonths;
     private static readonly TimeSpan TimeEntryCacheTtl = TimeSpan.FromMinutes(5);
@@ -16,11 +16,12 @@ public class TicketService(IEasyRedmineApiClient apiClient) : ITicketService
         TicketLoadFilterDefaults.NormalizeTimeEntryLookbackMonths(months);
 
     private readonly IEasyRedmineApiClient _apiClient = apiClient;
+    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
     private readonly object _timeEntryCacheLock = new();
     private long _timeEntryCacheGeneration;
     private readonly Dictionary<string, Lazy<Task<IReadOnlyList<TimeEntryDto>>>> _timeEntryInflight = new();
     private string? _timeEntryCacheKey;
-    private DateTime _timeEntryCacheExpiresAt;
+    private DateTimeOffset _timeEntryCacheExpiresAt;
     private IReadOnlyList<TimeEntryDto> _cachedTimeEntries = [];
 
     public void InvalidateTimeEntryCache()
@@ -30,7 +31,7 @@ public class TicketService(IEasyRedmineApiClient apiClient) : ITicketService
             _timeEntryCacheGeneration++;
             _timeEntryInflight.Clear();
             _timeEntryCacheKey = null;
-            _timeEntryCacheExpiresAt = DateTime.MinValue;
+            _timeEntryCacheExpiresAt = DateTimeOffset.MinValue;
             _cachedTimeEntries = [];
         }
     }
@@ -62,7 +63,7 @@ public class TicketService(IEasyRedmineApiClient apiClient) : ITicketService
             };
         }
 
-        var to = DateTime.Today;
+        var to = _clock.Today();
         var from = GetTimeEntryFetchFrom(to, filter.TimeEntryLookbackMonths);
         var timeEntries = await GetTimeEntriesWithCacheAsync(connection, from, to, cancellationToken);
 
@@ -130,7 +131,7 @@ public class TicketService(IEasyRedmineApiClient apiClient) : ITicketService
         Lazy<Task<IReadOnlyList<TimeEntryDto>>> load;
         lock (_timeEntryCacheLock)
         {
-            if (_timeEntryCacheKey == cacheKey && DateTime.UtcNow < _timeEntryCacheExpiresAt)
+            if (_timeEntryCacheKey == cacheKey && _clock.GetUtcNow() < _timeEntryCacheExpiresAt)
             {
                 return _cachedTimeEntries;
             }
@@ -161,7 +162,7 @@ public class TicketService(IEasyRedmineApiClient apiClient) : ITicketService
                 if (_timeEntryCacheGeneration == generation)
                 {
                     _timeEntryCacheKey = cacheKey;
-                    _timeEntryCacheExpiresAt = DateTime.UtcNow.Add(TimeEntryCacheTtl);
+                    _timeEntryCacheExpiresAt = _clock.GetUtcNow().Add(TimeEntryCacheTtl);
                     _cachedTimeEntries = entries;
                 }
             }

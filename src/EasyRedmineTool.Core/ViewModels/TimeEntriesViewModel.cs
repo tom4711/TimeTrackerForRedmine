@@ -172,7 +172,7 @@ public partial class TimeEntriesViewModel : ViewModelBase, IBookingRowHost, IDis
     private async Task<bool> ReloadWeekAndTodayAsync()
     {
         var weekLoaded = await ShowBookingWeekAsync(reload: true);
-        return weekLoaded && Week.Monday == BookingWeek.MondayOf(Today)
+        return weekLoaded && Week.Monday == WorkCalendar.MondayOf(Today)
             || await TodayEntries.RefreshAsync();
     }
 

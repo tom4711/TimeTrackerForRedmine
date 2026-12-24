@@ -22,6 +22,7 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
     private readonly HashSet<int> _favoriteTicketIds = [];
     private readonly HashSet<int> _lastLoadedTicketIds = [];
     private readonly ILinkOpener _links;
+    private readonly TimeProvider _clock;
     private readonly LatestOperation _operation;
     private readonly LatestOperation _statusLoad;
     private TicketStatusFilterKind _pendingStatusFilterKind = TicketStatusFilterKind.Open;
@@ -125,11 +126,13 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
         new(() => UiText.Instance[TextKeys.TicketsAssigneeAll], TicketAssigneeFilter.All)
     ];
 
-    public TicketListViewModel(ITicketService ticketService, IAppSettingsService appSettingsService, ILinkOpener links)
+    public TicketListViewModel(
+        ITicketService ticketService, IAppSettingsService appSettingsService, ILinkOpener links, TimeProvider? clock = null)
     {
         _ticketService = ticketService;
         _appSettingsService = appSettingsService;
         _links = links;
+        _clock = clock ?? TimeProvider.System;
         _operation = new(appSettingsService.Connection, busy => IsBusy = busy);
         _statusLoad = new(appSettingsService.Connection);
         appSettingsService.Connection.Changed += OnConnectionChanged;
@@ -563,7 +566,7 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
     }
 
     private TicketListItemViewModel CreateTicketItem(IssueDto ticket) =>
-        new(ticket, _favoriteTicketIds.Contains(ticket.Id));
+        new(ticket, _favoriteTicketIds.Contains(ticket.Id), _clock);
 
     private void AppendCachedFavorites()
     {

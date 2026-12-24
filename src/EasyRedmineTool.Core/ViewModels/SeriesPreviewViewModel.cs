@@ -167,8 +167,8 @@ public sealed partial class SeriesPreviewViewModel : ViewModelBase, IDisposable
         }
 
         var rowsByDate = Rows.ToDictionary(row => row.Date);
-        var end = BookingWeek.MondayOf(rowsByDate.Keys.Max()).AddDays(6);
-        for (var day = BookingWeek.MondayOf(rowsByDate.Keys.Min()); day <= end; day = day.AddDays(1))
+        var end = WorkCalendar.MondayOf(rowsByDate.Keys.Max()).AddDays(6);
+        for (var day = WorkCalendar.MondayOf(rowsByDate.Keys.Min()); day <= end; day = day.AddDays(1))
         {
             CalendarCells.Add(new SeriesCalendarCellViewModel(day, rowsByDate.GetValueOrDefault(day)));
         }

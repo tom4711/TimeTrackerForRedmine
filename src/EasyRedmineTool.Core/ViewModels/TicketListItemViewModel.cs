@@ -8,14 +8,17 @@ using EasyRedmineTool.Core.Models.Tickets;
 
 public partial class TicketListItemViewModel : ObservableObject, ILocalizedRefresh
 {
+    private readonly TimeProvider _clock;
+
     public IssueDto Ticket { get; }
 
     [ObservableProperty]
     private bool isFavorite;
 
-    public TicketListItemViewModel(IssueDto ticket, bool isFavorite)
+    public TicketListItemViewModel(IssueDto ticket, bool isFavorite, TimeProvider clock)
     {
         Ticket = ticket;
+        _clock = clock;
         IsFavorite = isFavorite;
         UiText.Track(this);
     }
@@ -76,8 +79,8 @@ public partial class TicketListItemViewModel : ObservableObject, ILocalizedRefre
 
     public string LastBookedShort =>
         Ticket.LastTimeEntryOn is { } last
-            ? last.Date == DateTime.Today ? UiText.Instance[TextKeys.TicketsRowLastBookedToday]
-            : last.Date == DateTime.Today.AddDays(-1) ? UiText.Instance[TextKeys.TicketsRowLastBookedYesterday]
+            ? last.Date == _clock.Today() ? UiText.Instance[TextKeys.TicketsRowLastBookedToday]
+            : last.Date == _clock.Today().AddDays(-1) ? UiText.Instance[TextKeys.TicketsRowLastBookedYesterday]
             : UiFormats.Date(last)
             : "–";
 

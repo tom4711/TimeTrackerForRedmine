@@ -103,7 +103,7 @@ public class BookingLifecycleTests
         using var vm = new TimeEntriesViewModel(settings, service, new RecordingLinkOpener());
         var task = vm.TodayEntries.ReloadAsync();
         settings.Value = settings.Value with { BaseUrl = "https://other.example/" };
-        service.PendingEntries.SetResult(new() { Success = true, Entries = [new() { Id = 7, Hours = 3, Spent_On = EasyRedmineTool.Core.RedmineDates.TodayKey() }] });
+        service.PendingEntries.SetResult(new() { Success = true, Entries = [new() { Id = 7, Hours = 3, Spent_On = RedmineDates.FormatSpentOn(DateTime.Today) }] });
         await task;
         Assert.Empty(vm.TodayEntries.Entries);
         Assert.Equal(0, vm.TodayEntries.BookedHours);
@@ -183,7 +183,7 @@ public class BookingLifecycleTests
     public async Task Today_reload_preserves_edit_draft_and_row_identity()
     {
         var settings = CreateSettings();
-        var service = new ControlledTimeService { Entries = [new() { Id = 10, Issue_Id = 42, Hours = 1, Spent_On = EasyRedmineTool.Core.RedmineDates.TodayKey() }] };
+        var service = new ControlledTimeService { Entries = [new() { Id = 10, Issue_Id = 42, Hours = 1, Spent_On = RedmineDates.FormatSpentOn(DateTime.Today) }] };
         using var vm = new TimeEntriesViewModel(settings, service, new RecordingLinkOpener());
         await vm.TodayEntries.ReloadAsync();
         var row = Assert.Single(vm.TodayEntries.Entries);
@@ -199,7 +199,7 @@ public class BookingLifecycleTests
     public async Task Refresh_failure_after_edit_preserves_success_and_warns_without_removing_entry()
     {
         var settings = CreateSettings();
-        var service = new ControlledTimeService { Entries = [new() { Id = 10, Issue_Id = 42, Hours = 1, Spent_On = EasyRedmineTool.Core.RedmineDates.TodayKey() }] };
+        var service = new ControlledTimeService { Entries = [new() { Id = 10, Issue_Id = 42, Hours = 1, Spent_On = RedmineDates.FormatSpentOn(DateTime.Today) }] };
         using var vm = new TimeEntriesViewModel(settings, service, new RecordingLinkOpener());
         await vm.TodayEntries.ReloadAsync();
         var row = Assert.Single(vm.TodayEntries.Entries);
@@ -219,7 +219,7 @@ public class BookingLifecycleTests
         var settings = CreateSettings();
         var service = new ControlledTimeService
         {
-            Entries = [new() { Id = 10, Issue_Id = 42, Hours = 1, Spent_On = EasyRedmineTool.Core.RedmineDates.TodayKey(),
+            Entries = [new() { Id = 10, Issue_Id = 42, Hours = 1, Spent_On = RedmineDates.FormatSpentOn(DateTime.Today),
                 Custom_Fields = [new() { Id = 17, Name = "Field", Value = "old" }] }]
         };
         using var vm = new TimeEntriesViewModel(settings, service, new RecordingLinkOpener());
@@ -239,7 +239,7 @@ public class BookingLifecycleTests
         var settings = CreateSettings();
         var service = new ControlledTimeService
         {
-            Entries = [new() { Id = 10, Issue_Id = 42, Hours = 1, Spent_On = EasyRedmineTool.Core.RedmineDates.TodayKey() }],
+            Entries = [new() { Id = 10, Issue_Id = 42, Hours = 1, Spent_On = RedmineDates.FormatSpentOn(DateTime.Today) }],
             PendingUpdate = new()
         };
         using var vm = new TimeEntriesViewModel(settings, service, new RecordingLinkOpener());
@@ -264,7 +264,7 @@ public class BookingLifecycleTests
         var settings = CreateSettings();
         var service = new ControlledTimeService
         {
-            Entries = [new() { Id = 10, Issue_Id = 42, Hours = 1, Spent_On = EasyRedmineTool.Core.RedmineDates.TodayKey() }]
+            Entries = [new() { Id = 10, Issue_Id = 42, Hours = 1, Spent_On = RedmineDates.FormatSpentOn(DateTime.Today) }]
         };
         using var vm = new TimeEntriesViewModel(settings, service, new RecordingLinkOpener());
         await vm.TodayEntries.ReloadAsync();
@@ -288,7 +288,7 @@ public class BookingLifecycleTests
         row.SelectedActivity = new() { Id = 1 };
         row.Comments = "Notiz";
         var booking = row.CreateTimeEntryCommand.ExecuteAsync(null);
-        service.Entries = [new() { Id = 10, Issue_Id = 42, Hours = 1, Spent_On = RedmineDates.TodayKey() }];
+        service.Entries = [new() { Id = 10, Issue_Id = 42, Hours = 1, Spent_On = RedmineDates.FormatSpentOn(DateTime.Today) }];
 
         service.PendingCreate.SetResult(new() { Outcome = TimeEntryOutcome.Unknown, Message = "unclear" });
         await booking;
@@ -305,7 +305,7 @@ public class BookingLifecycleTests
     {
         var service = new ControlledTimeService
         {
-            Entries = [new() { Id = 10, Issue_Id = 42, Hours = 1, Spent_On = RedmineDates.TodayKey() }],
+            Entries = [new() { Id = 10, Issue_Id = 42, Hours = 1, Spent_On = RedmineDates.FormatSpentOn(DateTime.Today) }],
             DeleteResult = new() { Outcome = TimeEntryOutcome.Unknown, Message = "unclear" }
         };
         using var vm = new TimeEntriesViewModel(CreateSettings(), service, new RecordingLinkOpener());
@@ -325,7 +325,7 @@ public class BookingLifecycleTests
     {
         var service = new ControlledTimeService
         {
-            Entries = [new() { Id = 10, Issue_Id = 42, Hours = 1, Spent_On = RedmineDates.TodayKey() }],
+            Entries = [new() { Id = 10, Issue_Id = 42, Hours = 1, Spent_On = RedmineDates.FormatSpentOn(DateTime.Today) }],
             PendingUpdate = new()
         };
         using var vm = new TimeEntriesViewModel(CreateSettings(), service, new RecordingLinkOpener());
@@ -335,7 +335,7 @@ public class BookingLifecycleTests
         row.SelectedActivity = new() { Id = 1 };
         row.Hours = "3";
         var saving = row.SaveEditCommand.ExecuteAsync(null);
-        service.Entries = [new() { Id = 10, Issue_Id = 42, Hours = 3, Spent_On = RedmineDates.TodayKey() }];
+        service.Entries = [new() { Id = 10, Issue_Id = 42, Hours = 3, Spent_On = RedmineDates.FormatSpentOn(DateTime.Today) }];
 
         service.PendingUpdate.SetResult(new() { Outcome = TimeEntryOutcome.Unknown, Message = "unclear" });
         await saving;
@@ -353,7 +353,7 @@ public class BookingLifecycleTests
         var settings = CreateSettings(failUpdate: true);
         var service = new ControlledTimeService
         {
-            Entries = [new() { Id = 10, Issue_Id = 42, Hours = 1, Spent_On = EasyRedmineTool.Core.RedmineDates.TodayKey() }]
+            Entries = [new() { Id = 10, Issue_Id = 42, Hours = 1, Spent_On = RedmineDates.FormatSpentOn(DateTime.Today) }]
         };
         using var vm = new TimeEntriesViewModel(settings, service, new RecordingLinkOpener());
         await vm.TodayEntries.ReloadAsync();

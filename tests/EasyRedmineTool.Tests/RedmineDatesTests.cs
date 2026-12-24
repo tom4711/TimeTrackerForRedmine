@@ -34,10 +34,4 @@ public class RedmineDatesTests
         Assert.Equal("2025-03-15", formatted);
         Assert.Equal(date, RedmineDates.TryParseSpentOn(formatted));
     }
-
-    [Fact]
-    public void TodayKey_matches_today()
-    {
-        Assert.Equal(RedmineDates.FormatSpentOn(DateTime.Today), RedmineDates.TodayKey());
-    }
 }

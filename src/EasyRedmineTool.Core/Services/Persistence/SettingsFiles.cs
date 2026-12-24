@@ -1,5 +1,6 @@
 namespace EasyRedmineTool.Core.Services.Persistence;
 
+using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
@@ -15,7 +16,7 @@ internal static class SettingsFiles
     public static async Task<FileStream> LockAsync(string settingsFilePath)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(settingsFilePath))!);
-        var deadline = DateTime.UtcNow + LockTimeout;
+        var waiting = Stopwatch.StartNew();
         while (true)
         {
             try
@@ -24,7 +25,7 @@ internal static class SettingsFiles
                 // deleting it would allow another writer to lock a different inode at the same path.
                 return new FileStream(settingsFilePath + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
             }
-            catch (IOException) when (DateTime.UtcNow < deadline)
+            catch (IOException) when (waiting.Elapsed < LockTimeout)
             {
                 await Task.Delay(20).ConfigureAwait(false);
             }

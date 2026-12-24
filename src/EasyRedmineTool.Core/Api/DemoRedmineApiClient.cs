@@ -51,8 +51,8 @@ public sealed class DemoRedmineApiClient : IEasyRedmineApiClient
     private readonly List<TimeEntryDto> _timeEntries;
     private int _nextTimeEntryId = 1;
 
-    public DemoRedmineApiClient()
-        : this(DateTime.Today)
+    public DemoRedmineApiClient(TimeProvider clock)
+        : this(clock.Today())
     {
     }
 

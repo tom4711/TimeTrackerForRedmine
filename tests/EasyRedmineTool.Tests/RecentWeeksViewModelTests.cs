@@ -40,7 +40,7 @@ public class RecentWeeksViewModelTests
             WeeklyTargetHours = 40
         });
 
-        var currentMonday = WeeklySummaryViewModel.MondayOf(DateTime.Today);
+        var currentMonday = WorkCalendar.MondayOf(DateTime.Today);
         context.TimeEntries.Entries =
         [
             Entry(currentMonday, 6),

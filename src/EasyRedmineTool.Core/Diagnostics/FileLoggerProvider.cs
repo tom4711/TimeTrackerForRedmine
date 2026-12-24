@@ -75,7 +75,7 @@ public sealed class FileLoggerProvider(string directory, long maxFileBytes = Fil
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
         {
             var text = new StringBuilder()
-                .Append(DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss.fff zzz", CultureInfo.InvariantCulture))
+                .Append(TimeProvider.System.GetLocalNow().ToString("yyyy-MM-dd HH:mm:ss.fff zzz", CultureInfo.InvariantCulture))
                 .Append(CultureInfo.InvariantCulture, $" [{logLevel}] {category}: ")
                 .AppendLine(formatter(state, null));
             if (exception is not null)

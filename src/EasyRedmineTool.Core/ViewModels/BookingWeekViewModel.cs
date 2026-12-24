@@ -49,7 +49,7 @@ public partial class BookingWeekViewModel(
         !HasError &&
         DayLines.Count == 0 &&
         _selected is { } selected &&
-        Monday == BookingWeek.MondayOf(selected);
+        Monday == WorkCalendar.MondayOf(selected);
 
     /// <summary>The loaded week; null before the first one.</summary>
     public DateTime? Monday => _week?.Monday;
@@ -121,7 +121,7 @@ public partial class BookingWeekViewModel(
             return false;
         }
 
-        var monday = BookingWeek.MondayOf(selected);
+        var monday = WorkCalendar.MondayOf(selected);
         if (!reload && Monday == monday)
         {
             _shownDate = selected;
@@ -174,7 +174,7 @@ public partial class BookingWeekViewModel(
 
     private void Publish()
     {
-        if (_week is null || _shownDate is not { } shown || _week.Monday != BookingWeek.MondayOf(shown))
+        if (_week is null || _shownDate is not { } shown || _week.Monday != WorkCalendar.MondayOf(shown))
         {
             return;
         }
