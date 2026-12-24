@@ -89,7 +89,7 @@ public class TicketServiceTests
 
         var result = await service.GetTicketsForListAsync("https://redmine.example/", "secret", filter);
 
-        Assert.Equal(new[] { 1, 2 }, result.Tickets.Select(ticket => ticket.Id));
+        Assert.Equal([1, 2], result.Tickets.Select(ticket => ticket.Id));
         Assert.Equal(0, result.OpenTicketCount);
         Assert.Equal(2, result.TimeEntryTicketCount);
     }

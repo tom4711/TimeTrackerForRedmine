@@ -704,7 +704,7 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
         {
             TicketStatusFilterKind.Open => UiText.Instance[TextKeys.TicketsFilterStatusOpen],
             TicketStatusFilterKind.Closed => UiText.Instance[TextKeys.TicketsFilterStatusClosed],
-            TicketStatusFilterKind.Specific => statusSelection?.Label ?? UiText.Instance.Get(TextKeys.TicketsStatusNumber, filter.StatusId),
+            TicketStatusFilterKind.Specific => statusSelection?.Label ?? UiText.Instance.Get(TextKeys.TicketsStatusNumber, filter.StatusId ?? 0),
             _ => UiText.Instance[TextKeys.TicketsFilterStatusAll]
         };
 
