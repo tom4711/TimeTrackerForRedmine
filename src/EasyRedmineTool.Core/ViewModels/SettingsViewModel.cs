@@ -286,7 +286,7 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
         _activityOptionsCts = cts;
         try
         {
-            var activities = await _timeEntryService.GetActivitiesAsync(settings.BaseUrl, settings.ApiKey, cancellationToken: cts.Token);
+            var activities = await _timeEntryService.GetActivitiesAsync(settings.GetConnection(), cancellationToken: cts.Token);
             if (cts.IsCancellationRequested)
             {
                 return;
@@ -485,11 +485,7 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
             SetConnectionStatus(ConnectionStatusKind.Testing);
 
             var result = await _connectionTestService.TestConnectionAsync(
-                new ConnectionTestRequest
-                {
-                    BaseUrl = BaseUrl,
-                    ApiKey = ApiKey
-                },
+                new RedmineConnection(BaseUrl, ApiKey),
                 cancellationToken);
 
             if (cancellationToken.IsCancellationRequested)

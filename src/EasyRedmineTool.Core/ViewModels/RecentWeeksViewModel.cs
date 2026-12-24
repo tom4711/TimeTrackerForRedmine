@@ -73,8 +73,7 @@ public partial class RecentWeeksViewModel : ViewModelBase, IDisposable
             var currentMonday = WeeklySummaryViewModel.MondayOf(DateTime.Today);
             var firstMonday = currentMonday.AddDays(-7 * PreviousWeekCount);
             var result = await _timeEntryService.GetMyTimeEntriesAsync(
-                settings.BaseUrl,
-                settings.ApiKey,
+                settings.GetConnection(),
                 firstMonday,
                 currentMonday.AddDays(-1),
                 cancellationToken);
@@ -153,7 +152,7 @@ public partial class RecentWeeksViewModel : ViewModelBase, IDisposable
     private string CurrentIdentity()
     {
         var settings = _appSettingsService.Load();
-        return ConnectionIdentity.Get(settings.BaseUrl, settings.ApiKey);
+        return settings.GetConnection().Id;
     }
 
     private void SetStatus(LocalizedMessage message)

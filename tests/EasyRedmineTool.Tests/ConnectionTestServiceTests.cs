@@ -1,14 +1,12 @@
 namespace EasyRedmineTool.Tests;
 
 using EasyRedmineTool.Core.Api;
-using EasyRedmineTool.Core.Models;
-using EasyRedmineTool.Core.Models.TimeEntries;
-using EasyRedmineTool.Core.Models.Tickets;
+using EasyRedmineTool.Core.Localization;
+using EasyRedmineTool.Core.Configuration;
 using EasyRedmineTool.Core.Services;
 
 using Microsoft.Extensions.Logging.Abstractions;
 
-using System.Net;
 
 public class ConnectionTestServiceTests
 {
@@ -17,11 +15,7 @@ public class ConnectionTestServiceTests
     {
         var service = CreateService(new FakeApiClient());
 
-        var result = await service.TestConnectionAsync(new ConnectionTestRequest
-        {
-            BaseUrl = "",
-            ApiKey = "secret"
-        });
+        var result = await service.TestConnectionAsync(new RedmineConnection("", "secret"));
 
         Assert.False(result.Success);
         Assert.Equal("BaseUrl fehlt.", result.Message);
@@ -33,7 +27,7 @@ public class ConnectionTestServiceTests
         var service = new ConnectionTestService(
             new EasyRedmineApiClient(new HttpClient()), NullLogger<ConnectionTestService>.Instance);
 
-        var result = await service.TestConnectionAsync(new ConnectionTestRequest { BaseUrl = "ftp://redmine.example", ApiKey = "secret" });
+        var result = await service.TestConnectionAsync(new RedmineConnection("ftp://redmine.example", "secret"));
 
         Assert.False(result.Success);
         Assert.Contains("Die Adresse ist ungültig", result.Message, StringComparison.Ordinal);
@@ -44,11 +38,7 @@ public class ConnectionTestServiceTests
     {
         var service = CreateService(new FakeApiClient());
 
-        var result = await service.TestConnectionAsync(new ConnectionTestRequest
-        {
-            BaseUrl = "https://redmine.example/",
-            ApiKey = ""
-        });
+        var result = await service.TestConnectionAsync(new RedmineConnection("https://redmine.example/", ""));
 
         Assert.False(result.Success);
         Assert.Equal("API-Key fehlt.", result.Message);
@@ -57,16 +47,9 @@ public class ConnectionTestServiceTests
     [Fact]
     public async Task TestConnectionAsync_returns_success_for_ok_response()
     {
-        var service = CreateService(new FakeApiClient
-        {
-            CurrentUserResponse = new HttpResponseMessage(HttpStatusCode.OK)
-        });
+        var service = CreateService(new FakeApiClient());
 
-        var result = await service.TestConnectionAsync(new ConnectionTestRequest
-        {
-            BaseUrl = "https://redmine.example/",
-            ApiKey = "secret"
-        });
+        var result = await service.TestConnectionAsync(TestConnection.Redmine);
 
         Assert.True(result.Success);
         Assert.Equal("Verbindung erfolgreich.", result.Message);
@@ -77,17 +60,10 @@ public class ConnectionTestServiceTests
     {
         var service = CreateService(new FakeApiClient
         {
-            CurrentUserResponse = new HttpResponseMessage(HttpStatusCode.Unauthorized)
-            {
-                ReasonPhrase = "Unauthorized"
-            }
+            CurrentUserException = new RedmineApiException("users/current.json") { StatusCode = 401, StatusText = LocalizedMessage.Literal("Unauthorized") }
         });
 
-        var result = await service.TestConnectionAsync(new ConnectionTestRequest
-        {
-            BaseUrl = "https://redmine.example/",
-            ApiKey = "secret"
-        });
+        var result = await service.TestConnectionAsync(TestConnection.Redmine);
 
         Assert.False(result.Success);
         Assert.Contains("401", result.Message, StringComparison.Ordinal);
@@ -102,14 +78,20 @@ public class ConnectionTestServiceTests
             CurrentUserException = new HttpRequestException("network down")
         });
 
-        var result = await service.TestConnectionAsync(new ConnectionTestRequest
-        {
-            BaseUrl = "https://redmine.example/",
-            ApiKey = "secret"
-        });
+        var result = await service.TestConnectionAsync(TestConnection.Redmine);
 
         Assert.False(result.Success);
         Assert.Contains("network down", result.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TestConnectionAsync_passes_a_cancellation_on()
+    {
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+        var service = CreateService(new FakeApiClient { CurrentUserException = new OperationCanceledException(cancelled.Token) });
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => service.TestConnectionAsync(TestConnection.Redmine, cancelled.Token));
     }
 
     private static ConnectionTestService CreateService(FakeApiClient apiClient) =>
@@ -117,17 +99,9 @@ public class ConnectionTestServiceTests
 
     private sealed class FakeApiClient : ApiClientStub
     {
-        public HttpResponseMessage CurrentUserResponse { get; set; } = new(HttpStatusCode.OK);
         public Exception? CurrentUserException { get; set; }
 
-        public override Task<HttpResponseMessage> GetCurrentUserAsync(string baseUrl, string apiKey, CancellationToken cancellationToken = default)
-        {
-            if (CurrentUserException is not null)
-            {
-                throw CurrentUserException;
-            }
-
-            return Task.FromResult(CurrentUserResponse);
-        }
+        public override Task<int?> GetCurrentUserIdAsync(RedmineConnection connection, CancellationToken cancellationToken = default) =>
+            CurrentUserException is null ? Task.FromResult<int?>(1) : Task.FromException<int?>(CurrentUserException);
     }
 }

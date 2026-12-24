@@ -38,4 +38,6 @@ public class AppSettings
 
     /// <summary>Running and paused work timers of the current connection.</summary>
     public List<WorkTimerState> WorkTimers { get; set; } = [];
+
+    public RedmineConnection GetConnection() => new(BaseUrl, ApiKey);
 }

@@ -71,7 +71,7 @@ public partial class TodayTimeEntryRowViewModel : ViewModelBase
         _timeEntryService = timeEntryService;
         _connectionVersion = parent.ConnectionVersion;
         var settings = appSettingsService.Load();
-        _connectionIdentity = ConnectionIdentity.Get(settings.BaseUrl, settings.ApiKey);
+        _connectionIdentity = settings.GetConnection().Id;
 
         Hours = entry.Hours.ToString("0.##", CultureInfo.InvariantCulture);
         Comments = entry.Comments;
@@ -221,10 +221,9 @@ public partial class TodayTimeEntryRowViewModel : ViewModelBase
             _parent.SetStatus(LocalizedMessage.FromKey(TextKeys.BookingEntryUpdating, EntryId));
 
             var result = await _timeEntryService.UpdateTimeEntryAsync(
-                settings.BaseUrl,
-                settings.ApiKey,
+                settings.GetConnection(),
                 EntryId,
-                new TimeEntryUpdateRequest
+                new TimeEntryRequest
                 {
                     IssueId = IssueId,
                     Hours = parsedHours,
@@ -294,8 +293,7 @@ public partial class TodayTimeEntryRowViewModel : ViewModelBase
             _parent.SetStatus(LocalizedMessage.FromKey(TextKeys.BookingEntryDeleting, EntryId));
 
             var result = await _timeEntryService.DeleteTimeEntryAsync(
-                settings.BaseUrl,
-                settings.ApiKey,
+                settings.GetConnection(),
                 EntryId);
 
             if (!IsCurrentConnection || _isDeleted) return;
@@ -374,8 +372,7 @@ public partial class TodayTimeEntryRowViewModel : ViewModelBase
         var projectId = CachedTicket?.Project?.Id;
 
         var loadedActivities = await _timeEntryService.GetActivitiesAsync(
-            settings.BaseUrl,
-            settings.ApiKey,
+            settings.GetConnection(),
             IssueId,
             projectId);
 
@@ -391,8 +388,7 @@ public partial class TodayTimeEntryRowViewModel : ViewModelBase
             ?? Activities.FirstOrDefault();
 
         var recentValues = await _timeEntryService.GetRecentCustomFieldValuesAsync(
-            settings.BaseUrl,
-            settings.ApiKey,
+            settings.GetConnection(),
             IssueId,
             projectId);
 

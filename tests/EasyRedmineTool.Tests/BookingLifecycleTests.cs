@@ -378,7 +378,7 @@ public class BookingLifecycleTests
         public TaskCompletionSource<TimeEntryOperationResult>? PendingUpdate { get; set; }
         public int UpdateCalls { get; private set; }
         public TaskCompletionSource<TimeEntryLoadResult>? PendingEntries { get; set; }
-        public List<TimeEntryCreateRequest> Created { get; } = [];
+        public List<TimeEntryRequest> Created { get; } = [];
         public TaskCompletionSource<IReadOnlyList<TimeEntryActivityDto>>? PendingActivities { get; set; }
         // Form loads run concurrently on thread-pool continuations once PendingActivities completes.
         private int _activityCalls;
@@ -390,32 +390,32 @@ public class BookingLifecycleTests
         public int EntryCalls { get; private set; }
         public int DeleteCalls { get; private set; }
         public TimeEntryOperationResult DeleteResult { get; set; } = new() { Success = true, Message = "delete committed" };
-        public override Task<IReadOnlyList<TimeEntryActivityDto>> GetActivitiesAsync(string baseUrl, string apiKey, int? issueId = null, int? projectId = null, CancellationToken cancellationToken = default)
+        public override Task<IReadOnlyList<TimeEntryActivityDto>> GetActivitiesAsync(RedmineConnection connection, int? issueId = null, int? projectId = null, CancellationToken cancellationToken = default)
         {
             Interlocked.Increment(ref _activityCalls);
             return PendingActivities?.Task ?? Task.FromResult<IReadOnlyList<TimeEntryActivityDto>>([new() { Id = 1, Name = "Dev" }]);
         }
-        public override Task<IReadOnlyList<TimeEntryCustomFieldValueDto>> GetRecentCustomFieldValuesAsync(string baseUrl, string apiKey, int? issueId = null, int? projectId = null, CancellationToken cancellationToken = default)
+        public override Task<IReadOnlyList<TimeEntryCustomFieldValueDto>> GetRecentCustomFieldValuesAsync(RedmineConnection connection, int? issueId = null, int? projectId = null, CancellationToken cancellationToken = default)
         {
             Interlocked.Increment(ref _fieldCalls);
             return Task.FromResult<IReadOnlyList<TimeEntryCustomFieldValueDto>>([]);
         }
-        public override Task<TimeEntryLoadResult> GetMyTimeEntriesAsync(string baseUrl, string apiKey, DateTime from, DateTime to, CancellationToken cancellationToken = default)
+        public override Task<TimeEntryLoadResult> GetMyTimeEntriesAsync(RedmineConnection connection, DateTime from, DateTime to, CancellationToken cancellationToken = default)
         {
             EntryCalls++;
             return PendingEntries?.Task ?? Task.FromResult(new TimeEntryLoadResult { Success = !FailEntries, Entries = Entries, Message = "refresh failed" });
         }
-        public override Task<TimeEntryOperationResult> CreateTimeEntryAsync(string baseUrl, string apiKey, TimeEntryCreateRequest request, CancellationToken cancellationToken = default)
+        public override Task<TimeEntryOperationResult> CreateTimeEntryAsync(RedmineConnection connection, TimeEntryRequest request, CancellationToken cancellationToken = default)
         {
             Created.Add(request);
             return PendingCreate?.Task ?? Task.FromResult(new TimeEntryOperationResult { Success = true });
         }
-        public override Task<TimeEntryOperationResult> UpdateTimeEntryAsync(string baseUrl, string apiKey, int timeEntryId, TimeEntryUpdateRequest request, CancellationToken cancellationToken = default)
+        public override Task<TimeEntryOperationResult> UpdateTimeEntryAsync(RedmineConnection connection, int timeEntryId, TimeEntryRequest request, CancellationToken cancellationToken = default)
         {
             UpdateCalls++;
             return PendingUpdate?.Task ?? Task.FromResult(new TimeEntryOperationResult { Success = true, Message = "commit succeeded" });
         }
-        public override Task<TimeEntryOperationResult> DeleteTimeEntryAsync(string baseUrl, string apiKey, int timeEntryId, CancellationToken cancellationToken = default)
+        public override Task<TimeEntryOperationResult> DeleteTimeEntryAsync(RedmineConnection connection, int timeEntryId, CancellationToken cancellationToken = default)
         {
             DeleteCalls++;
             return Task.FromResult(DeleteResult);

@@ -94,7 +94,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         _appSettingsService = appSettingsService;
         _updateCheckService = updateCheckService;
         var settings = _appSettingsService.Load();
-        _connectionIdentity = ConnectionIdentity.Get(settings.BaseUrl, settings.ApiKey);
+        _connectionIdentity = settings.GetConnection().Id;
         PersistenceWarning = _appSettingsService.LastPersistenceError ?? string.Empty;
         _appSettingsService.PersistenceFailed += OnPersistenceFailed;
         _appSettingsService.PersistenceSucceeded += OnPersistenceSucceeded;
@@ -358,7 +358,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     private void OnSettingsSaved(object? sender, EventArgs e)
     {
         var settings = _appSettingsService.Load();
-        var identity = ConnectionIdentity.Get(settings.BaseUrl, settings.ApiKey);
+        var identity = settings.GetConnection().Id;
         if (identity != _connectionIdentity)
         {
             _connectionIdentity = identity;

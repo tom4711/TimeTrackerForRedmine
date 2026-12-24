@@ -808,7 +808,7 @@ public class SeriesBookingViewModelTests
     {
         public IReadOnlyList<TimeEntryDto> Entries { get; set; } = [];
 
-        public List<TimeEntryCreateRequest> CreatedRequests { get; } = [];
+        public List<TimeEntryRequest> CreatedRequests { get; } = [];
 
         public TaskCompletionSource<TimeEntryLoadResult>? PendingPreview { get; set; }
 
@@ -819,7 +819,7 @@ public class SeriesBookingViewModelTests
         public CancellationToken LastPreviewToken { get; private set; }
         public int PreviewReads { get; private set; }
         public bool PreviewSucceeds { get; set; } = true;
-        public Func<TimeEntryCreateRequest, Task<TimeEntryOperationResult>>? CreateResult { get; set; }
+        public Func<TimeEntryRequest, Task<TimeEntryOperationResult>>? CreateResult { get; set; }
 
         public Exception? CustomFieldsException { get; set; }
 
@@ -829,8 +829,7 @@ public class SeriesBookingViewModelTests
         public Func<int?, IReadOnlyList<TimeEntryActivityDto>> ActivityFactory { get; set; } = _ => [];
 
         public override async Task<IReadOnlyList<TimeEntryActivityDto>> GetActivitiesAsync(
-            string baseUrl,
-            string apiKey,
+            RedmineConnection connection,
             int? issueId = null,
             int? projectId = null,
             CancellationToken cancellationToken = default)
@@ -853,16 +852,14 @@ public class SeriesBookingViewModelTests
         }
 
         public override Task<IReadOnlyList<TimeEntryCustomFieldValueDto>> GetRecentCustomFieldValuesAsync(
-            string baseUrl,
-            string apiKey,
+            RedmineConnection connection,
             int? issueId = null,
             int? projectId = null,
             CancellationToken cancellationToken = default) =>
             CustomFieldsException is null ? Task.FromResult<IReadOnlyList<TimeEntryCustomFieldValueDto>>([]) : Task.FromException<IReadOnlyList<TimeEntryCustomFieldValueDto>>(CustomFieldsException);
 
         public override Task<TimeEntryLoadResult> GetMyTimeEntriesAsync(
-            string baseUrl,
-            string apiKey,
+            RedmineConnection connection,
             DateTime from,
             DateTime to,
             CancellationToken cancellationToken = default)
@@ -876,9 +873,8 @@ public class SeriesBookingViewModelTests
         }
 
         public override async Task<TimeEntryOperationResult> CreateTimeEntryAsync(
-            string baseUrl,
-            string apiKey,
-            TimeEntryCreateRequest request,
+            RedmineConnection connection,
+            TimeEntryRequest request,
             CancellationToken cancellationToken = default)
         {
             CreatedRequests.Add(request);

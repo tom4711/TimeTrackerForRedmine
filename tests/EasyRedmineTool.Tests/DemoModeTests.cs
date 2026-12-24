@@ -2,6 +2,7 @@ namespace EasyRedmineTool.Tests;
 
 using EasyRedmineTool.Core;
 using EasyRedmineTool.Core.Api;
+using EasyRedmineTool.Core.Configuration;
 using EasyRedmineTool.Core.Localization;
 using EasyRedmineTool.Core.Models.TimeEntries;
 using EasyRedmineTool.Core.Models.Tickets;
@@ -31,10 +32,7 @@ public sealed class DemoModeTests
     {
         var demo = new DemoRedmineApiClient(Today);
 
-        using var response = await demo.GetCurrentUserAsync(DemoMode.BaseUrl, DemoMode.ApiKey, CancellationToken.None);
-
-        Assert.True(response.IsSuccessStatusCode);
-        Assert.Equal(DemoRedmineApiClient.DemoUserId, await demo.GetCurrentUserIdAsync(DemoMode.BaseUrl, DemoMode.ApiKey, CancellationToken.None));
+        Assert.Equal(DemoRedmineApiClient.DemoUserId, await demo.GetCurrentUserIdAsync(DemoMode.Connection, CancellationToken.None));
     }
 
     [Fact]
@@ -43,9 +41,9 @@ public sealed class DemoModeTests
         var demo = new DemoRedmineApiClient(Today);
         var ct = CancellationToken.None;
 
-        var myOpen = await demo.GetIssuesAsync(DemoMode.BaseUrl, DemoMode.ApiKey, TicketAssigneeFilter.Me, TicketStatusFilterKind.Open, cancellationToken: ct);
-        var unassigned = await demo.GetIssuesAsync(DemoMode.BaseUrl, DemoMode.ApiKey, TicketAssigneeFilter.Unassigned, TicketStatusFilterKind.All, cancellationToken: ct);
-        var closed = await demo.GetIssuesAsync(DemoMode.BaseUrl, DemoMode.ApiKey, TicketAssigneeFilter.All, TicketStatusFilterKind.Closed, cancellationToken: ct);
+        var myOpen = await demo.GetIssuesAsync(DemoMode.Connection, TicketAssigneeFilter.Me, TicketStatusFilterKind.Open, cancellationToken: ct);
+        var unassigned = await demo.GetIssuesAsync(DemoMode.Connection, TicketAssigneeFilter.Unassigned, TicketStatusFilterKind.All, cancellationToken: ct);
+        var closed = await demo.GetIssuesAsync(DemoMode.Connection, TicketAssigneeFilter.All, TicketStatusFilterKind.Closed, cancellationToken: ct);
 
         Assert.True(myOpen.Count >= 5);
         Assert.All(myOpen, issue => Assert.Equal(DemoRedmineApiClient.DemoUserId, issue.Assigned_To?.Id));
@@ -61,7 +59,7 @@ public sealed class DemoModeTests
     {
         var demo = new DemoRedmineApiClient(Today);
 
-        var entries = await demo.GetAllMyTimeEntriesAsync(DemoMode.BaseUrl, DemoMode.ApiKey, Today.AddDays(-30), Today, CancellationToken.None);
+        var entries = await demo.GetAllMyTimeEntriesAsync(DemoMode.Connection, Today.AddDays(-30), Today, CancellationToken.None);
 
         var days = entries.Select(e => RedmineDates.TryParseSpentOn(e.Spent_On)!.Value).Distinct().ToList();
         Assert.Equal(11, days.Count);
@@ -76,45 +74,36 @@ public sealed class DemoModeTests
     {
         var demo = new DemoRedmineApiClient(Today);
         var ct = CancellationToken.None;
-        var activity = (await demo.GetTimeEntryActivitiesAsync(DemoMode.BaseUrl, DemoMode.ApiKey, cancellationToken: ct))[0];
+        var activity = (await demo.GetTimeEntryActivitiesAsync(DemoMode.Connection, cancellationToken: ct))[0];
         var day = RedmineDates.FormatSpentOn(Today);
 
-        using (var created = await demo.CreateTimeEntryAsync(DemoMode.BaseUrl, DemoMode.ApiKey, new TimeEntryCreateRequest
+        await demo.CreateTimeEntryAsync(DemoMode.Connection, new TimeEntryRequest
         {
             IssueId = 2018,
             Hours = 1.25,
             SpentOn = day,
             ActivityId = activity.Id,
             Comments = "Test",
-        }, ct))
-        {
-            Assert.Equal(HttpStatusCode.Created, created.StatusCode);
-        }
+        }, ct);
 
-        var entry = (await demo.GetAllMyTimeEntriesAsync(DemoMode.BaseUrl, DemoMode.ApiKey, Today, Today, ct)).Single(e => e.Comments == "Test");
+        var entry = (await demo.GetAllMyTimeEntriesAsync(DemoMode.Connection, Today, Today, ct)).Single(e => e.Comments == "Test");
         Assert.Equal(2018, entry.GetIssueId());
         Assert.Equal(1.25, entry.Hours);
 
-        using (var updated = await demo.UpdateTimeEntryAsync(DemoMode.BaseUrl, DemoMode.ApiKey, entry.Id, new TimeEntryUpdateRequest
+        await demo.UpdateTimeEntryAsync(DemoMode.Connection, entry.Id, new TimeEntryRequest
         {
             IssueId = 2018,
             Hours = 2,
             SpentOn = day,
             ActivityId = activity.Id,
             Comments = "Test",
-        }, ct))
-        {
-            Assert.True(updated.IsSuccessStatusCode);
-        }
+        }, ct);
 
-        Assert.Equal(2, (await demo.GetAllMyTimeEntriesAsync(DemoMode.BaseUrl, DemoMode.ApiKey, Today, Today, ct)).Single(e => e.Id == entry.Id).Hours);
+        Assert.Equal(2, (await demo.GetAllMyTimeEntriesAsync(DemoMode.Connection, Today, Today, ct)).Single(e => e.Id == entry.Id).Hours);
 
-        using (var deleted = await demo.DeleteTimeEntryAsync(DemoMode.BaseUrl, DemoMode.ApiKey, entry.Id, ct))
-        {
-            Assert.True(deleted.IsSuccessStatusCode);
-        }
+        await demo.DeleteTimeEntryAsync(DemoMode.Connection, entry.Id, ct);
 
-        Assert.DoesNotContain(await demo.GetAllMyTimeEntriesAsync(DemoMode.BaseUrl, DemoMode.ApiKey, Today, Today, ct), e => e.Id == entry.Id);
+        Assert.DoesNotContain(await demo.GetAllMyTimeEntriesAsync(DemoMode.Connection, Today, Today, ct), e => e.Id == entry.Id);
     }
 
     [Fact]
@@ -122,19 +111,19 @@ public sealed class DemoModeTests
     {
         var demo = new DemoRedmineApiClient(Today);
 
-        using var response = await demo.CreateTimeEntryAsync(DemoMode.BaseUrl, DemoMode.ApiKey, new TimeEntryCreateRequest
+        var error = await Assert.ThrowsAsync<RedmineApiException>(() => demo.CreateTimeEntryAsync(DemoMode.Connection, new TimeEntryRequest
         {
             IssueId = 999999,
             Hours = 0,
             SpentOn = RedmineDates.FormatSpentOn(Today),
             ActivityId = 9,
-        }, CancellationToken.None);
+        }, CancellationToken.None));
 
-        Assert.Equal(422, (int)response.StatusCode);
-        var body = await response.Content.ReadAsStringAsync(CancellationToken.None);
-        Assert.Equal(
-            "{\"errors\":[\"" + TextKeys.DemoValidationTicket + "\",\"" + TextKeys.DemoValidationHours + "\"]}",
-            body);
+        Assert.Equal(422, error.StatusCode);
+        Assert.Collection(
+            error.Errors,
+            ticket => Assert.True(ticket.IsKey(TextKeys.DemoValidationTicket)),
+            hours => Assert.True(hours.IsKey(TextKeys.DemoValidationHours)));
     }
 
     [Fact]
@@ -145,7 +134,7 @@ public sealed class DemoModeTests
         var client = new DemoAwareRedmineApiClient(server, demo);
         var ct = CancellationToken.None;
 
-        using var response = await client.CreateTimeEntryAsync("demo", DemoMode.ApiKey, new TimeEntryCreateRequest
+        await client.CreateTimeEntryAsync(new RedmineConnection("demo", DemoMode.ApiKey), new TimeEntryRequest
         {
             IssueId = 1041,
             Hours = 1,
@@ -154,8 +143,8 @@ public sealed class DemoModeTests
             Comments = "nur Demo",
         }, ct);
 
-        Assert.Contains(await demo.GetAllMyTimeEntriesAsync("demo", "demo", Today, Today, ct), e => e.Comments == "nur Demo");
-        Assert.DoesNotContain(await server.GetAllMyTimeEntriesAsync("x", "x", Today, Today, ct), e => e.Comments == "nur Demo");
+        Assert.Contains(await demo.GetAllMyTimeEntriesAsync(new RedmineConnection("demo", "demo"), Today, Today, ct), e => e.Comments == "nur Demo");
+        Assert.DoesNotContain(await server.GetAllMyTimeEntriesAsync(new RedmineConnection("x", "x"), Today, Today, ct), e => e.Comments == "nur Demo");
     }
 
     [Fact]

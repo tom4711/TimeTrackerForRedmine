@@ -1,7 +1,9 @@
 namespace EasyRedmineTool.Tests;
 
 using EasyRedmineTool.Core.Api;
+using EasyRedmineTool.Core.Configuration;
 using EasyRedmineTool.Core.Models.Tickets;
+using EasyRedmineTool.Core.Models.TimeEntries;
 
 using Microsoft.Extensions.Logging;
 
@@ -32,7 +34,7 @@ public class EasyRedmineApiClientTests
         });
 
         var client = new EasyRedmineApiClient(new HttpClient(handler));
-        var issues = await client.GetAllMyOpenIssuesAsync("https://redmine.example/", "secret");
+        var issues = await client.GetAllMyOpenIssuesAsync(TestConnection.Redmine);
 
         Assert.Equal(2, requestCount);
         Assert.Equal(150, issues.Count);
@@ -57,7 +59,7 @@ public class EasyRedmineApiClientTests
 
         var client = new EasyRedmineApiClient(new HttpClient(handler));
         var error = await Assert.ThrowsAsync<RedmineApiException>(() =>
-            client.GetAllMyOpenIssuesAsync("https://redmine.example/", "secret"));
+            client.GetAllMyOpenIssuesAsync(TestConnection.Redmine));
 
         Assert.Equal(100, requestCount);
         Assert.Contains("unvollständig", error.Message, StringComparison.OrdinalIgnoreCase);
@@ -71,8 +73,7 @@ public class EasyRedmineApiClientTests
 
         var exception = await Assert.ThrowsAsync<RedmineApiException>(() =>
             client.GetIssuesAsync(
-                "https://redmine.example/",
-                "secret",
+                TestConnection.Redmine,
                 TicketAssigneeFilter.Me,
                 TicketStatusFilterKind.Open));
 
@@ -87,7 +88,7 @@ public class EasyRedmineApiClientTests
         var client = new EasyRedmineApiClient(new HttpClient(handler));
 
         var exception = await Assert.ThrowsAsync<RedmineApiException>(() =>
-            client.GetTimeEntryActivitiesAsync("https://redmine.example/", "secret"));
+            client.GetTimeEntryActivitiesAsync(TestConnection.Redmine));
 
         Assert.Equal(403, exception.StatusCode);
     }
@@ -102,7 +103,7 @@ public class EasyRedmineApiClientTests
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"project\":{\"id\":5,\"time_entry_activities\":[{\"id\":9,\"name\":\"Dev\"}]}}") };
         })));
 
-        var activities = await client.GetTimeEntryActivitiesAsync("https://redmine.example/", "secret", issueId: 1, projectId: 5);
+        var activities = await client.GetTimeEntryActivitiesAsync(TestConnection.Redmine, issueId: 1, projectId: 5);
 
         Assert.Equal(9, Assert.Single(activities).Id);
         Assert.Equal("/projects/5.json?include=time_entry_activities", Assert.Single(paths));
@@ -124,7 +125,7 @@ public class EasyRedmineApiClientTests
         })));
 
         await Assert.ThrowsAsync<RedmineApiException>(() =>
-            client.GetTimeEntryActivitiesAsync("https://redmine.example/", "secret", issueId: 1, projectId: 5));
+            client.GetTimeEntryActivitiesAsync(TestConnection.Redmine, issueId: 1, projectId: 5));
 
         Assert.Equal(expectedRequests, requests);
     }
@@ -135,9 +136,87 @@ public class EasyRedmineApiClientTests
         var handler = new CountingHandler(_ => new HttpResponseMessage(HttpStatusCode.NoContent));
         var client = new EasyRedmineApiClient(new HttpClient(handler));
 
-        using var response = await client.DeleteTimeEntryAsync("https://redmine.example/", "secret", 42);
+        await client.DeleteTimeEntryAsync(TestConnection.Redmine, 42);
+    }
 
-        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+    [Theory]
+    [InlineData(HttpStatusCode.OK, true)]
+    [InlineData(HttpStatusCode.BadGateway, true)]
+    [InlineData(HttpStatusCode.GatewayTimeout, true)]
+    [InlineData(HttpStatusCode.UnprocessableEntity, false)]
+    [InlineData(HttpStatusCode.Forbidden, false)]
+    public async Task CreateTimeEntryAsync_needs_the_confirmation_of_the_server(HttpStatusCode statusCode, bool mayHaveBeenProcessed)
+    {
+        var client = new EasyRedmineApiClient(new HttpClient(new CountingHandler(_ => new HttpResponseMessage(statusCode))));
+
+        var error = await Assert.ThrowsAsync<RedmineApiException>(() => client.CreateTimeEntryAsync(TestConnection.Redmine, new TimeEntryRequest()));
+
+        Assert.Equal((int)statusCode, error.StatusCode);
+        Assert.Equal(mayHaveBeenProcessed, error.MayHaveBeenProcessed);
+    }
+
+    public static TheoryData<Exception, bool> TransportFailures => new()
+    {
+        { new TaskCanceledException("timeout"), true },
+        { new HttpRequestException(HttpRequestError.ResponseEnded), true },
+        { new HttpRequestException(HttpRequestError.Unknown), true },
+        { new IOException("connection reset"), true },
+        { new HttpRequestException(HttpRequestError.ConnectionError), false },
+        { new HttpRequestException(HttpRequestError.NameResolutionError), false },
+        { new HttpRequestException(HttpRequestError.SecureConnectionError), false }
+    };
+
+    [Theory]
+    [MemberData(nameof(TransportFailures))]
+    public async Task Transport_failures_tell_whether_the_request_may_have_been_processed(Exception failure, bool mayHaveBeenProcessed)
+    {
+        var client = new EasyRedmineApiClient(new HttpClient(new CountingHandler(_ => throw failure)));
+
+        var error = await Assert.ThrowsAsync<RedmineApiException>(() => client.DeleteTimeEntryAsync(TestConnection.Redmine, 7));
+
+        Assert.Null(error.StatusCode);
+        Assert.Equal(mayHaveBeenProcessed, error.MayHaveBeenProcessed);
+    }
+
+    [Theory]
+    [InlineData("""{"errors":["Hours is invalid","Issue is invalid"]}""", "Hours is invalid, Issue is invalid")]
+    [InlineData("""{"errors":{"hours":["is invalid"]}}""", "hours: is invalid")]
+    [InlineData("""{"error":"No access"}""", "No access")]
+    [InlineData("plain text", "plain text")]
+    [InlineData("""{"other":1}""", "422 Unprocessable Entity")]
+    [InlineData("<html><body>Error</body></html>", "422 Unprocessable Entity")]
+    [InlineData("", "422 Unprocessable Entity")]
+    public async Task Server_errors_are_readable(string body, string expected)
+    {
+        var client = new EasyRedmineApiClient(new HttpClient(new CountingHandler(_ =>
+            new HttpResponseMessage(HttpStatusCode.UnprocessableEntity) { Content = new StringContent(body) })));
+
+        var error = await Assert.ThrowsAsync<RedmineApiException>(() => client.UpdateTimeEntryAsync(TestConnection.Redmine, 7, new TimeEntryRequest()));
+
+        Assert.Equal(expected, error.Reason.Render());
+        Assert.DoesNotContain("{", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_page_that_is_not_from_redmine_is_named_as_such()
+    {
+        var client = new EasyRedmineApiClient(new HttpClient(new CountingHandler(_ =>
+            new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("<html>Login</html>") })));
+
+        var error = await Assert.ThrowsAsync<RedmineApiException>(() => client.GetCurrentUserIdAsync(TestConnection.Redmine));
+
+        Assert.Contains("keine Redmine-Antwort", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_unusable_address_fails_without_a_request()
+    {
+        var client = new EasyRedmineApiClient(new HttpClient(new CountingHandler(_ => throw new InvalidOperationException("No request expected."))));
+
+        var error = await Assert.ThrowsAsync<RedmineApiException>(() => client.GetIssueStatusesAsync(new RedmineConnection("ftp://redmine.example", "secret")));
+
+        Assert.Contains("Die Adresse ist ungültig", error.Message, StringComparison.Ordinal);
+        Assert.False(error.MayHaveBeenProcessed);
     }
 
     [Theory]
@@ -176,7 +255,7 @@ public class EasyRedmineApiClientTests
         })));
 
         var error = await Assert.ThrowsAsync<RedmineApiException>(() =>
-            client.GetIssuesByIdsAsync("https://redmine.example/", "secret", Enumerable.Range(1, 100).ToList()));
+            client.GetIssuesByIdsAsync(TestConnection.Redmine, Enumerable.Range(1, 100).ToList()));
 
         Assert.Equal((int)statusCode, error.StatusCode);
         Assert.Equal(1, requests);
@@ -194,7 +273,7 @@ public class EasyRedmineApiClientTests
             return IssuesResponse(Enumerable.Range(offset + 1, Math.Min(25, 80 - offset)), total: 80, offset, limit: 25);
         })));
 
-        var issues = await client.GetIssuesByIdsAsync("https://redmine.example/", "secret", Enumerable.Range(1, 80).ToList());
+        var issues = await client.GetIssuesByIdsAsync(TestConnection.Redmine, Enumerable.Range(1, 80).ToList());
 
         Assert.Equal(Enumerable.Range(1, 80), issues.Select(issue => issue.Id));
         Assert.Equal(4, paths.Count);
@@ -215,7 +294,7 @@ public class EasyRedmineApiClientTests
                 _ => new HttpResponseMessage(statusCode)
             })), logger);
 
-        var issues = await client.GetIssuesByIdsAsync("https://redmine.example/", "secret", [1, 7, 9]);
+        var issues = await client.GetIssuesByIdsAsync(TestConnection.Redmine, [1, 7, 9]);
 
         Assert.Equal([1, 9], issues.Select(issue => issue.Id));
         Assert.Contains(logger.Entries, entry => entry.Level == LogLevel.Warning && entry.Message.EndsWith(": 7", StringComparison.Ordinal));
@@ -233,7 +312,7 @@ public class EasyRedmineApiClientTests
                 : new HttpResponseMessage(HttpStatusCode.NotFound);
         })));
 
-        Assert.Empty(await client.GetIssuesByIdsAsync("https://redmine.example/", "secret", Enumerable.Range(1, 100).ToList()));
+        Assert.Empty(await client.GetIssuesByIdsAsync(TestConnection.Redmine, Enumerable.Range(1, 100).ToList()));
 
         Assert.Equal(21, requests);
     }
@@ -246,8 +325,9 @@ public class EasyRedmineApiClientTests
         using var cancelled = new CancellationTokenSource();
         await cancelled.CancelAsync();
 
-        await Assert.ThrowsAsync<RedmineTimeoutException>(() => client.GetIssueStatusesAsync("https://redmine.example/", "secret"));
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.GetIssueStatusesAsync("https://redmine.example/", "secret", cancelled.Token));
+        var timeout = await Assert.ThrowsAsync<RedmineApiException>(() => client.GetIssueStatusesAsync(TestConnection.Redmine));
+        Assert.Equal("Der Server hat nicht rechtzeitig geantwortet.", timeout.Message);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.GetIssueStatusesAsync(TestConnection.Redmine, cancelled.Token));
     }
 
     [Theory]
@@ -281,8 +361,8 @@ public class EasyRedmineApiClientTests
         var client = new EasyRedmineApiClient(new HttpClient(handler));
 
         var ids = timeEntries
-            ? (await client.GetAllMyTimeEntriesAsync("https://redmine.example/", "secret", DateTime.Today, DateTime.Today)).Select(x => x.Id)
-            : (await client.GetAllMyOpenIssuesAsync("https://redmine.example/", "secret")).Select(x => x.Id);
+            ? (await client.GetAllMyTimeEntriesAsync(TestConnection.Redmine, DateTime.Today, DateTime.Today)).Select(x => x.Id)
+            : (await client.GetAllMyOpenIssuesAsync(TestConnection.Redmine)).Select(x => x.Id);
 
         Assert.Equal(Enumerable.Range(1, 80), ids);
         Assert.Equal([0, 25, 50, 75], offsets);
@@ -306,7 +386,7 @@ public class EasyRedmineApiClientTests
         });
         var client = new EasyRedmineApiClient(new HttpClient(handler));
         var error = await Assert.ThrowsAsync<RedmineApiException>(() =>
-            client.GetAllMyTimeEntriesAsync("https://redmine.example/", "secret", DateTime.Today, DateTime.Today));
+            client.GetAllMyTimeEntriesAsync(TestConnection.Redmine, DateTime.Today, DateTime.Today));
         Assert.Equal(100, requests);
         Assert.Contains("unvollständig", error.Message, StringComparison.OrdinalIgnoreCase);
     }
@@ -329,8 +409,8 @@ public class EasyRedmineApiClientTests
         });
         var client = new EasyRedmineApiClient(new HttpClient(handler));
         var count = timeEntries
-            ? (await client.GetAllMyTimeEntriesAsync("https://redmine.example/", "secret", DateTime.Today, DateTime.Today)).Count
-            : (await client.GetAllMyOpenIssuesAsync("https://redmine.example/", "secret")).Count;
+            ? (await client.GetAllMyTimeEntriesAsync(TestConnection.Redmine, DateTime.Today, DateTime.Today)).Count
+            : (await client.GetAllMyOpenIssuesAsync(TestConnection.Redmine)).Count;
         Assert.Equal(100, count);
         Assert.Equal(2, requests);
     }
@@ -354,8 +434,8 @@ public class EasyRedmineApiClientTests
         var client = new EasyRedmineApiClient(new HttpClient(handler));
         await Assert.ThrowsAsync<RedmineApiException>(async () =>
         {
-            if (timeEntries) await client.GetAllMyTimeEntriesAsync("https://redmine.example/", "secret", DateTime.Today, DateTime.Today);
-            else await client.GetAllMyOpenIssuesAsync("https://redmine.example/", "secret");
+            if (timeEntries) await client.GetAllMyTimeEntriesAsync(TestConnection.Redmine, DateTime.Today, DateTime.Today);
+            else await client.GetAllMyOpenIssuesAsync(TestConnection.Redmine);
         });
         Assert.Equal(2, requests);
     }
@@ -376,7 +456,7 @@ public class EasyRedmineApiClientTests
                 query = request.RequestUri!.Query;
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"time_entries\":[]}") };
             })));
-            await client.GetAllMyTimeEntriesAsync("https://redmine.example/", "secret", new DateTime(2026, 11, 1), new DateTime(2026, 11, 1));
+            await client.GetAllMyTimeEntriesAsync(TestConnection.Redmine, new DateTime(2026, 11, 1), new DateTime(2026, 11, 1));
 
             Assert.Contains("from=2026-11-01", query, StringComparison.Ordinal);
             Assert.Contains("to=2026-11-01", query, StringComparison.Ordinal);

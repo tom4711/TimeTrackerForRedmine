@@ -121,7 +121,7 @@ public class TicketListViewModelTests
             CachedTickets = [new IssueDto { Id = 1, Subject = "Listed" }, new IssueDto { Id = 2, Subject = "Not in the last load" }],
             LastLoadedTicketIds = [1]
         });
-        context.TicketService.NextLoadException = new RedmineTimeoutException(new TaskCanceledException());
+        context.TicketService.NextLoadException = RedmineApiException.Timeout("issues.json", new TaskCanceledException());
         context.TicketService.NextIssue = new IssueDto { Id = 7, Subject = "Added" };
         var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService);
 
@@ -564,16 +564,14 @@ public class TicketListViewModelTests
         ];
 
         public override Task<IReadOnlyList<StatusDto>> GetIssueStatusesAsync(
-            string baseUrl,
-            string apiKey,
+            RedmineConnection connection,
             CancellationToken cancellationToken = default) =>
             Task.FromResult(NextStatuses);
 
         public TicketLoadFilter? LastFilter { get; private set; }
 
         public override async Task<TicketListLoadResult> GetTicketsForListAsync(
-            string baseUrl,
-            string apiKey,
+            RedmineConnection connection,
             TicketLoadFilter filter,
             CancellationToken cancellationToken = default)
         {
@@ -594,8 +592,7 @@ public class TicketListViewModelTests
         }
 
         public override Task<IssueDto?> GetIssueByIdAsync(
-            string baseUrl,
-            string apiKey,
+            RedmineConnection connection,
             int issueId,
             CancellationToken cancellationToken = default) =>
             Task.FromResult(NextIssue);

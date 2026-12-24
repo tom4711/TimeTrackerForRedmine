@@ -147,7 +147,7 @@ public class RecentWeeksViewModelTests
         public bool Fail { get; set; }
 
         public override Task<TimeEntryLoadResult> GetMyTimeEntriesAsync(
-            string baseUrl, string apiKey, DateTime from, DateTime to, CancellationToken cancellationToken = default)
+            RedmineConnection connection, DateTime from, DateTime to, CancellationToken cancellationToken = default)
         {
             LoadCallCount++;
             LastFrom = from;

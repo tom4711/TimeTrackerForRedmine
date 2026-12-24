@@ -96,7 +96,7 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
         _appSettingsService = appSettingsService;
         _timeEntryService = timeEntryService;
         var settings = _appSettingsService.Load();
-        _connectionIdentity = ConnectionIdentity.Get(settings.BaseUrl, settings.ApiKey);
+        _connectionIdentity = settings.GetConnection().Id;
         RefreshTimers();
     }
 
@@ -298,7 +298,7 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
 
     private string SynchronizeConnection(AppSettings settings)
     {
-        var identity = ConnectionIdentity.Get(settings.BaseUrl, settings.ApiKey);
+        var identity = settings.GetConnection().Id;
         if (_connectionIdentity != identity)
         {
             CancelRowLoads();
@@ -361,8 +361,7 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
 
             var monday = BookingWeek.MondayOf(Today);
             var result = await _timeEntryService.GetMyTimeEntriesAsync(
-                settings.BaseUrl,
-                settings.ApiKey,
+                settings.GetConnection(),
                 monday,
                 monday.AddDays(6),
                 cancellationToken);
@@ -589,7 +588,7 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
     internal string CurrentConnectionIdentity()
     {
         var settings = _appSettingsService.Load();
-        return ConnectionIdentity.Get(settings.BaseUrl, settings.ApiKey);
+        return settings.GetConnection().Id;
     }
 
     private void CancelTodayHoursLoad()
@@ -675,7 +674,7 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
         }
 
         var settings = _appSettingsService.Load();
-        var identity = ConnectionIdentity.Get(settings.BaseUrl, settings.ApiKey);
+        var identity = settings.GetConnection().Id;
         var monday = BookingWeek.MondayOf(selected.Value);
         if (!force &&
             _weekReady &&
@@ -698,8 +697,7 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
         try
         {
             var result = await _timeEntryService.GetMyTimeEntriesAsync(
-                settings.BaseUrl,
-                settings.ApiKey,
+                settings.GetConnection(),
                 monday,
                 monday.AddDays(6),
                 cancellationToken);

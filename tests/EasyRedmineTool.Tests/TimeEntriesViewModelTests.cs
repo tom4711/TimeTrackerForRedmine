@@ -746,13 +746,12 @@ public class TimeEntriesViewModelTests
 
         public TaskCompletionSource<TimeEntryOperationResult>? PendingCreate { get; set; }
 
-        public List<TimeEntryCreateRequest> CreatedRequests { get; } = [];
+        public List<TimeEntryRequest> CreatedRequests { get; } = [];
 
         public bool LoadSuccess { get; set; } = true;
 
         public override Task<TimeEntryLoadResult> GetMyTimeEntriesAsync(
-            string baseUrl,
-            string apiKey,
+            RedmineConnection connection,
             DateTime from,
             DateTime to,
             CancellationToken cancellationToken = default)
@@ -770,9 +769,8 @@ public class TimeEntriesViewModelTests
         }
 
         public override Task<TimeEntryOperationResult> CreateTimeEntryAsync(
-            string baseUrl,
-            string apiKey,
-            TimeEntryCreateRequest request,
+            RedmineConnection connection,
+            TimeEntryRequest request,
             CancellationToken cancellationToken = default)
         {
             CreatedRequests.Add(request);

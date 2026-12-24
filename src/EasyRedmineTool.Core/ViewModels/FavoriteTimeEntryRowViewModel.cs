@@ -134,7 +134,7 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
         SpentOn = parent.Today;
         _connectionVersion = parent.ConnectionVersion;
         var settings = connectionIdentity is null ? appSettingsService.Load() : null;
-        _connectionIdentity = connectionIdentity ?? ConnectionIdentity.Get(settings!.BaseUrl, settings.ApiKey);
+        _connectionIdentity = connectionIdentity ?? settings!.GetConnection().Id;
     }
 
     public IssueDto Ticket { get; private set; }
@@ -273,8 +273,7 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
         }
 
         var loadedActivities = await _timeEntryService.GetActivitiesAsync(
-            settings.BaseUrl,
-            settings.ApiKey,
+            settings.GetConnection(),
             Ticket.Id,
             Ticket.Project?.Id,
             cancellationToken);
@@ -297,8 +296,7 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
 
         CustomFields.Clear();
         var recentValues = await _timeEntryService.GetRecentCustomFieldValuesAsync(
-            settings.BaseUrl,
-            settings.ApiKey,
+            settings.GetConnection(),
             Ticket.Id,
             Ticket.Project?.Id,
             cancellationToken);
@@ -418,9 +416,8 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
             SetRowStatus(LocalizedMessage.FromKey(TextKeys.BookingCreating));
 
             var result = await _timeEntryService.CreateTimeEntryAsync(
-                settings.BaseUrl,
-                settings.ApiKey,
-                new TimeEntryCreateRequest
+                settings.GetConnection(),
+                new TimeEntryRequest
                 {
                     IssueId = Ticket.Id,
                     Hours = parsedHours,

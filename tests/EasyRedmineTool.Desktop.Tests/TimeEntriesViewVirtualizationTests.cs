@@ -174,7 +174,7 @@ public sealed class TimeEntriesViewVirtualizationTests
         public List<int> LoadedIssueIds { get; } = [];
         public void ReleaseActivities() => _activitiesReady.TrySetResult();
 
-        public override async Task<IReadOnlyList<TimeEntryActivityDto>> GetActivitiesAsync(string baseUrl, string apiKey, int? issueId = null, int? projectId = null, CancellationToken cancellationToken = default)
+        public override async Task<IReadOnlyList<TimeEntryActivityDto>> GetActivitiesAsync(RedmineConnection connection, int? issueId = null, int? projectId = null, CancellationToken cancellationToken = default)
         {
             ActivityCalls++;
             LoadedIssueIds.Add(issueId!.Value);
@@ -187,14 +187,14 @@ public sealed class TimeEntriesViewVirtualizationTests
             finally { _active--; }
         }
 
-        public override Task<IReadOnlyList<TimeEntryCustomFieldValueDto>> GetRecentCustomFieldValuesAsync(string baseUrl, string apiKey, int? issueId = null, int? projectId = null, CancellationToken cancellationToken = default)
+        public override Task<IReadOnlyList<TimeEntryCustomFieldValueDto>> GetRecentCustomFieldValuesAsync(RedmineConnection connection, int? issueId = null, int? projectId = null, CancellationToken cancellationToken = default)
         {
             FieldCalls++;
             return Task.FromResult<IReadOnlyList<TimeEntryCustomFieldValueDto>>([new() { Id = 17, Name = "Reference", Value = "initial" }]);
         }
 
-        public override Task<TimeEntryOperationResult> CreateTimeEntryAsync(string baseUrl, string apiKey, TimeEntryCreateRequest request, CancellationToken cancellationToken = default) => throw new InvalidOperationException("No writes permitted in this test.");
-        public override Task<TimeEntryOperationResult> UpdateTimeEntryAsync(string baseUrl, string apiKey, int timeEntryId, TimeEntryUpdateRequest request, CancellationToken cancellationToken = default) => throw new InvalidOperationException("No writes permitted in this test.");
-        public override Task<TimeEntryOperationResult> DeleteTimeEntryAsync(string baseUrl, string apiKey, int timeEntryId, CancellationToken cancellationToken = default) => throw new InvalidOperationException("No writes permitted in this test.");
+        public override Task<TimeEntryOperationResult> CreateTimeEntryAsync(RedmineConnection connection, TimeEntryRequest request, CancellationToken cancellationToken = default) => throw new InvalidOperationException("No writes permitted in this test.");
+        public override Task<TimeEntryOperationResult> UpdateTimeEntryAsync(RedmineConnection connection, int timeEntryId, TimeEntryRequest request, CancellationToken cancellationToken = default) => throw new InvalidOperationException("No writes permitted in this test.");
+        public override Task<TimeEntryOperationResult> DeleteTimeEntryAsync(RedmineConnection connection, int timeEntryId, CancellationToken cancellationToken = default) => throw new InvalidOperationException("No writes permitted in this test.");
     }
 }
