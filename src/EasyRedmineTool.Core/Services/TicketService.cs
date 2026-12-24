@@ -93,7 +93,8 @@ public class TicketService(IEasyRedmineApiClient apiClient) : ITicketService
         {
             Tickets = tickets,
             OpenTicketCount = 0,
-            TimeEntryTicketCount = tickets.Count
+            TimeEntryTicketCount = tickets.Count,
+            MissingTicketCount = issueIds.Count - tickets.Count
         };
     }
 

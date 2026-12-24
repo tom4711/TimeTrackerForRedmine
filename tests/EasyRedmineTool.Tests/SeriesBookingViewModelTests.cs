@@ -259,6 +259,30 @@ public class SeriesBookingViewModelTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
+    public async Task Form_load_failure_is_shown_and_can_be_repeated(bool activitiesFail)
+    {
+        using var context = TestContext.Create();
+        using var viewModel = CreateReadyViewModel(context);
+        context.TimeEntryService.ActivityFactory = _ => activitiesFail ? throw new HttpRequestException("Netz weg") : [new() { Id = 3, Name = "Dev" }];
+        context.TimeEntryService.CustomFieldsException = activitiesFail ? null : new HttpRequestException("Netz weg");
+
+        await viewModel.ReloadTicketDetailsCommand.ExecuteAsync(null);
+
+        Assert.True(viewModel.HasFormLoadError);
+        Assert.Contains("Netz weg", viewModel.StatusMessage, StringComparison.Ordinal);
+
+        context.TimeEntryService.ActivityFactory = _ => [new() { Id = 3, Name = "Dev" }];
+        context.TimeEntryService.CustomFieldsException = null;
+        await viewModel.ReloadTicketDetailsCommand.ExecuteAsync(null);
+
+        Assert.False(viewModel.HasFormLoadError);
+        Assert.Empty(viewModel.StatusMessage);
+        Assert.Single(viewModel.Activities);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
     public async Task Unknown_result_stops_the_series_and_checks_the_days_again(bool entryArrived)
     {
         using var context = TestContext.Create();
@@ -824,6 +848,8 @@ public class SeriesBookingViewModelTests
         public bool PreviewSucceeds { get; set; } = true;
         public Func<TimeEntryCreateRequest, Task<TimeEntryOperationResult>>? CreateResult { get; set; }
 
+        public Exception? CustomFieldsException { get; set; }
+
         public TimeSpan ActivitiesDelay { get; set; }
 
         public Func<int?, IReadOnlyList<TimeEntryActivityDto>> ActivityFactory { get; set; } = _ => [];
@@ -858,7 +884,7 @@ public class SeriesBookingViewModelTests
             int? issueId = null,
             int? projectId = null,
             CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<TimeEntryCustomFieldValueDto>>([]);
+            CustomFieldsException is null ? Task.FromResult<IReadOnlyList<TimeEntryCustomFieldValueDto>>([]) : Task.FromException<IReadOnlyList<TimeEntryCustomFieldValueDto>>(CustomFieldsException);
 
         public Task<TimeEntryLoadResult> GetMyTimeEntriesAsync(
             string baseUrl,

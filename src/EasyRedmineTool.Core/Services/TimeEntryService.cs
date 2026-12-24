@@ -36,27 +36,10 @@ public class TimeEntryService(
         CancellationToken cancellationToken = default)
     {
         var cacheKey = TimeEntryFormDataCache.BuildActivitiesKey(baseUrl, apiKey, issueId, projectId);
-
-        try
-        {
-            return await _formDataCache.GetOrLoadActivitiesAsync(
-                cacheKey,
-                token => _apiClient.GetTimeEntryActivitiesAsync(baseUrl, apiKey, issueId, projectId, token),
-                cancellationToken);
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (RedmineApiException)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Zeiteintrag-Aktivitäten konnten nicht geladen werden (Issue {IssueId}, Projekt {ProjectId}).", issueId, projectId);
-            return [];
-        }
+        return await _formDataCache.GetOrLoadActivitiesAsync(
+            cacheKey,
+            token => _apiClient.GetTimeEntryActivitiesAsync(baseUrl, apiKey, issueId, projectId, token),
+            cancellationToken);
     }
 
     public async Task<TimeEntryLoadResult> GetMyTimeEntriesAsync(
@@ -208,7 +191,7 @@ public class TimeEntryService(
     /// <summary>A timeout or a lost connection says nothing about whether the server already saved the change.</summary>
     private static bool MayHaveReachedServer(Exception exception) => exception switch
     {
-        OperationCanceledException or IOException => true,
+        OperationCanceledException or RedmineTimeoutException or IOException => true,
         HttpRequestException request => request.HttpRequestError is not (
             HttpRequestError.NameResolutionError
             or HttpRequestError.ConnectionError

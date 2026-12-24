@@ -286,19 +286,24 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
         {
             IsBusy = true;
             SetStatus(static () => UiText.Instance[TextKeys.TicketsStatusLoading]);
-            Tickets.Clear();
-            ApplyTicketFilter();
-
             SyncPendingFromSelection();
             var filter = BuildCurrentFilter();
             var (baseUrl, apiKey) = LoadCredentials();
             var result = await _ticketService.GetTicketsForListAsync(baseUrl, apiKey, filter, cancellationToken);
 
-            if (cancellationToken.IsCancellationRequested || !IsCurrentConnection(baseUrl, apiKey))
+            if (cancellationToken.IsCancellationRequested)
             {
                 return;
             }
 
+            if (!IsCurrentConnection(baseUrl, apiKey))
+            {
+                // The list on screen belongs to the previous connection.
+                Tickets.Clear();
+                return;
+            }
+
+            Tickets.Clear();
             _lastLoadedTicketIds.Clear();
             foreach (var ticket in result.Tickets)
             {
@@ -310,8 +315,11 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
             PersistCurrentState();
             RestoreSelectedStatusFilter(SelectedStatusFilter?.Value);
             var loadedCount = result.Tickets.Count;
+            var missingCount = result.MissingTicketCount;
             var selectedStatus = SelectedStatusFilter?.Value;
-            SetStatus(() => BuildLoadStatusMessage(loadedCount, filter, selectedStatus));
+            SetStatus(() => missingCount == 0
+                ? BuildLoadStatusMessage(loadedCount, filter, selectedStatus)
+                : $"{BuildLoadStatusMessage(loadedCount, filter, selectedStatus)} {UiText.Instance.Get(TextKeys.TicketsStatusMissing, missingCount)}");
         }
         catch (OperationCanceledException)
         {
@@ -320,8 +328,7 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
         catch (Exception ex)
         {
             if (cancellationToken.IsCancellationRequested) return;
-            var message = ex.Message;
-            SetStatus(() => UiText.Instance.Get(TextKeys.TicketsStatusLoadFailed, message));
+            SetStatus(() => UiText.Instance.Get(TextKeys.TicketsStatusLoadFailed, ex.Message));
         }
         finally
         {
@@ -375,7 +382,7 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
             _lastLoadedTicketIds.Add(ticket.Id);
             Tickets.Add(CreateTicketItem(ticket));
             TicketIdToAdd = string.Empty;
-            PersistCurrentState();
+            PersistAddedTicket(ticket);
             var addedId = ticket.Id;
             SetStatus(() => UiText.Instance.Get(TextKeys.TicketsStatusAdded, addedId));
             ApplyTicketFilter();
@@ -387,8 +394,7 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
         catch (Exception ex)
         {
             if (cancellationToken.IsCancellationRequested) return;
-            var message = ex.Message;
-            SetStatus(() => UiText.Instance.Get(TextKeys.TicketsStatusAddFailed, message));
+            SetStatus(() => UiText.Instance.Get(TextKeys.TicketsStatusAddFailed, ex.Message));
         }
         finally
         {
@@ -709,6 +715,18 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
         var settings = _appSettingsService.Load();
         return (settings.BaseUrl, settings.ApiKey);
     }
+
+    /// <summary>Adds to what is stored instead of storing the list on screen, which may show only a part of it.</summary>
+    private void PersistAddedTicket(IssueDto ticket) =>
+        _appSettingsService.Update(settings =>
+        {
+            settings.CachedTickets = settings.CachedTickets
+                .Where(cached => cached.Id != ticket.Id)
+                .Append(ticket)
+                .OrderBy(cached => cached.Id)
+                .ToList();
+            settings.LastLoadedTicketIds = _lastLoadedTicketIds.ToList();
+        });
 
     private void PersistCurrentState()
     {

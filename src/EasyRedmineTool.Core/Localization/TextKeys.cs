@@ -154,6 +154,7 @@ public static class TextKeys
     public const string TicketsScopeOne = "tickets.scope.one";
     public const string TicketsScopeMany = "tickets.scope.many";
     public const string TicketsStatusLoading = "tickets.status.loading";
+    public const string TicketsStatusMissing = "tickets.status.missing";
     public const string TicketsStatusLoadFailed = "tickets.status.loadFailed";
     public const string TicketsStatusInvalidId = "tickets.status.invalidId";
     public const string TicketsStatusAlreadyListed = "tickets.status.alreadyListed";
@@ -234,6 +235,7 @@ public static class TextKeys
     public const string BookingSavedDefaultsWarning = "booking.saved.defaultsWarning";
     public const string BookingDetailsFilled = "booking.details.filled";
     public const string BookingDetailsOptional = "booking.details.optional";
+    public const string BookingReloadForm = "booking.reloadForm";
     public const string BookingFormLoadFailed = "booking.formLoadFailed";
     public const string BookingNoDate = "booking.noDate";
     public const string BookingDatePlaceholder = "booking.datePlaceholder";
@@ -323,6 +325,7 @@ public static class TextKeys
     public const string SeriesStatusCreated = "series.status.created";
     public const string SeriesStatusOutcomeUnknown = "series.status.outcomeUnknown";
     public const string SeriesStatusCancelling = "series.status.cancelling";
+    public const string SeriesStatusFormLoadFailed = "series.status.formLoadFailed";
     public const string SeriesStatusCancelled = "series.status.cancelled";
     public const string SeriesStatusCreatedPartial = "series.status.createdPartial";
     public const string SeriesStatusRowFailed = "series.status.rowFailed";
@@ -398,6 +401,7 @@ public static class TextKeys
     public const string TimeEntriesDeleteFailed = "timeEntries.deleteFailed";
     public const string SummaryUnknownTicket = "summary.unknownTicket";
     public const string ApiRequestFailed = "api.requestFailed";
+    public const string ApiTimeout = "api.timeout";
     public const string ApiRedirected = "api.redirected";
     public const string ApiFetchIncomplete = "api.fetchIncomplete";
     public const string ApiPaginationUnexpectedOffset = "api.pagination.unexpectedOffset";

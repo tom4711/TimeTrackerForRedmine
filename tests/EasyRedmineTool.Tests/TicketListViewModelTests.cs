@@ -1,5 +1,6 @@
 namespace EasyRedmineTool.Tests;
 
+using EasyRedmineTool.Core.Api;
 using EasyRedmineTool.Core.Configuration;
 using EasyRedmineTool.Core.Localization;
 using EasyRedmineTool.Core.Models.Tickets;
@@ -103,10 +104,48 @@ public class TicketListViewModelTests
 
         await viewModel.LoadTicketsCommand.ExecuteAsync(null);
 
-        Assert.Empty(viewModel.Tickets);
-        Assert.Empty(viewModel.FilteredTickets);
-        Assert.Equal(UiText.Instance[TextKeys.TicketsScopeNone], viewModel.ListScopeSummary);
+        Assert.Single(viewModel.Tickets);
+        Assert.Single(viewModel.FilteredTickets);
+        Assert.False(viewModel.IsBusy);
         Assert.Contains("API down", viewModel.StatusMessage, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Adding_a_ticket_after_a_failed_load_keeps_every_cached_ticket()
+    {
+        using var context = TestContext.Create();
+        context.SettingsService.Save(new AppSettings
+        {
+            BaseUrl = "https://redmine.example/",
+            ApiKey = "secret",
+            CachedTickets = [new IssueDto { Id = 1, Subject = "Listed" }, new IssueDto { Id = 2, Subject = "Not in the last load" }],
+            LastLoadedTicketIds = [1]
+        });
+        context.TicketService.NextLoadException = new RedmineTimeoutException(new TaskCanceledException());
+        context.TicketService.NextIssue = new IssueDto { Id = 7, Subject = "Added" };
+        var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService);
+
+        await viewModel.LoadTicketsCommand.ExecuteAsync(null);
+        var statusAfterTimeout = viewModel.StatusMessage;
+        viewModel.TicketIdToAdd = "7";
+        await viewModel.AddTicketByIdCommand.ExecuteAsync(null);
+
+        Assert.Contains("nicht rechtzeitig", statusAfterTimeout, StringComparison.Ordinal);
+        Assert.Equal([1, 7], viewModel.Tickets.Select(item => item.Ticket.Id));
+        Assert.Equal([1, 2, 7], context.SettingsService.Load().CachedTickets.Select(ticket => ticket.Id));
+    }
+
+    [Fact]
+    public async Task LoadTicketsAsync_tells_how_many_booked_tickets_cannot_be_read()
+    {
+        using var context = TestContext.Create();
+        context.SettingsService.Save(new AppSettings { BaseUrl = "https://redmine.example/", ApiKey = "secret" });
+        context.TicketService.NextLoadResult = new TicketListLoadResult { Tickets = [new IssueDto { Id = 1 }], MissingTicketCount = 2 };
+        var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService);
+
+        await viewModel.LoadTicketsCommand.ExecuteAsync(null);
+
+        Assert.Contains("2 Ticket(s) sind nicht lesbar", viewModel.StatusMessage, StringComparison.Ordinal);
     }
 
     [Fact]
