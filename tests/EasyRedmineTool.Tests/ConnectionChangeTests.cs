@@ -88,7 +88,7 @@ public class ConnectionChangeTests
     [Fact]
     public void Series_booking_forgets_the_ticket()
     {
-        using var vm = new SeriesBookingViewModel(_settings, _service);
+        using var vm = new SeriesBookingViewModel(_settings, _service, new(_service));
         vm.PrepareView();
         vm.SelectedTicket = Assert.Single(vm.Tickets);
 

@@ -7,6 +7,7 @@ using EasyRedmineTool.Core;
 using EasyRedmineTool.Core.Configuration;
 using EasyRedmineTool.Core.Diagnostics;
 using EasyRedmineTool.Core.Localization;
+using EasyRedmineTool.Core.Models.SeriesBooking;
 using EasyRedmineTool.Core.Models.TimeEntries;
 using EasyRedmineTool.Core.Models.Tickets;
 using EasyRedmineTool.Core.Services;
@@ -18,23 +19,14 @@ using System.Collections.ObjectModel;
 public partial class SeriesBookingViewModel : BookingFormViewModel, IDisposable
 {
     private readonly IAppSettingsService _appSettingsService;
-    private readonly ITimeEntryService _timeEntryService;
+    private readonly SeriesBookingService _seriesBooking;
     private readonly LatestOperation _ticketDetailsLoad;
     private readonly LatestOperation _ticketFilter;
-    private readonly LatestOperation _previewLoad;
-    private int _previewVersion;
-    private int _previewLoadVersion;
-    private bool _cancelBookingRequested;
-    private List<DateTime> _confirmedDates = [];
-    private IssueDto? _confirmedTicket;
-    private TimeEntryActivityDto? _confirmedActivity;
-    private double _confirmedHours;
-    private string _confirmedComments = string.Empty;
-    private IReadOnlyList<TimeEntryCustomFieldValue> _confirmedCustomFields = [];
+    private CancellationTokenSource? _stopBooking;
+    private SeriesBookingRequest? _confirmed;
     private LocalizedMessage _status;
     private readonly List<LocalizedMessage> _warnings = [];
     private LocalizedMessage _ticketListScope;
-    private BookingConfirmation? _confirmation;
 
     [ObservableProperty]
     private IssueDto? selectedTicket;
@@ -80,19 +72,12 @@ public partial class SeriesBookingViewModel : BookingFormViewModel, IDisposable
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanBook))]
-    private bool isLoadingPreview;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanBook))]
     [NotifyCanExecuteChangedFor(nameof(CancelBookingCommand))]
     private bool isBooking;
 
     /// <summary>True when activities or additional fields could not be loaded, as opposed to the server having none.</summary>
     [ObservableProperty]
     private bool hasFormLoadError;
-
-    [ObservableProperty]
-    private bool hasPreview;
 
     [ObservableProperty]
     private bool showBookingConfirmation;
@@ -119,100 +104,39 @@ public partial class SeriesBookingViewModel : BookingFormViewModel, IDisposable
         }
     }
 
-    public string BookingConfirmationText => _confirmation?.Render() ?? string.Empty;
+    public string BookingConfirmationText => _confirmed is null ? string.Empty : Describe(_confirmed);
 
     public string TicketListScopeSummary => _ticketListScope.Render();
 
     /// <summary>Example text for the hours box, e.g. "z. B. 2" or "e.g. 2". The typed value is never rewritten.</summary>
     public string HoursExamplePlaceholder => UiText.Instance.Get(TextKeys.BookingHoursExample, UiFormats.HoursInput(2));
 
-    public SeriesBookingViewModel(IAppSettingsService appSettingsService, ITimeEntryService timeEntryService)
+    public SeriesBookingViewModel(
+        IAppSettingsService appSettingsService,
+        ITimeEntryService timeEntryService,
+        SeriesBookingService seriesBooking)
         : base(appSettingsService, timeEntryService)
     {
         _appSettingsService = appSettingsService;
-        _timeEntryService = timeEntryService;
+        _seriesBooking = seriesBooking;
         _ticketDetailsLoad = new(appSettingsService.Connection);
         _ticketFilter = new(appSettingsService.Connection);
-        _previewLoad = new(appSettingsService.Connection, busy => IsLoadingPreview = busy);
+        Preview = new(timeEntryService, appSettingsService.Connection);
+        Preview.Changed += (_, _) =>
+        {
+            InvalidateBookingConfirmation();
+            OnPropertyChanged(nameof(CanBook));
+        };
+        Preview.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(Preview.IsLoading)) OnPropertyChanged(nameof(CanBook));
+        };
         appSettingsService.Connection.Changed += OnConnectionChanged;
     }
 
     public ObservableCollection<IssueDto> Tickets { get; } = [];
 
-    public ObservableCollection<SeriesBookingPreviewRowViewModel> PreviewRows { get; } = [];
-
-    /// <summary>Preview laid out as whole weeks (Monday to Sunday) for the calendar view.</summary>
-    public ObservableCollection<SeriesCalendarCellViewModel> PreviewCalendarCells { get; } = [];
-
-    public int SelectedPreviewCount => PreviewRows.Count(row => row.IsSelected);
-
-    public int ConflictPreviewCount => PreviewRows.Count(row => row.HasConflict);
-
-    public string PreviewTotalLabel
-    {
-        get
-        {
-            var selected = PreviewRows.Where(row => row.IsSelected).ToList();
-            var hours = UiFormats.Hours(selected.Sum(row => row.Hours));
-            return selected.Count == 1
-                ? UiText.Instance.Get(TextKeys.SeriesTotalOne, hours)
-                : UiText.Instance.Get(TextKeys.SeriesTotalMany, selected.Count, hours);
-        }
-    }
-
-    public string PreviewConflictLabel
-    {
-        get
-        {
-            var skipped = PreviewRows.Count(row => row.HasConflict && !row.IsSelected);
-            var doubled = PreviewRows.Count(row => row.HasConflict && row.IsSelected);
-            var parts = new List<string>();
-            if (skipped > 0)
-            {
-                parts.Add(skipped == 1
-                    ? UiText.Instance[TextKeys.SeriesConflictSkippedOne]
-                    : UiText.Instance.Get(TextKeys.SeriesConflictSkippedMany, skipped));
-            }
-
-            if (doubled > 0)
-            {
-                parts.Add(doubled == 1
-                    ? UiText.Instance[TextKeys.SeriesConflictDoubledOne]
-                    : UiText.Instance.Get(TextKeys.SeriesConflictDoubledMany, doubled));
-            }
-
-            return parts.Count == 0 ? UiText.Instance[TextKeys.SeriesConflictNone] : string.Join(" ", parts);
-        }
-    }
-
-    public string BookSeriesActionLabel => SelectedPreviewCount == 1
-        ? UiText.Instance[TextKeys.SeriesBookOne]
-        : UiText.Instance.Get(TextKeys.SeriesBookMany, SelectedPreviewCount);
-
-    private void RebuildPreviewCalendar()
-    {
-        foreach (var cell in PreviewCalendarCells)
-        {
-            cell.Detach();
-        }
-
-        PreviewCalendarCells.Clear();
-        if (PreviewRows.Count == 0)
-        {
-            return;
-        }
-
-        var rowsByDate = PreviewRows.GroupBy(row => row.Date.Date).ToDictionary(g => g.Key, g => g.First());
-        var first = rowsByDate.Keys.Min();
-        var last = rowsByDate.Keys.Max();
-        var start = first.AddDays(-(((int)first.DayOfWeek + 6) % 7));
-        var end = last.AddDays(6 - (((int)last.DayOfWeek + 6) % 7));
-        for (var day = start; day <= end; day = day.AddDays(1))
-        {
-            rowsByDate.TryGetValue(day, out var row);
-            PreviewCalendarCells.Add(new SeriesCalendarCellViewModel(day, row));
-        }
-    }
+    public SeriesPreviewViewModel Preview { get; }
 
     public string DatePickerDayFormat => UiLanguages.Current.DatePickerDayFormat;
 
@@ -225,35 +149,11 @@ public partial class SeriesBookingViewModel : BookingFormViewModel, IDisposable
     public string TicketSearchPlaceholder =>
         UiText.Instance[ShowFavoritesOnly ? TextKeys.BookingSearchFavorites : TextKeys.BookingSearchTickets];
 
-    public string PreviewSummary
-    {
-        get
-        {
-            var selected = PreviewRows.Where(row => row.IsSelected).ToList();
-            if (selected.Count == 0)
-            {
-                return UiText.Instance[TextKeys.SeriesSummaryNone];
-            }
+    public bool CanBook => Preview.IsReady && Preview.SelectedRows.Count > 0 && !Preview.IsLoading && !IsBooking;
 
-            var totalHours = UiFormats.Hours(selected.Sum(row => row.Hours));
-            var conflictCount = PreviewRows.Count(row => row.HasConflict);
-            var summary = selected.Count == 1
-                ? UiText.Instance.Get(TextKeys.SeriesSummaryOne, totalHours)
-                : UiText.Instance.Get(TextKeys.SeriesSummaryMany, selected.Count, totalHours);
-            if (conflictCount > 0)
-            {
-                summary += UiText.Instance.Get(TextKeys.SeriesSummaryConflicts, conflictCount);
-            }
-
-            return summary;
-        }
-    }
-
-    public bool CanBook => HasPreview && PreviewRows.Any(row => row.IsSelected) && !IsLoadingPreview && !IsBooking;
-
-    public string BookingConfirmationActionLabel => _confirmedDates.Count == 1
+    public string BookingConfirmationActionLabel => _confirmed is { Dates.Count: 1 }
         ? UiText.Instance[TextKeys.SeriesConfirmOne]
-        : UiText.Instance.Get(TextKeys.SeriesConfirmMany, _confirmedDates.Count);
+        : UiText.Instance.Get(TextKeys.SeriesConfirmMany, _confirmed?.Dates.Count ?? 0);
 
     public void PrepareView()
     {
@@ -270,17 +170,11 @@ public partial class SeriesBookingViewModel : BookingFormViewModel, IDisposable
     {
         _ticketDetailsLoad.Cancel();
         _ticketFilter.Cancel();
-        ClearPreview();
+        Preview.Clear();
         Tickets.Clear();
         SelectedTicket = null;
         ClearForm();
-        _confirmedDates.Clear();
-        _confirmedTicket = null;
-        _confirmedActivity = null;
-        _confirmedCustomFields = [];
-        _confirmedComments = string.Empty;
-        _confirmedHours = 0;
-        SetConfirmation(null);
+        SetConfirmed(null);
         Comments = string.Empty;
         TicketFilterText = string.Empty;
         _ticketFilter.Cancel();
@@ -291,13 +185,13 @@ public partial class SeriesBookingViewModel : BookingFormViewModel, IDisposable
 
     partial void OnSelectedTicketChanged(IssueDto? value)
     {
-        ClearPreview();
+        Preview.Clear();
         LoadTicketDetailsAsync().Forget();
     }
 
-    partial void OnFromDateChanged(DateTimeOffset? value) => ClearPreview();
-    partial void OnToDateChanged(DateTimeOffset? value) => ClearPreview();
-    partial void OnHoursChanged(string value) => ClearPreview();
+    partial void OnFromDateChanged(DateTimeOffset? value) => Preview.Clear();
+    partial void OnToDateChanged(DateTimeOffset? value) => Preview.Clear();
+    partial void OnHoursChanged(string value) => Preview.Clear();
     protected override void OnActivitySelected() => InvalidateBookingConfirmation();
     partial void OnCommentsChanged(string value) => InvalidateBookingConfirmation();
 
@@ -352,13 +246,13 @@ public partial class SeriesBookingViewModel : BookingFormViewModel, IDisposable
         ShowFavoritesOnly = false;
     }
 
-    partial void OnIncludeMondayChanged(bool value) => ClearPreview();
-    partial void OnIncludeTuesdayChanged(bool value) => ClearPreview();
-    partial void OnIncludeWednesdayChanged(bool value) => ClearPreview();
-    partial void OnIncludeThursdayChanged(bool value) => ClearPreview();
-    partial void OnIncludeFridayChanged(bool value) => ClearPreview();
-    partial void OnIncludeSaturdayChanged(bool value) => ClearPreview();
-    partial void OnIncludeSundayChanged(bool value) => ClearPreview();
+    partial void OnIncludeMondayChanged(bool value) => Preview.Clear();
+    partial void OnIncludeTuesdayChanged(bool value) => Preview.Clear();
+    partial void OnIncludeWednesdayChanged(bool value) => Preview.Clear();
+    partial void OnIncludeThursdayChanged(bool value) => Preview.Clear();
+    partial void OnIncludeFridayChanged(bool value) => Preview.Clear();
+    partial void OnIncludeSaturdayChanged(bool value) => Preview.Clear();
+    partial void OnIncludeSundayChanged(bool value) => Preview.Clear();
 
     [RelayCommand]
     private void ApplyLastWeekPreset() => ApplyPreset(days: 7);
@@ -402,16 +296,14 @@ public partial class SeriesBookingViewModel : BookingFormViewModel, IDisposable
     }
 
     [RelayCommand]
-    private async Task RefreshPreviewAsync()
-    {
-        await RefreshPreviewCoreAsync();
-    }
+    private async Task RefreshPreviewAsync() => await LoadPreviewAsync();
 
-    private async Task<bool> RefreshPreviewCoreAsync(
-        IReadOnlySet<DateTime>? bookedDates = null,
-        HashSet<DateTime>? selectedDates = null)
+    /// <summary>False when the input is incomplete, the days could not be checked or the load is no longer wanted.</summary>
+    private async Task<bool> LoadPreviewAsync(
+        IReadOnlyCollection<DateTime>? booked = null,
+        IReadOnlySet<DateTime>? selected = null)
     {
-        if (IsLoadingPreview || IsBooking)
+        if (Preview.IsLoading || IsBooking)
         {
             return false;
         }
@@ -470,102 +362,21 @@ public partial class SeriesBookingViewModel : BookingFormViewModel, IDisposable
         var plannedDates = SeriesBookingPlanner.GenerateDates(FromDate.Value.Date, ToDate.Value.Date, selectedWeekdays);
         if (plannedDates.Count == 0)
         {
-            HasPreview = false;
-            PreviewRows.Clear();
-            NotifyPreviewChanged();
+            Preview.Clear();
             SetStatus(LocalizedMessage.FromKey(TextKeys.SeriesStatusNoMatchingDays));
             return false;
         }
 
-        _previewLoadVersion++;
-        using var operation = _previewLoad.Start();
-        try
-        {
-            SetStatus(LocalizedMessage.FromKey(TextKeys.SeriesStatusChecking));
-            var ticketId = SelectedTicket.Id;
-
-            var loadResult = await _timeEntryService.GetMyTimeEntriesAsync(
-                settings.GetConnection(),
-                FromDate.Value.Date,
-                ToDate.Value.Date,
-                operation.Token);
-
-            if (!operation.IsCurrent)
-            {
-                return false;
-            }
-
-            if (!loadResult.Success)
-            {
-                SetStatus(loadResult.Localized);
-                return false;
-            }
-
-            var conflictDates = SeriesBookingPlanner.FindConflictDates(ticketId, loadResult.Entries).ToHashSet();
-            if (bookedDates is not null)
-            {
-                conflictDates.UnionWith(bookedDates);
-            }
-
-            PreviewRows.Clear();
-            foreach (var date in plannedDates)
-            {
-                var row = new SeriesBookingPreviewRowViewModel(
-                    date,
-                    parsedHours,
-                    conflictDates.Contains(date.Date),
-                    NotifyPreviewChanged);
-                if (selectedDates is not null)
-                {
-                    row.IsSelected = selectedDates.Contains(date.Date) && !row.HasConflict;
-                }
-
-                PreviewRows.Add(row);
-            }
-
-            HasPreview = true;
-            RebuildPreviewCalendar();
-            NotifyPreviewChanged();
-            SetStatus(LocalizedMessage.FromKey(TextKeys.SeriesStatusPreview, PreviewRows.Count, PreviewRows.Count(row => row.HasConflict)));
-            return true;
-        }
-        catch (OperationCanceledException) when (!operation.IsCurrent)
+        SetStatus(LocalizedMessage.FromKey(TextKeys.SeriesStatusChecking));
+        var plan = new SeriesPlan(
+            settings.GetConnection(), SelectedTicket.Id, plannedDates, FromDate.Value.Date, ToDate.Value.Date, parsedHours);
+        if (await Preview.LoadAsync(plan, booked, selected) is not { } result)
         {
             return false;
         }
-    }
 
-    [RelayCommand]
-    private void SelectAllPreviewRows()
-    {
-        foreach (var row in PreviewRows)
-        {
-            row.IsSelected = true;
-        }
-
-        NotifyPreviewChanged();
-    }
-
-    [RelayCommand]
-    private void DeselectAllPreviewRows()
-    {
-        foreach (var row in PreviewRows)
-        {
-            row.IsSelected = false;
-        }
-
-        NotifyPreviewChanged();
-    }
-
-    [RelayCommand]
-    private void DeselectConflictRows()
-    {
-        foreach (var row in PreviewRows.Where(row => row.HasConflict))
-        {
-            row.IsSelected = false;
-        }
-
-        NotifyPreviewChanged();
+        SetStatus(result.Message);
+        return result.Success;
     }
 
     [RelayCommand]
@@ -583,34 +394,20 @@ public partial class SeriesBookingViewModel : BookingFormViewModel, IDisposable
             return;
         }
 
-        var selectedRows = PreviewRows.Where(row => row.IsSelected).OrderBy(row => row.Date).ToList();
-        var selectedCount = selectedRows.Count;
-        if (selectedCount == 0)
-        {
-            SetStatus(LocalizedMessage.FromKey(TextKeys.SeriesStatusNoDaysToBook));
-            return;
-        }
-
         if (!TimeEntryHours.TryParsePositive(Hours, out var parsedHours))
         {
             SetStatus(LocalizedMessage.FromKey(TextKeys.BookingValidationHours));
             return;
         }
 
-        _confirmedDates = selectedRows.Select(row => row.Date).ToList();
-        _confirmedTicket = SelectedTicket;
-        _confirmedActivity = SelectedActivity;
-        _confirmedHours = parsedHours;
-        _confirmedComments = Comments;
-        _confirmedCustomFields = TimeEntryCustomFields.ToRequest(TimeEntryCustomFieldSupport.Capture(CustomFields));
-        OnPropertyChanged(nameof(BookingConfirmationActionLabel));
-        SetConfirmation(new BookingConfirmation(
-            selectedCount,
+        var selectedRows = Preview.SelectedRows;
+        SetConfirmed(new SeriesBookingRequest(
+            SelectedTicket,
+            SelectedActivity.Id,
             parsedHours,
-            selectedRows[0].Date,
-            selectedRows[^1].Date,
-            SelectedTicket.Id,
-            SelectedTicket.Subject,
+            Comments,
+            TimeEntryCustomFieldSupport.Capture(CustomFields),
+            [.. selectedRows.Select(row => row.Date)],
             selectedRows.Count(row => row.HasConflict)));
         ShowBookingConfirmation = true;
     }
@@ -622,38 +419,33 @@ public partial class SeriesBookingViewModel : BookingFormViewModel, IDisposable
     [RelayCommand(CanExecute = nameof(CanCancelBooking))]
     private void CancelBooking()
     {
-        _cancelBookingRequested = true;
+        _stopBooking?.Cancel();
         CancelBookingCommand.NotifyCanExecuteChanged();
         SetStatus(LocalizedMessage.FromKey(TextKeys.SeriesStatusCancelling));
     }
 
-    private bool CanCancelBooking => IsBooking && !_cancelBookingRequested;
+    private bool CanCancelBooking => _stopBooking is { IsCancellationRequested: false };
 
     [RelayCommand]
     private async Task ConfirmBookSeriesAsync()
     {
-        if (!ShowBookingConfirmation || IsBooking || _confirmedTicket is null || _confirmedActivity is null)
+        if (!ShowBookingConfirmation || IsBooking || _confirmed is not { } request)
         {
             return;
         }
 
-        var confirmedDates = _confirmedDates.ToHashSet();
-        var selectedRows = PreviewRows
-            .Where(row => row.IsSelected && confirmedDates.Contains(row.Date))
-            .OrderBy(row => row.Date)
-            .ToList();
-        if (selectedRows.Count == 0 || selectedRows.Count != _confirmedDates.Count)
+        ShowBookingConfirmation = false;
+        var rows = Preview.SelectedRows.Where(row => request.Dates.Contains(row.Date)).ToDictionary(row => row.Date);
+        if (rows.Count != request.Dates.Count)
         {
-            ShowBookingConfirmation = false;
             SetStatus(LocalizedMessage.FromKey(
-                selectedRows.Count == 0 ? TextKeys.SeriesStatusNoDaysToBook : TextKeys.SeriesStatusPreviewChanged));
+                rows.Count == 0 ? TextKeys.SeriesStatusNoDaysToBook : TextKeys.SeriesStatusPreviewChanged));
             return;
         }
 
         var settings = _appSettingsService.Load();
         if (string.IsNullOrWhiteSpace(settings.ApiKey))
         {
-            ShowBookingConfirmation = false;
             SetStatus(LocalizedMessage.FromKey(TextKeys.BookingApiKeyMissing));
             return;
         }
@@ -661,187 +453,159 @@ public partial class SeriesBookingViewModel : BookingFormViewModel, IDisposable
         var customFieldError = TimeEntryCustomFieldSupport.Validate(CustomFields);
         if (customFieldError is not null)
         {
-            ShowBookingConfirmation = false;
             SetStatus(customFieldError.Value);
             return;
         }
 
         var connection = _appSettingsService.Connection.Token;
-        var bookingPreviewVersion = _previewVersion;
-        var bookingPreviewLoadVersion = _previewLoadVersion;
-
-        bool IsBookingPreviewCurrent() =>
-            !connection.IsCancellationRequested &&
-            bookingPreviewVersion == _previewVersion && bookingPreviewLoadVersion == _previewLoadVersion;
-
-        var bookingTicket = _confirmedTicket;
-        var bookingActivity = _confirmedActivity;
-        var parsedHours = _confirmedHours;
-        var comments = _confirmedComments;
-        var customFieldValues = _confirmedCustomFields;
-        ShowBookingConfirmation = false;
-
-        var successCount = 0;
-        var failureMessages = new List<LocalizedMessage>();
-        var bookedDates = new HashSet<DateTime>();
-        DateTime? unknownDate = null;
-        _cancelBookingRequested = false;
+        var version = Preview.Version;
         ClearWarnings();
 
-        try
-        {
-            IsBooking = true;
-
-            for (var index = 0; index < selectedRows.Count; index++)
-            {
-                if (connection.IsCancellationRequested)
-                {
-                    return;
-                }
-
-                if (_cancelBookingRequested)
-                {
-                    break;
-                }
-
-                var row = selectedRows[index];
-                SetStatus(LocalizedMessage.FromKey(TextKeys.SeriesStatusBooking, index + 1, selectedRows.Count, row.Date));
-
-                var result = await _timeEntryService.CreateTimeEntryAsync(
-                    settings.GetConnection(),
-                    new TimeEntryRequest
-                    {
-                        IssueId = bookingTicket.Id,
-                        Hours = parsedHours,
-                        SpentOn = RedmineDates.FormatSpentOn(row.Date),
-                        ActivityId = bookingActivity.Id,
-                        Comments = comments,
-                        CustomFields = customFieldValues.ToList()
-                    });
-
-                if (connection.IsCancellationRequested)
-                {
-                    return;
-                }
-
-                if (result.Success)
-                {
-                    successCount++;
-                    bookedDates.Add(row.Date.Date);
-                    row.MarkBooked();
-                }
-                else if (result.Outcome == TimeEntryOutcome.Unknown)
-                {
-                    // Going on could repeat the problem for every remaining day.
-                    unknownDate = row.Date;
-                    row.IsSelected = false;
-                    AddWarning(result.Localized);
-                    break;
-                }
-                else
-                {
-                    failureMessages.Add(LocalizedMessage.FromKey(TextKeys.SeriesStatusRowFailed, row.Date, result.Localized));
-                }
-            }
-        }
-        finally
-        {
-            IsBooking = false;
-        }
-
-        if (!IsBookingPreviewCurrent())
+        var result = await SendAsync(settings.GetConnection(), request, rows, connection);
+        if (IsOutdated())
         {
             return;
         }
 
-        var wasCancelled = unknownDate is null && successCount + failureMessages.Count < selectedRows.Count;
-        LocalizedMessage bookingSummary;
-        if (unknownDate is { } unclearDay)
+        var summary = Summarize(result);
+        SetStatus(summary);
+        if ((result.Unknown is not null || result.WasStopped) && result.Failures.Count > 0)
         {
-            bookingSummary = LocalizedMessage.FromKey(TextKeys.SeriesStatusOutcomeUnknown, successCount, selectedRows.Count, unclearDay);
-        }
-        else if (wasCancelled)
-        {
-            bookingSummary = LocalizedMessage.FromKey(TextKeys.SeriesStatusCancelled, successCount, selectedRows.Count);
-        }
-        else if (failureMessages.Count > 0)
-        {
-            bookingSummary = LocalizedMessage.FromKey(TextKeys.SeriesStatusCreatedPartial, successCount, failureMessages.Count, failureMessages[0]);
-        }
-        else
-        {
-            bookingSummary = successCount == 1
-                ? LocalizedMessage.FromKey(TextKeys.SeriesStatusCreatedOne)
-                : LocalizedMessage.FromKey(TextKeys.SeriesStatusCreated, successCount);
+            AddWarning(DescribeFailure(result.Failures[0]));
         }
 
-        SetStatus(bookingSummary);
-        if ((unknownDate is not null || wasCancelled) && failureMessages.Count > 0)
+        if (result.Booked.Count > 0)
         {
-            AddWarning(failureMessages[0]);
-        }
-
-        if (successCount > 0)
-        {
-            try
-            {
-                TimeEntryCustomFields.SaveDefaults(_appSettingsService, TimeEntryCustomFieldSupport.Capture(CustomFields));
-                await _appSettingsService.FlushAsync();
-            }
-            catch (Exception ex)
-            {
-                if (!IsBookingPreviewCurrent())
-                {
-                    return;
-                }
-                AddWarning(LocalizedMessage.FromKey(TextKeys.SeriesWarningDefaultsNotSaved, ex.Message));
-            }
-
-            if (!IsBookingPreviewCurrent())
+            var warning = await SaveDefaultsAsync(request);
+            if (IsOutdated())
             {
                 return;
             }
+
+            if (warning is not null) AddWarning(warning.Value);
         }
 
-        if (successCount > 0 || unknownDate is not null)
+        if (result.Booked.Count > 0 || result.Unknown is not null)
         {
-            var remainingDates = PreviewRows.Where(row => row.IsSelected).Select(row => row.Date.Date).ToHashSet();
-            try
+            var refresh = RefreshAfterBookingAsync(result.Booked);
+            version = Preview.Version;
+            var warning = await refresh;
+            if (IsOutdated())
             {
-                var refreshTask = RefreshPreviewCoreAsync(bookedDates, remainingDates);
-                bookingPreviewLoadVersion = _previewLoadVersion;
-                var refreshed = await refreshTask;
-                if (!IsBookingPreviewCurrent())
-                {
-                    return;
-                }
-                if (!refreshed)
-                {
-                    AddWarning(LocalizedMessage.FromKey(TextKeys.SeriesWarningPreviewNotRefreshed, _status));
-                }
+                return;
             }
-            catch (Exception ex)
-            {
-                if (!IsBookingPreviewCurrent())
-                {
-                    return;
-                }
-                AddWarning(LocalizedMessage.FromKey(TextKeys.SeriesWarningPreviewNotRefreshed, ex.Message));
-            }
+
+            if (warning is not null) AddWarning(warning.Value);
         }
 
-        if (!IsBookingPreviewCurrent())
-        {
-            return;
-        }
-
-        if (successCount == selectedRows.Count)
+        if (result.Booked.Count == request.Dates.Count)
         {
             Comments = string.Empty;
         }
 
-        SetStatus(bookingSummary);
-        NotifyPreviewChanged();
+        SetStatus(summary);
+
+        // The user moved on: the result no longer belongs to what the form shows.
+        bool IsOutdated() => connection.IsCancellationRequested || version != Preview.Version;
+    }
+
+    private async Task<SeriesBookingResult> SendAsync(
+        RedmineConnection connection,
+        SeriesBookingRequest request,
+        Dictionary<DateTime, SeriesBookingPreviewRowViewModel> rows,
+        CancellationToken connectionToken)
+    {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(connectionToken);
+        _stopBooking = stop;
+        IsBooking = true;
+        try
+        {
+            return await _seriesBooking.BookAsync(connection, request, ShowProgress, stop.Token);
+        }
+        finally
+        {
+            _stopBooking = null;
+            IsBooking = false;
+        }
+
+        void ShowProgress(SeriesBookingProgress step)
+        {
+            if (connectionToken.IsCancellationRequested)
+            {
+                return;
+            }
+
+            switch (step.Result)
+            {
+                case null:
+                    SetStatus(LocalizedMessage.FromKey(TextKeys.SeriesStatusBooking, step.Number, step.Count, step.Date));
+                    break;
+                case { Success: true }:
+                    rows[step.Date].MarkBooked();
+                    break;
+                case { Outcome: TimeEntryOutcome.Unknown }:
+                    rows[step.Date].IsSelected = false;
+                    AddWarning(step.Result.Localized);
+                    break;
+            }
+        }
+    }
+
+    private static LocalizedMessage Summarize(SeriesBookingResult result)
+    {
+        var booked = result.Booked.Count;
+        if (result.Unknown is { } unknown)
+        {
+            return LocalizedMessage.FromKey(TextKeys.SeriesStatusOutcomeUnknown, booked, result.Planned, unknown.Date);
+        }
+
+        if (result.WasStopped)
+        {
+            return LocalizedMessage.FromKey(TextKeys.SeriesStatusCancelled, booked, result.Planned);
+        }
+
+        if (result.Failures.Count > 0)
+        {
+            return LocalizedMessage.FromKey(
+                TextKeys.SeriesStatusCreatedPartial, booked, result.Failures.Count, DescribeFailure(result.Failures[0]));
+        }
+
+        return booked == 1
+            ? LocalizedMessage.FromKey(TextKeys.SeriesStatusCreatedOne)
+            : LocalizedMessage.FromKey(TextKeys.SeriesStatusCreated, booked);
+    }
+
+    private static LocalizedMessage DescribeFailure(SeriesDayProblem failure) =>
+        LocalizedMessage.FromKey(TextKeys.SeriesStatusRowFailed, failure.Date, failure.Reason);
+
+    private async Task<LocalizedMessage?> SaveDefaultsAsync(SeriesBookingRequest request)
+    {
+        try
+        {
+            TimeEntryCustomFields.SaveDefaults(_appSettingsService, request.CustomFields);
+            await _appSettingsService.FlushAsync();
+            return null;
+        }
+        catch (Exception ex)
+        {
+            return LocalizedMessage.FromKey(TextKeys.SeriesWarningDefaultsNotSaved, ex.Message);
+        }
+    }
+
+    /// <summary>The days that are still open stay selected.</summary>
+    private async Task<LocalizedMessage?> RefreshAfterBookingAsync(IReadOnlyCollection<DateTime> booked)
+    {
+        try
+        {
+            var open = Preview.SelectedRows.Select(row => row.Date).ToHashSet();
+            return await LoadPreviewAsync(booked, open)
+                ? null
+                : LocalizedMessage.FromKey(TextKeys.SeriesWarningPreviewNotRefreshed, _status);
+        }
+        catch (Exception ex)
+        {
+            return LocalizedMessage.FromKey(TextKeys.SeriesWarningPreviewNotRefreshed, ex.Message);
+        }
     }
 
     private void SetStatus(LocalizedMessage message)
@@ -868,10 +632,11 @@ public partial class SeriesBookingViewModel : BookingFormViewModel, IDisposable
         OnPropertyChanged(nameof(HasWarningMessage));
     }
 
-    private void SetConfirmation(BookingConfirmation? confirmation)
+    private void SetConfirmed(SeriesBookingRequest? request)
     {
-        _confirmation = confirmation;
+        _confirmed = request;
         OnPropertyChanged(nameof(BookingConfirmationText));
+        OnPropertyChanged(nameof(BookingConfirmationActionLabel));
     }
 
     private void SetTicketListScope(LocalizedMessage scope)
@@ -880,25 +645,21 @@ public partial class SeriesBookingViewModel : BookingFormViewModel, IDisposable
         OnPropertyChanged(nameof(TicketListScopeSummary));
     }
 
-    private sealed record BookingConfirmation(
-        int Count, double Hours, DateTime From, DateTime To, int TicketId, string? Subject, int ConflictCount)
+    private static string Describe(SeriesBookingRequest request)
     {
-        public string Render()
-        {
-            var hours = UiFormats.Hours(Hours);
-            var total = UiFormats.Hours(Count * Hours);
-            var entriesLine = Count == 1
+        var count = request.Dates.Count;
+        var hours = UiFormats.Hours(request.Hours);
+        var total = UiFormats.Hours(count * request.Hours);
+        return string.Join(
+            "\n",
+            count == 1
                 ? UiText.Instance.Get(TextKeys.SeriesConfirmEntriesOne, hours, total)
-                : UiText.Instance.Get(TextKeys.SeriesConfirmEntries, Count, hours, total);
-            return string.Join(
-                "\n",
-                entriesLine,
-                UiText.Instance.Get(TextKeys.SeriesConfirmPeriod, UiFormats.Date(From), UiFormats.Date(To)),
-                UiText.Instance.Get(TextKeys.SeriesConfirmTicket, TicketId, Subject ?? string.Empty),
-                ConflictCount == 0
-                    ? UiText.Instance[TextKeys.SeriesConfirmNoConflicts]
-                    : UiText.Instance.Get(TextKeys.SeriesConfirmConflicts, ConflictCount));
-        }
+                : UiText.Instance.Get(TextKeys.SeriesConfirmEntries, count, hours, total),
+            UiText.Instance.Get(TextKeys.SeriesConfirmPeriod, UiFormats.Date(request.Dates[0]), UiFormats.Date(request.Dates[^1])),
+            UiText.Instance.Get(TextKeys.SeriesConfirmTicket, request.Ticket.Id, request.Ticket.Subject ?? string.Empty),
+            request.ConflictCount == 0
+                ? UiText.Instance[TextKeys.SeriesConfirmNoConflicts]
+                : UiText.Instance.Get(TextKeys.SeriesConfirmConflicts, request.ConflictCount));
     }
 
     private void ReloadTickets()
@@ -945,7 +706,7 @@ public partial class SeriesBookingViewModel : BookingFormViewModel, IDisposable
         _ticketDetailsLoad.Cancel();
 
         ClearForm();
-        ClearPreview();
+        Preview.Clear();
         if (HasFormLoadError)
         {
             HasFormLoadError = false;
@@ -978,7 +739,7 @@ public partial class SeriesBookingViewModel : BookingFormViewModel, IDisposable
         _appSettingsService.Connection.Changed -= OnConnectionChanged;
         _ticketDetailsLoad.Dispose();
         _ticketFilter.Dispose();
-        _previewLoad.Dispose();
+        Preview.Dispose();
         GC.SuppressFinalize(this);
     }
 
@@ -991,33 +752,6 @@ public partial class SeriesBookingViewModel : BookingFormViewModel, IDisposable
             IncludeFriday,
             IncludeSaturday,
             IncludeSunday);
-
-    private void ClearPreview()
-    {
-        _previewLoad.Cancel();
-        _previewVersion++;
-        HasPreview = false;
-        PreviewRows.Clear();
-        InvalidateBookingConfirmation();
-        NotifyPreviewChanged();
-    }
-
-    private void NotifyPreviewChanged()
-    {
-        InvalidateBookingConfirmation();
-        if (PreviewRows.Count == 0 && PreviewCalendarCells.Count > 0)
-        {
-            RebuildPreviewCalendar();
-        }
-
-        OnPropertyChanged(nameof(PreviewSummary));
-        OnPropertyChanged(nameof(CanBook));
-        OnPropertyChanged(nameof(SelectedPreviewCount));
-        OnPropertyChanged(nameof(ConflictPreviewCount));
-        OnPropertyChanged(nameof(PreviewTotalLabel));
-        OnPropertyChanged(nameof(PreviewConflictLabel));
-        OnPropertyChanged(nameof(BookSeriesActionLabel));
-    }
 
     private void InvalidateBookingConfirmation()
     {

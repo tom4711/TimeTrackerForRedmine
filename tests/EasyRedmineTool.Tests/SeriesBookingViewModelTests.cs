@@ -28,7 +28,7 @@ public class SeriesBookingViewModelTests
             ]
         });
 
-        var viewModel = new SeriesBookingViewModel(context.SettingsService, context.TimeEntryService);
+        var viewModel = new SeriesBookingViewModel(context.SettingsService, context.TimeEntryService, new(context.TimeEntryService));
         viewModel.PrepareView();
 
         Assert.Single(viewModel.Tickets);
@@ -66,7 +66,7 @@ public class SeriesBookingViewModelTests
             }
         ];
 
-        var viewModel = new SeriesBookingViewModel(context.SettingsService, context.TimeEntryService);
+        var viewModel = new SeriesBookingViewModel(context.SettingsService, context.TimeEntryService, new(context.TimeEntryService));
         viewModel.PrepareView();
         viewModel.FromDate = monday;
         viewModel.ToDate = tuesday;
@@ -76,10 +76,10 @@ public class SeriesBookingViewModelTests
 
         await viewModel.RefreshPreviewCommand.ExecuteAsync(null);
 
-        Assert.True(viewModel.HasPreview);
-        Assert.Equal(2, viewModel.PreviewRows.Count);
-        Assert.Single(viewModel.PreviewRows, row => row.HasConflict);
-        Assert.Equal(1, viewModel.PreviewRows.Count(row => row.IsSelected));
+        Assert.True(viewModel.Preview.IsReady);
+        Assert.Equal(2, viewModel.Preview.Rows.Count);
+        Assert.Single(viewModel.Preview.Rows, row => row.HasConflict);
+        Assert.Equal(1, viewModel.Preview.Rows.Count(row => row.IsSelected));
         Assert.Contains("1 Konflikt", viewModel.StatusMessage, StringComparison.Ordinal);
     }
 
@@ -97,7 +97,7 @@ public class SeriesBookingViewModelTests
             CachedTickets = [new IssueDto { Id = 42, Subject = "Task" }]
         });
 
-        var viewModel = new SeriesBookingViewModel(context.SettingsService, context.TimeEntryService);
+        var viewModel = new SeriesBookingViewModel(context.SettingsService, context.TimeEntryService, new(context.TimeEntryService));
         viewModel.PrepareView();
         viewModel.FromDate = monday;
         viewModel.ToDate = monday;
@@ -142,7 +142,7 @@ public class SeriesBookingViewModelTests
             new TimeEntryActivityDto { Id = issueId ?? 0, Name = $"Activity-{issueId}" }
         ];
 
-        var viewModel = new SeriesBookingViewModel(context.SettingsService, context.TimeEntryService);
+        var viewModel = new SeriesBookingViewModel(context.SettingsService, context.TimeEntryService, new(context.TimeEntryService));
         viewModel.PrepareView();
         viewModel.SelectedTicket = viewModel.Tickets.First(ticket => ticket.Id == 100);
         viewModel.SelectedTicket = viewModel.Tickets.First(ticket => ticket.Id == 200);
@@ -162,7 +162,7 @@ public class SeriesBookingViewModelTests
         });
         var pending = new TaskCompletionSource<TimeEntryLoadResult>();
         context.TimeEntryService.PendingPreview = pending;
-        using var viewModel = new SeriesBookingViewModel(context.SettingsService, context.TimeEntryService);
+        using var viewModel = new SeriesBookingViewModel(context.SettingsService, context.TimeEntryService, new(context.TimeEntryService));
         viewModel.PrepareView();
         viewModel.FromDate = GetPreviousMonday(DateTime.Today);
         viewModel.ToDate = viewModel.FromDate;
@@ -171,8 +171,8 @@ public class SeriesBookingViewModelTests
         viewModel.FromDate = viewModel.FromDate.Value.AddDays(-7);
         pending.SetResult(new TimeEntryLoadResult { Success = true, Entries = [] });
         await request;
-        Assert.False(viewModel.HasPreview);
-        Assert.Empty(viewModel.PreviewRows);
+        Assert.False(viewModel.Preview.IsReady);
+        Assert.Empty(viewModel.Preview.Rows);
         Assert.False(viewModel.CanBook);
     }
 
@@ -246,7 +246,7 @@ public class SeriesBookingViewModelTests
         await viewModel.ConfirmBookSeriesCommand.ExecuteAsync(null);
 
         Assert.Equal(2, context.TimeEntryService.PreviewReads);
-        var row = Assert.Single(viewModel.PreviewRows);
+        var row = Assert.Single(viewModel.Preview.Rows);
         Assert.True(row.HasConflict);
         Assert.False(row.IsSelected);
         row.IsSelected = true;
@@ -299,8 +299,8 @@ public class SeriesBookingViewModelTests
         await viewModel.ConfirmBookSeriesCommand.ExecuteAsync(null);
 
         Assert.Equal(2, context.TimeEntryService.CreatedRequests.Count);
-        Assert.Equal([false, false, true, true], viewModel.PreviewRows.Select(row => row.IsSelected));
-        Assert.Equal(entryArrived, viewModel.PreviewRows[1].HasConflict);
+        Assert.Equal([false, false, true, true], viewModel.Preview.Rows.Select(row => row.IsSelected));
+        Assert.Equal(entryArrived, viewModel.Preview.Rows[1].HasConflict);
         Assert.Contains("1 von 4", viewModel.StatusMessage, StringComparison.Ordinal);
         Assert.Contains("27.10.2026", viewModel.StatusMessage, StringComparison.Ordinal);
         Assert.Equal("Notiz", viewModel.Comments);
@@ -324,8 +324,8 @@ public class SeriesBookingViewModelTests
         await booking;
 
         Assert.Single(context.TimeEntryService.CreatedRequests);
-        Assert.Equal([true, false, false], viewModel.PreviewRows.Select(row => row.HasConflict));
-        Assert.Equal([false, true, true], viewModel.PreviewRows.Select(row => row.IsSelected));
+        Assert.Equal([true, false, false], viewModel.Preview.Rows.Select(row => row.HasConflict));
+        Assert.Equal([false, true, true], viewModel.Preview.Rows.Select(row => row.IsSelected));
         Assert.Contains("1 von 3", viewModel.StatusMessage, StringComparison.Ordinal);
         Assert.False(viewModel.IsBooking);
     }
@@ -345,7 +345,7 @@ public class SeriesBookingViewModelTests
         viewModel.RequestBookSeriesCommand.Execute(null);
 
         var booking = viewModel.ConfirmBookSeriesCommand.ExecuteAsync(null);
-        var firstRow = viewModel.PreviewRows[0];
+        var firstRow = viewModel.Preview.Rows[0];
         var markedImmediately = firstRow.HasConflict && !firstRow.IsSelected;
         context.TimeEntryService.PreviewSucceeds = refreshSucceeds;
         secondResult.SetResult(new TimeEntryOperationResult { Success = false, Message = "Denied" });
@@ -353,10 +353,10 @@ public class SeriesBookingViewModelTests
 
         Assert.True(markedImmediately);
         Assert.Equal(2, context.TimeEntryService.PreviewReads);
-        Assert.True(viewModel.PreviewRows[0].HasConflict);
-        Assert.False(viewModel.PreviewRows[0].IsSelected);
-        Assert.False(viewModel.PreviewRows[1].HasConflict);
-        Assert.True(viewModel.PreviewRows[1].IsSelected);
+        Assert.True(viewModel.Preview.Rows[0].HasConflict);
+        Assert.False(viewModel.Preview.Rows[0].IsSelected);
+        Assert.False(viewModel.Preview.Rows[1].HasConflict);
+        Assert.True(viewModel.Preview.Rows[1].IsSelected);
         Assert.Contains("1 erstellt, 1 fehlgeschlagen", viewModel.StatusMessage, StringComparison.Ordinal);
         if (refreshSucceeds)
         {
@@ -388,7 +388,7 @@ public class SeriesBookingViewModelTests
         Assert.Null(error);
         Assert.Single(context.TimeEntryService.CreatedRequests);
         Assert.Contains("1 Zeiteintrag wurde erstellt", viewModel.StatusMessage, StringComparison.Ordinal);
-        Assert.True(Assert.Single(viewModel.PreviewRows).HasConflict);
+        Assert.True(Assert.Single(viewModel.Preview.Rows).HasConflict);
         Assert.False(viewModel.CanBook);
         Assert.Equal(2, context.TimeEntryService.PreviewReads);
         Assert.Equal(failOnFlush ? 1 : 0, context.SettingsService.FlushCount);
@@ -409,8 +409,8 @@ public class SeriesBookingViewModelTests
         pending.SetResult(new TimeEntryLoadResult { Success = true, Entries = [] });
         await preview;
 
-        Assert.Empty(viewModel.PreviewRows);
-        Assert.False(viewModel.HasPreview);
+        Assert.Empty(viewModel.Preview.Rows);
+        Assert.False(viewModel.Preview.IsReady);
         Assert.Equal("Connection changed", viewModel.StatusMessage);
     }
 
@@ -434,7 +434,7 @@ public class SeriesBookingViewModelTests
         Assert.Single(context.TimeEntryService.CreatedRequests);
         Assert.Equal(0, context.SettingsService.FlushCount);
         Assert.Equal("Connection changed", viewModel.StatusMessage);
-        Assert.Empty(viewModel.PreviewRows);
+        Assert.Empty(viewModel.Preview.Rows);
         Assert.False(viewModel.IsBooking);
     }
 
@@ -486,17 +486,17 @@ public class SeriesBookingViewModelTests
         Assert.Null(viewModel.SelectedTicket);
         Assert.Empty(viewModel.Activities);
         Assert.Empty(viewModel.CustomFields);
-        Assert.Empty(viewModel.PreviewRows);
+        Assert.Empty(viewModel.Preview.Rows);
         Assert.False(viewModel.ShowBookingConfirmation);
-        Assert.False(viewModel.HasPreview);
+        Assert.False(viewModel.Preview.IsReady);
         Assert.False(viewModel.HasWarningMessage);
-        Assert.False(viewModel.IsLoadingPreview);
+        Assert.False(viewModel.Preview.IsLoading);
         context.SettingsService.Save(originalSettings);
         viewModel.StatusMessage = "New generation";
         pending.SetResult(new TimeEntryLoadResult { Success = true, Entries = [] });
         await preview;
 
-        Assert.Empty(viewModel.PreviewRows);
+        Assert.Empty(viewModel.Preview.Rows);
         Assert.Equal("New generation", viewModel.StatusMessage);
     }
 
@@ -534,8 +534,8 @@ public class SeriesBookingViewModelTests
             await newPreview;
         }
         var newStatus = viewModel.StatusMessage;
-        var newRow = viewModel.PreviewRows.FirstOrDefault();
-        var newIsLoading = viewModel.IsLoadingPreview;
+        var newRow = viewModel.Preview.Rows.FirstOrDefault();
+        var newIsLoading = viewModel.Preview.IsLoading;
 
         if (flushFails)
         {
@@ -548,8 +548,8 @@ public class SeriesBookingViewModelTests
         await booking;
         var statusAfterBooking = viewModel.StatusMessage;
         var warningAfterBooking = viewModel.WarningMessage;
-        var rowAfterBooking = viewModel.PreviewRows.FirstOrDefault();
-        var isLoadingAfterBooking = viewModel.IsLoadingPreview;
+        var rowAfterBooking = viewModel.Preview.Rows.FirstOrDefault();
+        var isLoadingAfterBooking = viewModel.Preview.IsLoading;
         var readsAfterBooking = context.TimeEntryService.PreviewReads;
         var commentsAfterBooking = viewModel.Comments;
         if (!completeNewPreviewFirst)
@@ -568,7 +568,7 @@ public class SeriesBookingViewModelTests
         Assert.Equal("New draft", commentsAfterBooking);
         if (switchTicket)
         {
-            Assert.False(Assert.Single(viewModel.PreviewRows).HasConflict);
+            Assert.False(Assert.Single(viewModel.Preview.Rows).HasConflict);
             Assert.True(viewModel.CanBook);
         }
     }
@@ -583,7 +583,7 @@ public class SeriesBookingViewModelTests
         context.TimeEntryService.PendingPreview = oldPreviewResult;
         viewModel.RequestBookSeriesCommand.Execute(null);
         var booking = viewModel.ConfirmBookSeriesCommand.ExecuteAsync(null);
-        Assert.True(viewModel.IsLoadingPreview);
+        Assert.True(viewModel.Preview.IsLoading);
         viewModel.SelectedTicket = new IssueDto { Id = 43, Subject = "Other task" };
         viewModel.SelectedActivity = new TimeEntryActivityDto { Id = 3, Name = "Dev" };
         viewModel.Comments = "New draft";
@@ -596,14 +596,14 @@ public class SeriesBookingViewModelTests
         await booking;
         var statusAfterBooking = viewModel.StatusMessage;
         var warningAfterBooking = viewModel.WarningMessage;
-        var isLoadingAfterBooking = viewModel.IsLoadingPreview;
+        var isLoadingAfterBooking = viewModel.Preview.IsLoading;
         newPreviewResult.SetResult(new TimeEntryLoadResult { Success = true, Entries = context.TimeEntryService.Entries });
         await newPreview;
 
         Assert.Equal(newStatus, statusAfterBooking);
         Assert.Empty(warningAfterBooking);
         Assert.True(isLoadingAfterBooking);
-        Assert.False(Assert.Single(viewModel.PreviewRows).HasConflict);
+        Assert.False(Assert.Single(viewModel.Preview.Rows).HasConflict);
         Assert.True(viewModel.CanBook);
         Assert.Equal("New draft", viewModel.Comments);
         Assert.Single(context.TimeEntryService.CreatedRequests);
@@ -625,19 +625,18 @@ public class SeriesBookingViewModelTests
                 new TimeEntryDto { Issue_Id = 42, Spent_On = RedmineDates.FormatSpentOn(new DateTime(2026, 10, 27)), Hours = 1 }
             ];
             await viewModel.RefreshPreviewCommand.ExecuteAsync(null);
-            var planned = viewModel.PreviewCalendarCells.Single(cell => cell.Date == new DateTime(2026, 10, 26));
-            var booked = viewModel.PreviewCalendarCells.Single(cell => cell.Date == new DateTime(2026, 10, 27));
-            var row = viewModel.PreviewRows[1];
+            var planned = viewModel.Preview.CalendarCells.Single(cell => cell.Date == new DateTime(2026, 10, 26));
+            var booked = viewModel.Preview.CalendarCells.Single(cell => cell.Date == new DateTime(2026, 10, 27));
+            var row = viewModel.Preview.Rows[1];
             var cellRefreshed = false;
             planned.PropertyChanged += (_, args) => cellRefreshed |= string.IsNullOrEmpty(args.PropertyName);
             viewModel.RequestBookSeriesCommand.Execute(null);
 
             Assert.Equal("1 Favorit", viewModel.TicketListScopeSummary);
             Assert.Equal("Vorschau: 2 Tage, 1 Konflikt(e).", viewModel.StatusMessage);
-            Assert.Equal("1 Eintrag · 2,5 h", viewModel.PreviewTotalLabel);
-            Assert.Equal("1 Eintrag, 2,5 h gesamt (1 Konflikt(e))", viewModel.PreviewSummary);
-            Assert.Equal("1 Tag wird übersprungen, weil dort schon auf das Ticket gebucht ist.", viewModel.PreviewConflictLabel);
-            Assert.Equal("1 Eintrag buchen …", viewModel.BookSeriesActionLabel);
+            Assert.Equal("1 Eintrag · 2,5 h", viewModel.Preview.TotalLabel);
+            Assert.Equal("1 Tag wird übersprungen, weil dort schon auf das Ticket gebucht ist.", viewModel.Preview.ConflictLabel);
+            Assert.Equal("1 Eintrag buchen …", viewModel.Preview.BookActionLabel);
             Assert.Equal("1 Eintrag × 2,5 h = 2,5 h\nZeitraum: 26.10.2026 – 26.10.2026\nTicket #42: Task\nKeine Konflikttage ausgewählt.", viewModel.BookingConfirmationText);
             Assert.Equal("z. B. 2", viewModel.HoursExamplePlaceholder);
             Assert.Equal("26.10.", planned.DayLabel);
@@ -653,10 +652,9 @@ public class SeriesBookingViewModelTests
             Assert.True(cellRefreshed);
             Assert.Equal("1 favourite", viewModel.TicketListScopeSummary);
             Assert.Equal("Preview: 2 days, 1 conflict(s).", viewModel.StatusMessage);
-            Assert.Equal("1 entry · 2.5 h", viewModel.PreviewTotalLabel);
-            Assert.Equal("1 entry, 2.5 h total (1 conflict(s))", viewModel.PreviewSummary);
-            Assert.Equal("1 day will be skipped because it is already booked on the ticket.", viewModel.PreviewConflictLabel);
-            Assert.Equal("Book 1 entry …", viewModel.BookSeriesActionLabel);
+            Assert.Equal("1 entry · 2.5 h", viewModel.Preview.TotalLabel);
+            Assert.Equal("1 day will be skipped because it is already booked on the ticket.", viewModel.Preview.ConflictLabel);
+            Assert.Equal("Book 1 entry …", viewModel.Preview.BookActionLabel);
             Assert.Equal("Book 1 entry", viewModel.BookingConfirmationActionLabel);
             Assert.Equal("1 entry × 2.5 h = 2.5 h\nPeriod: 26 Oct 2026 – 26 Oct 2026\nTicket #42: Task\nNo conflict days selected.", viewModel.BookingConfirmationText);
             Assert.Equal("e.g. 2", viewModel.HoursExamplePlaceholder);
@@ -767,7 +765,7 @@ public class SeriesBookingViewModelTests
             BaseUrl = "https://redmine.example/", ApiKey = "secret", FavoriteTicketIds = [42],
             CachedTickets = [new IssueDto { Id = 42, Subject = "Task" }]
         });
-        var viewModel = new SeriesBookingViewModel(context.SettingsService, context.TimeEntryService);
+        var viewModel = new SeriesBookingViewModel(context.SettingsService, context.TimeEntryService, new(context.TimeEntryService));
         viewModel.PrepareView();
         viewModel.FromDate = new DateTime(2026, 10, 26);
         viewModel.ToDate = new DateTime(2026, 10, 26).AddDays(days - 1);

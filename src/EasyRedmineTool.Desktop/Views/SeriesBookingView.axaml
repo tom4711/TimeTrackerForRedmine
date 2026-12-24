@@ -250,7 +250,7 @@
             </StackPanel>
 
             <Button Classes="primary stretch"
-                    IsEnabled="{Binding !IsLoadingPreview}"
+                    IsEnabled="{Binding !Preview.IsLoading}"
                     Command="{Binding RefreshPreviewCommand}">
               <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
                 <materialIcons:MaterialIcon Kind="CalendarSearch" />
@@ -286,10 +286,10 @@
             <TextBlock Classes="caption"
                        Margin="20,18"
                        TextWrapping="Wrap"
-                       IsVisible="{Binding !HasPreview}"
+                       IsVisible="{Binding !Preview.IsReady}"
                        Text="{Binding [series.previewHint], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
 
-            <StackPanel IsVisible="{Binding HasPreview}" IsEnabled="{Binding !ShowBookingConfirmation}" Margin="17,14,17,14" Spacing="4">
+            <StackPanel IsVisible="{Binding Preview.IsReady}" IsEnabled="{Binding !ShowBookingConfirmation}" Margin="17,14,17,14" Spacing="4">
               <UniformGrid Columns="7">
                 <TextBlock Classes="caption" FontWeight="SemiBold" HorizontalAlignment="Center" Text="{Binding [series.weekday.mon], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
                 <TextBlock Classes="caption" FontWeight="SemiBold" HorizontalAlignment="Center" Text="{Binding [series.weekday.tue], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
@@ -299,7 +299,7 @@
                 <TextBlock Classes="caption" FontWeight="SemiBold" HorizontalAlignment="Center" Text="{Binding [series.weekday.sat], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
                 <TextBlock Classes="caption" FontWeight="SemiBold" HorizontalAlignment="Center" Text="{Binding [series.weekday.sun], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
               </UniformGrid>
-              <ItemsControl ItemsSource="{Binding PreviewCalendarCells}">
+              <ItemsControl ItemsSource="{Binding Preview.CalendarCells}">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate><UniformGrid Columns="7" /></ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
@@ -325,18 +325,18 @@
               </ItemsControl>
               <WrapPanel Orientation="Horizontal" Margin="3,6,0,0">
                 <TextBlock Classes="caption" Text="{Binding [series.calendarHint], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                <Button Classes="ghost compact" Command="{Binding SelectAllPreviewRowsCommand}" Content="{Binding [booking.all], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
-                <Button Classes="ghost compact" Command="{Binding DeselectAllPreviewRowsCommand}" Content="{Binding [series.selectNone], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
-                <Button Classes="ghost compact" Command="{Binding DeselectConflictRowsCommand}" Content="{Binding [series.deselectConflicts], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+                <Button Classes="ghost compact" Command="{Binding Preview.SelectAllCommand}" Content="{Binding [booking.all], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+                <Button Classes="ghost compact" Command="{Binding Preview.SelectNoneCommand}" Content="{Binding [series.selectNone], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+                <Button Classes="ghost compact" Command="{Binding Preview.DeselectConflictsCommand}" Content="{Binding [series.deselectConflicts], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
               </WrapPanel>
             </StackPanel>
 
-            <Border Classes="card-footer" IsVisible="{Binding HasPreview}">
+            <Border Classes="card-footer" IsVisible="{Binding Preview.IsReady}">
               <StackPanel Spacing="12">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" IsVisible="{Binding !ShowBookingConfirmation}">
                   <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding PreviewTotalLabel}" FontWeight="SemiBold" />
-                    <TextBlock Classes="caption" Text="{Binding PreviewConflictLabel}" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Preview.TotalLabel}" FontWeight="SemiBold" />
+                    <TextBlock Classes="caption" Text="{Binding Preview.ConflictLabel}" TextWrapping="Wrap" />
                   </StackPanel>
                   <Button Grid.Column="1"
                           Classes="secondary"
@@ -354,7 +354,7 @@
                           VerticalContentAlignment="Center"
                           IsEnabled="{Binding CanBook}"
                           Command="{Binding RequestBookSeriesCommand}"
-                          Content="{Binding BookSeriesActionLabel}" />
+                          Content="{Binding Preview.BookActionLabel}" />
                 </Grid>
 
                 <StackPanel Spacing="10" IsVisible="{Binding ShowBookingConfirmation}">
