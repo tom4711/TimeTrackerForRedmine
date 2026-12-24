@@ -28,7 +28,15 @@ jobs:
         run: dotnet build EasyRedmineTool.slnx --no-restore --configuration Release -p:TreatWarningsAsErrors=true
 
       - name: Test
-        run: dotnet test EasyRedmineTool.slnx --no-build --configuration Release --verbosity normal
+        run: >-
+          dotnet test EasyRedmineTool.slnx --no-build --configuration Release --verbosity normal
+          --settings tests/coverage.runsettings --collect "XPlat Code Coverage" --results-directory coverage
+
+      - name: Show test coverage
+        run: |
+          dotnet tool restore
+          dotnet reportgenerator -reports:"coverage/*/coverage.cobertura.xml" -targetdir:coverage/report -reporttypes:MarkdownSummaryGithub
+          cat coverage/report/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
 
   # The API key storage talks to the macOS Keychain and the Windows Credential Manager,
   # which only exist on those systems.

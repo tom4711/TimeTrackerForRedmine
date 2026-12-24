@@ -12,10 +12,10 @@ public class WeekOverviewViewModelTests
     private static TimeEntryDto Entry(int issue, double hours, DateTime date) =>
         new() { Issue_Id = issue, Hours = hours, Spent_On = RedmineDates.FormatSpentOn(date) };
 
-    private static (WeekOverviewViewModel, BookingLifecycleTests.MemorySettings, BookingLifecycleTests.ControlledTimeService) Create()
+    private static (WeekOverviewViewModel, MemorySettings, BookingLifecycleTests.ControlledTimeService) Create()
     {
         UiLanguages.Use("de");
-        var settings = new BookingLifecycleTests.MemorySettings();
+        var settings = BookingLifecycleTests.CreateSettings();
         var service = new BookingLifecycleTests.ControlledTimeService();
         return (new WeekOverviewViewModel(settings, service), settings, service);
     }

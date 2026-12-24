@@ -327,7 +327,6 @@ public class TicketListViewModelTests
         });
 
         var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService);
-        await Task.Delay(50);
 
         var settings = context.SettingsService.Load();
         Assert.Equal(TicketStatusFilterKind.Specific, settings.TicketLoadStatusFilterKind);
@@ -339,7 +338,6 @@ public class TicketListViewModelTests
         Assert.Equal(3, viewModel.SelectedStatusFilter?.Value.StatusId);
 
         viewModel.ReloadSettings();
-        await Task.Delay(50);
 
         settings = context.SettingsService.Load();
         Assert.Equal(TicketStatusFilterKind.Specific, settings.TicketLoadStatusFilterKind);
@@ -365,7 +363,6 @@ public class TicketListViewModelTests
         };
 
         var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService);
-        await Task.Delay(50);
 
         var selected = viewModel.StatusFilterOptions.First(option => option.Value.StatusId == 3);
         viewModel.SelectedStatusFilter = selected;
@@ -386,7 +383,7 @@ public class TicketListViewModelTests
             BaseUrl = "https://redmine.example/",
             ApiKey = "secret"
         });
-        context.TicketService.FirstCallDelay = TimeSpan.FromMilliseconds(150);
+        context.TicketService.FirstCallHangs = true;
         context.TicketService.NextLoadResult = new TicketListLoadResult
         {
             Tickets = [new IssueDto { Id = 1, Subject = "Old" }],
@@ -548,19 +545,16 @@ public class TicketListViewModelTests
         }
     }
 
-    private sealed class DelayedTicketService : ITicketService
+    private sealed class DelayedTicketService : TicketServiceStub
     {
         private int _loadCallCount;
 
-        public TimeSpan FirstCallDelay { get; set; }
+        /// <summary>The first request stays open until it is cancelled.</summary>
+        public bool FirstCallHangs { get; set; }
         public TicketListLoadResult NextLoadResult { get; set; } = new();
         public TicketListLoadResult LatestLoadResult { get; set; } = new();
         public IssueDto? NextIssue { get; set; }
         public Exception? NextLoadException { get; set; }
-
-        public void InvalidateTimeEntryCache()
-        {
-        }
 
         public IReadOnlyList<StatusDto> NextStatuses { get; set; } =
         [
@@ -569,13 +563,7 @@ public class TicketListViewModelTests
             new StatusDto { Id = 5, Name = "Erledigt", Is_Closed = true }
         ];
 
-        public Task<IReadOnlyList<IssueDto>> GetMyOpenIssuesAsync(
-            string baseUrl,
-            string apiKey,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<IssueDto>>([]);
-
-        public Task<IReadOnlyList<StatusDto>> GetIssueStatusesAsync(
+        public override Task<IReadOnlyList<StatusDto>> GetIssueStatusesAsync(
             string baseUrl,
             string apiKey,
             CancellationToken cancellationToken = default) =>
@@ -583,7 +571,7 @@ public class TicketListViewModelTests
 
         public TicketLoadFilter? LastFilter { get; private set; }
 
-        public async Task<TicketListLoadResult> GetTicketsForListAsync(
+        public override async Task<TicketListLoadResult> GetTicketsForListAsync(
             string baseUrl,
             string apiKey,
             TicketLoadFilter filter,
@@ -595,9 +583,9 @@ public class TicketListViewModelTests
                 throw NextLoadException;
             }
 
-            if (_loadCallCount == 1 && FirstCallDelay > TimeSpan.Zero)
+            if (_loadCallCount == 1 && FirstCallHangs)
             {
-                await Task.Delay(FirstCallDelay, cancellationToken);
+                await Task.Delay(Timeout.Infinite, cancellationToken);
             }
 
             LastFilter = filter;
@@ -605,7 +593,7 @@ public class TicketListViewModelTests
             return _loadCallCount == 1 ? NextLoadResult : LatestLoadResult;
         }
 
-        public Task<IssueDto?> GetIssueByIdAsync(
+        public override Task<IssueDto?> GetIssueByIdAsync(
             string baseUrl,
             string apiKey,
             int issueId,

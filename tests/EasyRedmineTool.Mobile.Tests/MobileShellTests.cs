@@ -473,7 +473,6 @@ public sealed class MobileShellTests
         {
             window?.UpdateLayout();
             await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
-            await Task.Delay(5);
         }
     }
 }

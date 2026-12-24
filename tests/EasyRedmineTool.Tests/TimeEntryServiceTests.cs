@@ -295,7 +295,7 @@ public class TimeEntryServiceTests
         Assert.Equal(2, apiClient.ActivityLoadCount);
     }
 
-    private sealed class FakeApiClient : Core.Api.IEasyRedmineApiClient
+    private sealed class FakeApiClient : ApiClientStub
     {
         public HttpResponseMessage CreateResponse { get; set; } = new(HttpStatusCode.OK);
         public Exception? GetTimeEntriesException { get; set; }
@@ -304,34 +304,7 @@ public class TimeEntryServiceTests
         public IReadOnlyList<TimeEntryActivityDto> Activities { get; set; } = [new() { Id = 1, Name = "Default" }];
         public int ActivityLoadCount { get; private set; }
 
-        public Task<HttpResponseMessage> GetCurrentUserAsync(string baseUrl, string apiKey, CancellationToken cancellationToken = default) =>
-            throw new NotImplementedException();
-
-        public Task<int?> GetCurrentUserIdAsync(string baseUrl, string apiKey, CancellationToken cancellationToken = default) =>
-            throw new NotImplementedException();
-
-        public Task<IReadOnlyList<StatusDto>> GetIssueStatusesAsync(
-            string baseUrl,
-            string apiKey,
-            CancellationToken cancellationToken = default) =>
-            throw new NotImplementedException();
-
-        public Task<IReadOnlyList<IssueDto>> GetIssuesAsync(
-            string baseUrl,
-            string apiKey,
-            TicketAssigneeFilter assigneeFilter,
-            TicketStatusFilterKind statusKind,
-            int? statusId = null,
-            CancellationToken cancellationToken = default) =>
-            throw new NotImplementedException();
-
-        public Task<IReadOnlyList<IssueDto>> GetAllMyOpenIssuesAsync(string baseUrl, string apiKey, CancellationToken cancellationToken = default) =>
-            throw new NotImplementedException();
-
-        public Task<IssueResponse?> GetIssueByIdAsync(string baseUrl, string apiKey, int issueId, CancellationToken cancellationToken = default) =>
-            throw new NotImplementedException();
-
-        public Task<IReadOnlyList<TimeEntryDto>> GetAllMyTimeEntriesAsync(
+        public override Task<IReadOnlyList<TimeEntryDto>> GetAllMyTimeEntriesAsync(
             string baseUrl,
             string apiKey,
             DateTime from,
@@ -346,14 +319,7 @@ public class TimeEntryServiceTests
             return Task.FromResult<IReadOnlyList<TimeEntryDto>>([]);
         }
 
-        public Task<IReadOnlyList<IssueDto>> GetIssuesByIdsAsync(
-            string baseUrl,
-            string apiKey,
-            IReadOnlyList<int> issueIds,
-            CancellationToken cancellationToken = default) =>
-            throw new NotImplementedException();
-
-        public Task<IReadOnlyList<TimeEntryActivityDto>> GetTimeEntryActivitiesAsync(
+        public override Task<IReadOnlyList<TimeEntryActivityDto>> GetTimeEntryActivitiesAsync(
             string baseUrl,
             string apiKey,
             int? issueId = null,
@@ -365,7 +331,7 @@ public class TimeEntryServiceTests
             return Task.FromResult(Activities);
         }
 
-        public Task<IReadOnlyList<TimeEntryCustomFieldValueDto>> GetRecentTimeEntryCustomFieldValuesAsync(
+        public override Task<IReadOnlyList<TimeEntryCustomFieldValueDto>> GetRecentTimeEntryCustomFieldValuesAsync(
             string baseUrl,
             string apiKey,
             int? issueId = null,
@@ -373,14 +339,14 @@ public class TimeEntryServiceTests
             CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<TimeEntryCustomFieldValueDto>>([]);
 
-        public Task<HttpResponseMessage> CreateTimeEntryAsync(
+        public override Task<HttpResponseMessage> CreateTimeEntryAsync(
             string baseUrl,
             string apiKey,
             TimeEntryCreateRequest request,
             CancellationToken cancellationToken = default) =>
             CreateException is null ? Task.FromResult(CreateResponse) : Task.FromException<HttpResponseMessage>(CreateException);
 
-        public Task<HttpResponseMessage> UpdateTimeEntryAsync(
+        public override Task<HttpResponseMessage> UpdateTimeEntryAsync(
             string baseUrl,
             string apiKey,
             int timeEntryId,
@@ -388,7 +354,7 @@ public class TimeEntryServiceTests
             CancellationToken cancellationToken = default) =>
             CreateException is null ? Task.FromResult(CreateResponse) : Task.FromException<HttpResponseMessage>(CreateException);
 
-        public Task<HttpResponseMessage> DeleteTimeEntryAsync(
+        public override Task<HttpResponseMessage> DeleteTimeEntryAsync(
             string baseUrl,
             string apiKey,
             int timeEntryId,
@@ -396,29 +362,10 @@ public class TimeEntryServiceTests
             CreateException is null ? Task.FromResult(CreateResponse) : Task.FromException<HttpResponseMessage>(CreateException);
     }
 
-    internal sealed class RecordingTicketService : ITicketService
+    internal sealed class RecordingTicketService : TicketServiceStub
     {
         public int InvalidateCount { get; private set; }
 
-        public void InvalidateTimeEntryCache() => InvalidateCount++;
-
-        public Task<IReadOnlyList<IssueDto>> GetMyOpenIssuesAsync(string baseUrl, string apiKey, CancellationToken cancellationToken = default) =>
-            throw new NotImplementedException();
-
-        public Task<IReadOnlyList<StatusDto>> GetIssueStatusesAsync(
-            string baseUrl,
-            string apiKey,
-            CancellationToken cancellationToken = default) =>
-            throw new NotImplementedException();
-
-        public Task<TicketListLoadResult> GetTicketsForListAsync(
-            string baseUrl,
-            string apiKey,
-            TicketLoadFilter filter,
-            CancellationToken cancellationToken = default) =>
-            throw new NotImplementedException();
-
-        public Task<IssueDto?> GetIssueByIdAsync(string baseUrl, string apiKey, int issueId, CancellationToken cancellationToken = default) =>
-            throw new NotImplementedException();
+        public override void InvalidateTimeEntryCache() => InvalidateCount++;
     }
 }

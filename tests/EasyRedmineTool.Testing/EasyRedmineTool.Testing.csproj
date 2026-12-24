@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    One stand-in per service interface, shared by all test projects. Their members succeed without data;
+    a test that needs special behavior derives and overrides only that member.
+  -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\EasyRedmineTool.Core\EasyRedmineTool.Core.csproj" />
+  </ItemGroup>
+</Project>
