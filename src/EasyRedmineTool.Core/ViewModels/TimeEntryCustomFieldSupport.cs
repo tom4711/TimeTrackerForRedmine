@@ -3,7 +3,6 @@ namespace EasyRedmineTool.Core.ViewModels;
 using EasyRedmineTool.Core.Configuration;
 using EasyRedmineTool.Core.Localization;
 using EasyRedmineTool.Core.Models.TimeEntries;
-using EasyRedmineTool.Core.Services.Interfaces;
 
 /// <summary>The custom fields of a booking form.</summary>
 public static class TimeEntryCustomFieldSupport
@@ -42,33 +41,7 @@ public static class TimeEntryCustomFieldSupport
         !string.IsNullOrWhiteSpace(message)
         && rows.Any(row => !string.IsNullOrWhiteSpace(row.Name) && message.Contains(row.Name, StringComparison.OrdinalIgnoreCase));
 
-    public static IReadOnlyList<TimeEntryCustomFieldValue> BuildValues(IEnumerable<TimeEntryCustomFieldRowViewModel> rows) =>
-        rows
-            .Where(row => !string.IsNullOrWhiteSpace(row.Value))
-            .Select(row => new TimeEntryCustomFieldValue
-            {
-                Id = row.Id,
-                Value = row.Value.Trim()
-            })
-            .ToList();
-
-    public static void SaveDefaults(IAppSettingsService settingsService, IEnumerable<TimeEntryCustomFieldRowViewModel> rows)
-    {
-        var defaults = rows
-            .Where(row => !string.IsNullOrWhiteSpace(row.Value))
-            .Select(row => new TimeEntryCustomFieldDefault
-            {
-                Id = row.Id,
-                Name = row.Name,
-                Value = row.Value.Trim()
-            })
-            .ToList();
-
-        if (defaults.Count == 0)
-        {
-            return;
-        }
-
-        settingsService.Update(settings => settings with { TimeEntryCustomFieldDefaults = defaults });
-    }
+    /// <summary>What is typed right now; later input does not change it.</summary>
+    public static IReadOnlyList<TimeEntryCustomFieldDefault> Capture(IEnumerable<TimeEntryCustomFieldRowViewModel> rows) =>
+        rows.Select(row => new TimeEntryCustomFieldDefault { Id = row.Id, Name = row.Name, Value = row.Value.Trim() }).ToList();
 }

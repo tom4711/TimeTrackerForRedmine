@@ -25,7 +25,7 @@ public class TimeEntryCustomFieldSupportTests
 
         Assert.False(Assert.Single(rows).IsRequired);
         Assert.Null(TimeEntryCustomFieldSupport.Validate(rows));
-        Assert.Empty(TimeEntryCustomFieldSupport.BuildValues(rows));
+        Assert.Empty(TimeEntryCustomFields.ToRequest(TimeEntryCustomFieldSupport.Capture(rows)));
     }
 
     [Fact]
@@ -109,7 +109,7 @@ public class TimeEntryCustomFieldSupportTests
     }
 
     [Fact]
-    public void BuildValues_includes_only_filled_fields()
+    public void ToRequest_includes_only_filled_fields()
     {
         var rows = TimeEntryCustomFieldSupport.CreateRows(
             [
@@ -118,7 +118,7 @@ public class TimeEntryCustomFieldSupportTests
             ],
             new AppSettings());
 
-        var values = TimeEntryCustomFieldSupport.BuildValues(rows);
+        var values = TimeEntryCustomFields.ToRequest(TimeEntryCustomFieldSupport.Capture(rows));
 
         Assert.Single(values);
         Assert.Equal(1, values[0].Id);

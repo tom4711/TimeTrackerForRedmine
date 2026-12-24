@@ -9,12 +9,14 @@ using EasyRedmineTool.Core.Diagnostics;
 using EasyRedmineTool.Core.Localization;
 using EasyRedmineTool.Core.Models.TimeEntries;
 using EasyRedmineTool.Core.Models.Tickets;
+using EasyRedmineTool.Core.Services;
 using EasyRedmineTool.Core.Services.Interfaces;
 
-using System.Collections.ObjectModel;
 using System.Globalization;
 
-public partial class TodayTimeEntryRowViewModel : ViewModelBase
+#pragma warning disable CA1001 // A load ends with the form or the connection, so nothing outlives the row.
+public partial class TodayTimeEntryRowViewModel : BookingFormViewModel
+#pragma warning restore CA1001
 {
     private readonly TimeEntriesViewModel _parent;
     private readonly IAppSettingsService _appSettingsService;
@@ -22,7 +24,7 @@ public partial class TodayTimeEntryRowViewModel : ViewModelBase
     private TimeEntryDto _entry;
     private bool _isDeleted;
     private bool _awaitsServerState;
-    private long _editSession;
+    private readonly LatestOperation _formLoad;
     private readonly CancellationToken _connection;
     private bool IsCurrentConnection => !_connection.IsCancellationRequested;
 
@@ -45,9 +47,6 @@ public partial class TodayTimeEntryRowViewModel : ViewModelBase
     private string comments = string.Empty;
 
     [ObservableProperty]
-    private TimeEntryActivityDto? selectedActivity;
-
-    [ObservableProperty]
     private bool isEditing;
 
     [ObservableProperty]
@@ -61,7 +60,7 @@ public partial class TodayTimeEntryRowViewModel : ViewModelBase
         TimeEntryDto entry,
         IssueDto? cachedTicket,
         IAppSettingsService appSettingsService,
-        ITimeEntryService timeEntryService)
+        ITimeEntryService timeEntryService) : base(appSettingsService, timeEntryService)
     {
         _parent = parent;
         _entry = entry;
@@ -69,6 +68,7 @@ public partial class TodayTimeEntryRowViewModel : ViewModelBase
         _appSettingsService = appSettingsService;
         _timeEntryService = timeEntryService;
         _connection = appSettingsService.Connection.Token;
+        _formLoad = new(appSettingsService.Connection);
 
         Hours = entry.Hours.ToString("0.##", CultureInfo.InvariantCulture);
         Comments = entry.Comments;
@@ -98,12 +98,6 @@ public partial class TodayTimeEntryRowViewModel : ViewModelBase
 
     public IssueDto? CachedTicket { get; private set; }
 
-    public ObservableCollection<TimeEntryActivityDto> Activities { get; } = [];
-
-    public ObservableCollection<TimeEntryCustomFieldRowViewModel> CustomFields { get; } = [];
-
-    public bool HasCustomFields => CustomFields.Count > 0;
-
     public string TicketLabel
     {
         get
@@ -130,18 +124,17 @@ public partial class TodayTimeEntryRowViewModel : ViewModelBase
 
     partial void OnIsEditingChanged(bool value)
     {
-        var editSession = ++_editSession;
         if (value)
         {
             Hours = _entry.Hours.ToString("0.##", CultureInfo.InvariantCulture);
             Comments = _entry.Comments;
-            LoadEditFormDataAsync(editSession).Forget();
+            LoadEditFormAsync().Forget();
         }
         else
         {
             IsDeleteConfirmationVisible = false;
-            CustomFields.Clear();
-            OnPropertyChanged(nameof(HasCustomFields));
+            _formLoad.Cancel();
+            ClearCustomFields();
         }
     }
 
@@ -210,8 +203,7 @@ public partial class TodayTimeEntryRowViewModel : ViewModelBase
 
         var submittedComments = Comments;
         var submittedActivity = SelectedActivity;
-        var submittedFields = CustomFields.Select(field => new TimeEntryCustomFieldRowViewModel(
-            field.Id, field.Name, field.IsRequired, field.HasPossibleValues, field.PossibleValues.ToList(), field.Value)).ToList();
+        var submittedFields = TimeEntryCustomFieldSupport.Capture(CustomFields);
         try
         {
             IsBusy = true;
@@ -227,7 +219,7 @@ public partial class TodayTimeEntryRowViewModel : ViewModelBase
                     SpentOn = _entry.Spent_On,
                     ActivityId = submittedActivity.Id,
                     Comments = submittedComments,
-                    CustomFields = TimeEntryCustomFieldSupport.BuildValues(submittedFields).ToList()
+                    CustomFields = TimeEntryCustomFields.ToRequest(submittedFields).ToList()
                 });
 
             if (!IsCurrentConnection || _isDeleted) return;
@@ -240,13 +232,13 @@ public partial class TodayTimeEntryRowViewModel : ViewModelBase
                 _entry.Activity_Id = submittedActivity.Id;
                 _entry.Custom_Fields = submittedFields.Select(field => new TimeEntryCustomFieldValueDto
                 {
-                    Id = field.Id, Name = field.Name, Value = field.Value.Trim()
+                    Id = field.Id, Name = field.Name, Value = field.Value
                 }).ToList();
                 NotifyCommittedValues();
                 IsEditing = false;
                 try
                 {
-                    TimeEntryCustomFieldSupport.SaveDefaults(_appSettingsService, submittedFields);
+                    TimeEntryCustomFields.SaveDefaults(_appSettingsService, submittedFields);
                     await _appSettingsService.FlushAsync();
                 }
                 catch (Exception ex)
@@ -348,60 +340,26 @@ public partial class TodayTimeEntryRowViewModel : ViewModelBase
         }
     }
 
-    private async Task LoadEditFormDataAsync(long editSession)
+    private async Task LoadEditFormAsync()
     {
-        try { await LoadEditFormCoreAsync(editSession); }
+        using var operation = _formLoad.Start();
+        try
+        {
+            await LoadFormAsync(IssueId, CachedTicket?.Project?.Id, operation.Token, _entry.Custom_Fields);
+        }
+        catch (Exception) when (!operation.IsCurrent)
+        {
+            // The form was closed or opened again.
+        }
         catch (Exception ex)
         {
             ErrorLog.Report(ex);
-            if (IsCurrentEditSession(editSession)) SetWarning(LocalizedMessage.FromKey(TextKeys.BookingEntryFormLoadFailed));
+            SetWarning(LocalizedMessage.FromKey(TextKeys.BookingEntryFormLoadFailed));
         }
     }
 
-    private async Task LoadEditFormCoreAsync(long editSession)
-    {
-        var settings = _appSettingsService.Load();
-        if (string.IsNullOrWhiteSpace(settings.ApiKey))
-        {
-            return;
-        }
-
-        var projectId = CachedTicket?.Project?.Id;
-
-        var loadedActivities = await _timeEntryService.GetActivitiesAsync(
-            settings.GetConnection(),
-            IssueId,
-            projectId);
-
-        if (!IsCurrentEditSession(editSession)) return;
-        Activities.Clear();
-        foreach (var activity in loadedActivities.OrderBy(activity => activity.Name))
-        {
-            Activities.Add(activity);
-        }
-
-        SelectedActivity = Activities.FirstOrDefault(activity => activity.Id == _entry.Activity_Id)
-            ?? Activities.FirstOrDefault(activity => activity.Id == _entry.Activity?.Id)
-            ?? Activities.FirstOrDefault();
-
-        var recentValues = await _timeEntryService.GetRecentCustomFieldValuesAsync(
-            settings.GetConnection(),
-            IssueId,
-            projectId);
-
-        if (!IsCurrentEditSession(editSession)) return;
-        CustomFields.Clear();
-        foreach (var row in TimeEntryCustomFieldSupport.CreateRows(
-                     recentValues,
-                     settings,
-                     _entry.Custom_Fields))
-        {
-            CustomFields.Add(row);
-        }
-
-        OnPropertyChanged(nameof(HasCustomFields));
-    }
-
-    private bool IsCurrentEditSession(long editSession) =>
-        editSession == _editSession && IsCurrentConnection && IsEditing;
+    protected override TimeEntryActivityDto? PickActivity(AppSettings current) =>
+        Activities.FirstOrDefault(activity => activity.Id == _entry.Activity_Id)
+        ?? Activities.FirstOrDefault(activity => activity.Id == _entry.Activity?.Id)
+        ?? Activities.FirstOrDefault();
 }

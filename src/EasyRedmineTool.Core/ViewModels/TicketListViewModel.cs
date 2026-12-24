@@ -580,7 +580,7 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
     private void ApplyTicketFilter()
     {
         FilteredTickets.Clear();
-        foreach (var ticket in Tickets.Where(ticket => MatchesViewFilter(ticket) && MatchesTicketFilter(ticket.Ticket)))
+        foreach (var ticket in Tickets.Where(ticket => MatchesViewFilter(ticket) && TicketSearch.Matches(ticket.Ticket, TicketFilterText)))
         {
             FilteredTickets.Add(ticket);
         }
@@ -591,17 +591,8 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
 
     private void UpdateListScopeSummary()
     {
-        var total = Tickets.Count;
-        var filtered = FilteredTickets.Count;
-        var hasSearch = !string.IsNullOrWhiteSpace(TicketFilterText) || ViewFilter != TicketViewFilter.All;
-
-        ListScopeSummary = total switch
-        {
-            0 => UiText.Instance[TextKeys.TicketsScopeNone],
-            _ when hasSearch && filtered != total => UiText.Instance.Get(TextKeys.TicketsScopeFiltered, filtered, total),
-            1 => UiText.Instance[TextKeys.TicketsScopeOne],
-            _ => UiText.Instance.Get(TextKeys.TicketsScopeMany, total)
-        };
+        var narrowed = !string.IsNullOrWhiteSpace(TicketFilterText) || ViewFilter != TicketViewFilter.All;
+        ListScopeSummary = TicketListScope.Describe(Tickets.Count, FilteredTickets.Count, narrowed).Render();
     }
 
     private bool MatchesViewFilter(TicketListItemViewModel item) => ViewFilter switch
@@ -610,19 +601,6 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
         TicketViewFilter.Booked => item.Ticket.LastTimeEntryOn.HasValue,
         _ => true
     };
-
-    private bool MatchesTicketFilter(IssueDto ticket)
-    {
-        if (string.IsNullOrWhiteSpace(TicketFilterText))
-        {
-            return true;
-        }
-
-        var query = TicketFilterText.Trim();
-        return ticket.Id.ToString(CultureInfo.InvariantCulture).Contains(query, StringComparison.OrdinalIgnoreCase)
-            || (ticket.Subject?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false)
-            || (ticket.Project?.Name?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false);
-    }
 
     private TicketLoadFilter BuildCurrentFilter()
     {
