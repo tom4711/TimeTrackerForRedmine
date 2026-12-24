@@ -115,7 +115,6 @@ public class TimeEntryService(
             if (isConfirmed?.Invoke(response) ?? response.IsSuccessStatusCode)
             {
                 _ticketService.InvalidateTimeEntryCache();
-                _formDataCache.Invalidate();
 
                 return new TimeEntryOperationResult
                 {
@@ -179,7 +178,6 @@ public class TimeEntryService(
     private TimeEntryOperationResult UnknownOutcome(object detail)
     {
         _ticketService.InvalidateTimeEntryCache();
-        _formDataCache.Invalidate();
 
         return new TimeEntryOperationResult
         {

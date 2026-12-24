@@ -264,6 +264,25 @@ public class TimeEntryServiceTests
     }
 
     [Fact]
+    public async Task Activities_are_loaded_once_per_project_and_survive_a_booking()
+    {
+        var apiClient = new FakeApiClient
+        {
+            Activities = [new() { Id = 9, Name = "Dev" }],
+            CreateResponse = new HttpResponseMessage(HttpStatusCode.Created)
+        };
+        var service = new TimeEntryService(apiClient, new RecordingTicketService(), NullLogger<TimeEntryService>.Instance);
+
+        await service.GetActivitiesAsync("https://redmine.example/", "secret", issueId: 1, projectId: 5);
+        await service.CreateTimeEntryAsync("https://redmine.example/", "secret", new TimeEntryCreateRequest { IssueId = 1 });
+        await service.GetActivitiesAsync("https://redmine.example/", "secret", issueId: 2, projectId: 5);
+        Assert.Equal(1, apiClient.ActivityLoadCount);
+
+        await service.GetActivitiesAsync("https://redmine.example/", "secret", issueId: 3, projectId: 6);
+        Assert.Equal(2, apiClient.ActivityLoadCount);
+    }
+
+    [Fact]
     public async Task GetActivitiesAsync_caches_per_issue_and_project()
     {
         var apiClient = new FakeApiClient();
@@ -282,6 +301,7 @@ public class TimeEntryServiceTests
         public Exception? GetTimeEntriesException { get; set; }
         public Exception? CreateException { get; set; }
         public Exception? ActivitiesException { get; set; }
+        public IReadOnlyList<TimeEntryActivityDto> Activities { get; set; } = [new() { Id = 1, Name = "Default" }];
         public int ActivityLoadCount { get; private set; }
 
         public Task<HttpResponseMessage> GetCurrentUserAsync(string baseUrl, string apiKey, CancellationToken cancellationToken = default) =>
@@ -342,7 +362,7 @@ public class TimeEntryServiceTests
         {
             ActivityLoadCount++;
             if (ActivitiesException is not null) return Task.FromException<IReadOnlyList<TimeEntryActivityDto>>(ActivitiesException);
-            return Task.FromResult<IReadOnlyList<TimeEntryActivityDto>>([]);
+            return Task.FromResult(Activities);
         }
 
         public Task<IReadOnlyList<TimeEntryCustomFieldValueDto>> GetRecentTimeEntryCustomFieldValuesAsync(

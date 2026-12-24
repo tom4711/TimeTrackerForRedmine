@@ -265,20 +265,26 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
         return await response.Content.ReadFromJsonAsync(RedmineJson.Context.TimeEntriesListResponse, cancellationToken);
     }
 
-    public async Task<IReadOnlyList<TimeEntryActivityDto>> GetTimeEntryActivitiesAsync( string baseUrl, string apiKey, int? issueId = null, int? projectId = null, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<TimeEntryActivityDto>> GetTimeEntryActivitiesAsync(
+        string baseUrl,
+        string apiKey,
+        int? issueId = null,
+        int? projectId = null,
+        CancellationToken cancellationToken = default)
     {
         var endpoints = new List<string>();
-
-        if (issueId.HasValue)
-        {
-            endpoints.Add($"issues/{issueId.Value}.json?include=time_entry_activities");
-            endpoints.Add($"issues/{issueId.Value}/time_entry_activities.json");
-        }
 
         if (projectId.HasValue)
         {
             endpoints.Add($"projects/{projectId.Value}.json?include=time_entry_activities");
             endpoints.Add($"projects/{projectId.Value}/time_entry_activities.json");
+        }
+
+        // Not documented for Redmine; kept for servers that only answer per ticket.
+        if (issueId.HasValue)
+        {
+            endpoints.Add($"issues/{issueId.Value}.json?include=time_entry_activities");
+            endpoints.Add($"issues/{issueId.Value}/time_entry_activities.json");
         }
 
         endpoints.Add("enumerations/time_entry_activities.json");
@@ -293,6 +299,11 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
             if (!response.IsSuccessStatusCode)
             {
                 lastFailure = await CreateApiExceptionAsync(response, endpoint, cancellationToken);
+                if (AffectsEveryEndpoint(response.StatusCode))
+                {
+                    throw lastFailure;
+                }
+
                 continue;
             }
 
@@ -344,6 +355,11 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
             if (!response.IsSuccessStatusCode)
             {
                 lastFailure = await CreateApiExceptionAsync(response, endpoint, cancellationToken);
+                if (AffectsEveryEndpoint(response.StatusCode))
+                {
+                    throw lastFailure;
+                }
+
                 continue;
             }
 
@@ -363,6 +379,14 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
 
         return [];
     }
+
+    /// <summary>A wrong key, throttling or a server that is down: asking another address only adds load.</summary>
+    private static bool AffectsEveryEndpoint(HttpStatusCode statusCode) => statusCode
+        is HttpStatusCode.Unauthorized
+        or HttpStatusCode.TooManyRequests
+        or HttpStatusCode.BadGateway
+        or HttpStatusCode.ServiceUnavailable
+        or HttpStatusCode.GatewayTimeout;
 
     public async Task<HttpResponseMessage> CreateTimeEntryAsync(
         string baseUrl,
