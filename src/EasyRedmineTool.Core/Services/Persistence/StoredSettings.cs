@@ -21,6 +21,7 @@ internal sealed class StoredSettings
     public List<WorkTimerState>? SuspendedWorkTimers { get; set; }
     public TeamBoardSelection? SuspendedTeamBoard { get; set; }
     public bool IsDarkMode { get; set; }
+    public bool IsTeamBoardEnabled { get; set; }
     public string? UiLanguage { get; set; }
 
     /// <summary>Only used by schema 1; later versions keep the tickets in a file of their own.</summary>
@@ -58,6 +59,7 @@ internal sealed class StoredSettings
         SuspendedTeamBoard = settings.ParkedConnection?.TeamBoard,
         CachedTickets = [],
         IsDarkMode = settings.IsDarkMode,
+        IsTeamBoardEnabled = settings.IsTeamBoardEnabled,
         UiLanguage = settings.UiLanguage,
         TicketLoadAssigneeFilter = settings.TicketLoadAssigneeFilter,
         TicketLoadStatusFilterKind = settings.TicketLoadStatusFilterKind,
@@ -97,6 +99,7 @@ internal sealed class StoredSettings
             ParkedConnection = parked.IsConfigured ? parked : null,
             CachedTickets = CachedTickets!,
             IsDarkMode = IsDarkMode,
+            IsTeamBoardEnabled = IsTeamBoardEnabled,
             UiLanguage = UiLanguage!,
             TicketLoadAssigneeFilter = TicketLoadAssigneeFilter,
             TicketLoadStatusFilterKind = TicketLoadStatusFilterKind,

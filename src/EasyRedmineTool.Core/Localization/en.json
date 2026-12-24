@@ -457,5 +457,8 @@
   "ticketDetails.updated": "Last updated",
   "ticketDetails.description": "Description",
   "ticketDetails.close": "Close",
-  "ticketDetails.loadFailed": "Could not load ticket #{0}: {1}"
+  "ticketDetails.loadFailed": "Could not load ticket #{0}: {1}",
+  "settings.optional": "Additional features",
+  "settings.teamBoard": "Show the team board in the menu",
+  "settings.teamBoardHint": "Shows tickets of several projects by status. The change applies at once."
 }

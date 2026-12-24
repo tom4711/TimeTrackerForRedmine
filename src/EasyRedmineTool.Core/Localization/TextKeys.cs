@@ -461,4 +461,7 @@ public static class TextKeys
     public const string TicketDetailsDescription = "ticketDetails.description";
     public const string TicketDetailsClose = "ticketDetails.close";
     public const string TicketDetailsLoadFailed = "ticketDetails.loadFailed";
+    public const string SettingsOptional = "settings.optional";
+    public const string SettingsTeamBoard = "settings.teamBoard";
+    public const string SettingsTeamBoardHint = "settings.teamBoardHint";
 }
