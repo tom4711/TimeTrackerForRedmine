@@ -19,7 +19,7 @@ public sealed class DemoModeShellTests
     [AvaloniaFact]
     public async Task Demo_button_connects_shows_tickets_and_allows_booking()
     {
-        var settings = new MemorySettings(new AppSettings { WeeklyTargetHours = 40 });
+        var settings = new MemorySettings(new AppSettings { WeeklyTargetHours = 40 }) { IsApiKeyStoredSecurely = true };
         var services = new ServiceCollection()
             .AddEasyRedmineToolMobile(new FallbackMobilePlatform())
             .AddSingleton<IAppSettingsService>(settings);
@@ -85,11 +85,11 @@ public sealed class DemoModeShellTests
 
     private static async Task SettleUntilAsync(Func<bool> condition, Window? window = null)
     {
-        for (var pass = 0; pass < 200 && (pass < 10 || !condition()); pass++)
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        for (var pass = 0; pass < 10 || (!condition() && DateTime.UtcNow < deadline); pass++)
         {
             window?.UpdateLayout();
             await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
-            await Task.Delay(5);
         }
 
         Assert.True(condition());

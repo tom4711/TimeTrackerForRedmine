@@ -89,7 +89,7 @@ public class TicketServiceTests
 
         var result = await service.GetTicketsForListAsync("https://redmine.example/", "secret", filter);
 
-        Assert.Equal(new[] { 1, 2 }, result.Tickets.Select(ticket => ticket.Id));
+        Assert.Equal([1, 2], result.Tickets.Select(ticket => ticket.Id));
         Assert.Equal(0, result.OpenTicketCount);
         Assert.Equal(2, result.TimeEntryTicketCount);
     }
@@ -121,17 +121,17 @@ public class TicketServiceTests
 
     private sealed class FilteringTicketApiClient(
         IReadOnlyList<IssueDto> primaryIssues,
-        IReadOnlyList<TimeEntryDto> timeEntries) : IEasyRedmineApiClient
+        IReadOnlyList<TimeEntryDto> timeEntries) : ApiClientStub
     {
         public bool GetCurrentUserIdCalled { get; private set; }
 
-        public Task<int?> GetCurrentUserIdAsync(string baseUrl, string apiKey, CancellationToken cancellationToken = default)
+        public override Task<int?> GetCurrentUserIdAsync(string baseUrl, string apiKey, CancellationToken cancellationToken = default)
         {
             GetCurrentUserIdCalled = true;
             return Task.FromResult<int?>(1);
         }
 
-        public Task<IReadOnlyList<IssueDto>> GetIssuesAsync(
+        public override Task<IReadOnlyList<IssueDto>> GetIssuesAsync(
             string baseUrl,
             string apiKey,
             TicketAssigneeFilter assigneeFilter,
@@ -140,7 +140,7 @@ public class TicketServiceTests
             CancellationToken cancellationToken = default) =>
             Task.FromResult(primaryIssues);
 
-        public Task<IReadOnlyList<TimeEntryDto>> GetAllMyTimeEntriesAsync(
+        public override Task<IReadOnlyList<TimeEntryDto>> GetAllMyTimeEntriesAsync(
             string baseUrl,
             string apiKey,
             DateTime from,
@@ -148,64 +148,11 @@ public class TicketServiceTests
             CancellationToken cancellationToken = default) =>
             Task.FromResult(timeEntries);
 
-        public Task<IReadOnlyList<IssueDto>> GetIssuesByIdsAsync(
+        public override Task<IReadOnlyList<IssueDto>> GetIssuesByIdsAsync(
             string baseUrl,
             string apiKey,
             IReadOnlyList<int> issueIds,
             CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<IssueDto>>(primaryIssues.Where(issue => issueIds.Contains(issue.Id)).ToList());
-
-        public Task<HttpResponseMessage> GetCurrentUserAsync(string baseUrl, string apiKey, CancellationToken cancellationToken = default) =>
-            throw new NotImplementedException();
-
-        public Task<IReadOnlyList<StatusDto>> GetIssueStatusesAsync(
-            string baseUrl,
-            string apiKey,
-            CancellationToken cancellationToken = default) =>
-            throw new NotImplementedException();
-
-        public Task<IReadOnlyList<IssueDto>> GetAllMyOpenIssuesAsync(string baseUrl, string apiKey, CancellationToken cancellationToken = default) =>
-            throw new NotImplementedException();
-
-        public Task<IssueResponse?> GetIssueByIdAsync(string baseUrl, string apiKey, int issueId, CancellationToken cancellationToken = default) =>
-            throw new NotImplementedException();
-
-        public Task<IReadOnlyList<TimeEntryActivityDto>> GetTimeEntryActivitiesAsync(
-            string baseUrl,
-            string apiKey,
-            int? issueId = null,
-            int? projectId = null,
-            CancellationToken cancellationToken = default) =>
-            throw new NotImplementedException();
-
-        public Task<IReadOnlyList<TimeEntryCustomFieldValueDto>> GetRecentTimeEntryCustomFieldValuesAsync(
-            string baseUrl,
-            string apiKey,
-            int? issueId = null,
-            int? projectId = null,
-            CancellationToken cancellationToken = default) =>
-            throw new NotImplementedException();
-
-        public Task<HttpResponseMessage> CreateTimeEntryAsync(
-            string baseUrl,
-            string apiKey,
-            TimeEntryCreateRequest request,
-            CancellationToken cancellationToken = default) =>
-            throw new NotImplementedException();
-
-        public Task<HttpResponseMessage> UpdateTimeEntryAsync(
-            string baseUrl,
-            string apiKey,
-            int timeEntryId,
-            TimeEntryUpdateRequest request,
-            CancellationToken cancellationToken = default) =>
-            throw new NotImplementedException();
-
-        public Task<HttpResponseMessage> DeleteTimeEntryAsync(
-            string baseUrl,
-            string apiKey,
-            int timeEntryId,
-            CancellationToken cancellationToken = default) =>
-            throw new NotImplementedException();
     }
 }

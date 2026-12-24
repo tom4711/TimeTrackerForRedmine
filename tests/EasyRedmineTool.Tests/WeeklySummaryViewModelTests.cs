@@ -56,7 +56,7 @@ public class WeeklySummaryViewModelTests
             BaseUrl = "https://redmine.example/",
             ApiKey = "secret"
         });
-        context.TimeEntryService.FirstCallDelay = TimeSpan.FromMilliseconds(150);
+        context.TimeEntryService.FirstCallHangs = true;
         context.TimeEntryService.NextEntries =
         [
             new TimeEntryDto
@@ -333,33 +333,18 @@ public class WeeklySummaryViewModelTests
         }
     }
 
-    private sealed class DelayedTimeEntryService : ITimeEntryService
+    private sealed class DelayedTimeEntryService : TimeEntryServiceStub
     {
         private int _callCount;
 
         public int LoadCallCount => _callCount;
 
-        public TimeSpan FirstCallDelay { get; set; }
+        /// <summary>The first request stays open until it is cancelled.</summary>
+        public bool FirstCallHangs { get; set; }
         public IReadOnlyList<TimeEntryDto> NextEntries { get; set; } = [];
         public IReadOnlyList<TimeEntryDto> LatestEntries { get; set; } = [];
 
-        public Task<IReadOnlyList<TimeEntryActivityDto>> GetActivitiesAsync(
-            string baseUrl,
-            string apiKey,
-            int? issueId = null,
-            int? projectId = null,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<TimeEntryActivityDto>>([]);
-
-        public Task<IReadOnlyList<TimeEntryCustomFieldValueDto>> GetRecentCustomFieldValuesAsync(
-            string baseUrl,
-            string apiKey,
-            int? issueId = null,
-            int? projectId = null,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<TimeEntryCustomFieldValueDto>>([]);
-
-        public async Task<TimeEntryLoadResult> GetMyTimeEntriesAsync(
+        public override async Task<TimeEntryLoadResult> GetMyTimeEntriesAsync(
             string baseUrl,
             string apiKey,
             DateTime from,
@@ -367,9 +352,9 @@ public class WeeklySummaryViewModelTests
             CancellationToken cancellationToken = default)
         {
             _callCount++;
-            if (_callCount == 1 && FirstCallDelay > TimeSpan.Zero)
+            if (_callCount == 1 && FirstCallHangs)
             {
-                await Task.Delay(FirstCallDelay, cancellationToken);
+                await Task.Delay(Timeout.Infinite, cancellationToken);
             }
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -381,27 +366,5 @@ public class WeeklySummaryViewModelTests
                 Entries = entries
             };
         }
-
-        public Task<TimeEntryOperationResult> CreateTimeEntryAsync(
-            string baseUrl,
-            string apiKey,
-            TimeEntryCreateRequest request,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(new TimeEntryOperationResult { Success = true });
-
-        public Task<TimeEntryOperationResult> UpdateTimeEntryAsync(
-            string baseUrl,
-            string apiKey,
-            int timeEntryId,
-            TimeEntryUpdateRequest request,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(new TimeEntryOperationResult { Success = true });
-
-        public Task<TimeEntryOperationResult> DeleteTimeEntryAsync(
-            string baseUrl,
-            string apiKey,
-            int timeEntryId,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(new TimeEntryOperationResult { Success = true });
     }
 }

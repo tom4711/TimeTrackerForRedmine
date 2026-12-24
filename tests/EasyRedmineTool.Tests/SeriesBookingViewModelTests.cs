@@ -136,7 +136,7 @@ public class SeriesBookingViewModelTests
             ]
         });
 
-        context.TimeEntryService.ActivitiesDelay = TimeSpan.FromMilliseconds(150);
+        context.TimeEntryService.HangingIssueId = 100;
         context.TimeEntryService.ActivityFactory = issueId =>
         [
             new TimeEntryActivityDto { Id = issueId ?? 0, Name = $"Activity-{issueId}" }
@@ -146,8 +146,6 @@ public class SeriesBookingViewModelTests
         viewModel.PrepareView();
         viewModel.SelectedTicket = viewModel.Tickets.First(ticket => ticket.Id == 100);
         viewModel.SelectedTicket = viewModel.Tickets.First(ticket => ticket.Id == 200);
-
-        await Task.Delay(300);
 
         Assert.Equal(200, viewModel.SelectedActivity?.Id);
         Assert.Equal("Activity-200", viewModel.SelectedActivity?.Name);
@@ -800,38 +798,13 @@ public class SeriesBookingViewModelTests
 
     private sealed class TestContext : IDisposable
     {
-        public FakeSettingsService SettingsService { get; } = new();
+        public MemorySettings SettingsService { get; } = new();
         public FakeTimeEntryService TimeEntryService { get; } = new();
         public static TestContext Create() => new();
         public void Dispose() { }
     }
 
-    private sealed class FakeSettingsService : IAppSettingsService
-    {
-        private AppSettings _settings = new();
-        public string SettingsFilePath => string.Empty;
-        public bool FailUpdate { get; set; }
-        public bool FailFlush { get; set; }
-        public int FlushCount { get; private set; }
-        public TaskCompletionSource? PendingFlush { get; set; }
-        public AppSettings Load() => _settings;
-        public void Save(AppSettings settings) => _settings = settings;
-        public void Update(Action<AppSettings> configure)
-        {
-            if (FailUpdate)
-            {
-                throw new IOException("Disk unavailable");
-            }
-            configure(_settings);
-        }
-        public Task FlushAsync(CancellationToken cancellationToken = default)
-        {
-            FlushCount++;
-            return PendingFlush?.Task ?? (FailFlush ? Task.FromException(new IOException("Disk unavailable")) : Task.CompletedTask);
-        }
-    }
-
-    private sealed class FakeTimeEntryService : ITimeEntryService
+    private sealed class FakeTimeEntryService : TimeEntryServiceStub
     {
         public IReadOnlyList<TimeEntryDto> Entries { get; set; } = [];
 
@@ -850,11 +823,12 @@ public class SeriesBookingViewModelTests
 
         public Exception? CustomFieldsException { get; set; }
 
-        public TimeSpan ActivitiesDelay { get; set; }
+        /// <summary>The request for this ticket stays open until it is cancelled.</summary>
+        public int? HangingIssueId { get; set; }
 
         public Func<int?, IReadOnlyList<TimeEntryActivityDto>> ActivityFactory { get; set; } = _ => [];
 
-        public async Task<IReadOnlyList<TimeEntryActivityDto>> GetActivitiesAsync(
+        public override async Task<IReadOnlyList<TimeEntryActivityDto>> GetActivitiesAsync(
             string baseUrl,
             string apiKey,
             int? issueId = null,
@@ -869,16 +843,16 @@ public class SeriesBookingViewModelTests
                 return result;
             }
 
-            if (ActivitiesDelay > TimeSpan.Zero)
+            if (issueId == HangingIssueId && issueId is not null)
             {
-                await Task.Delay(ActivitiesDelay, cancellationToken);
+                await Task.Delay(Timeout.Infinite, cancellationToken);
             }
 
             cancellationToken.ThrowIfCancellationRequested();
             return ActivityFactory(issueId);
         }
 
-        public Task<IReadOnlyList<TimeEntryCustomFieldValueDto>> GetRecentCustomFieldValuesAsync(
+        public override Task<IReadOnlyList<TimeEntryCustomFieldValueDto>> GetRecentCustomFieldValuesAsync(
             string baseUrl,
             string apiKey,
             int? issueId = null,
@@ -886,7 +860,7 @@ public class SeriesBookingViewModelTests
             CancellationToken cancellationToken = default) =>
             CustomFieldsException is null ? Task.FromResult<IReadOnlyList<TimeEntryCustomFieldValueDto>>([]) : Task.FromException<IReadOnlyList<TimeEntryCustomFieldValueDto>>(CustomFieldsException);
 
-        public Task<TimeEntryLoadResult> GetMyTimeEntriesAsync(
+        public override Task<TimeEntryLoadResult> GetMyTimeEntriesAsync(
             string baseUrl,
             string apiKey,
             DateTime from,
@@ -901,7 +875,7 @@ public class SeriesBookingViewModelTests
             });
         }
 
-        public async Task<TimeEntryOperationResult> CreateTimeEntryAsync(
+        public override async Task<TimeEntryOperationResult> CreateTimeEntryAsync(
             string baseUrl,
             string apiKey,
             TimeEntryCreateRequest request,
@@ -920,20 +894,5 @@ public class SeriesBookingViewModelTests
             }
             return result;
         }
-
-        public Task<TimeEntryOperationResult> UpdateTimeEntryAsync(
-            string baseUrl,
-            string apiKey,
-            int timeEntryId,
-            TimeEntryUpdateRequest request,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(new TimeEntryOperationResult { Success = true });
-
-        public Task<TimeEntryOperationResult> DeleteTimeEntryAsync(
-            string baseUrl,
-            string apiKey,
-            int timeEntryId,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(new TimeEntryOperationResult { Success = true });
     }
 }

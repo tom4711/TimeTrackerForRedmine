@@ -10,16 +10,9 @@ public class DayChangeTests
     private static readonly DateTime Wednesday = new(2026, 12, 23);
     private static readonly DateTime Thursday = new(2026, 12, 24);
 
-    private sealed class ManualClock : TimeProvider
-    {
-        public DateTimeOffset Now = new(2026, 12, 23, 23, 59, 0, TimeSpan.Zero);
-        public override DateTimeOffset GetUtcNow() => Now;
-        public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
-    }
-
     private static (TimeEntriesViewModel, BookingLifecycleTests.ControlledTimeService, ManualClock) Create()
     {
-        var settings = new BookingLifecycleTests.MemorySettings();
+        var settings = BookingLifecycleTests.CreateSettings();
         settings.Value.FavoriteTicketIds = [42, 43];
         settings.Value.CachedTickets.Add(new IssueDto { Id = 43, Subject = "Other" });
         var service = new BookingLifecycleTests.ControlledTimeService
@@ -30,7 +23,7 @@ public class DayChangeTests
                 new() { Id = 2, Issue_Id = 42, Hours = 2, Spent_On = RedmineDates.FormatSpentOn(Thursday) }
             ]
         };
-        var clock = new ManualClock();
+        var clock = new ManualClock(new DateTimeOffset(2026, 12, 23, 23, 59, 0, TimeSpan.Zero));
         var vm = new TimeEntriesViewModel(settings, service) { Clock = clock };
         vm.ReloadFavorites();
         return (vm, service, clock);

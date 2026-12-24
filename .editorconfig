@@ -17,6 +17,23 @@ dotnet_style_qualification_for_field = false:suggestion
 dotnet_style_qualification_for_property = false:suggestion
 dotnet_style_qualification_for_method = false:suggestion
 
+# Names such as Get, Set and to are only keywords in languages that do not use this code.
+dotnet_diagnostic.CA1716.severity = none
+# The app logs rarely, so generated log methods would add code without a noticeable gain.
+dotnet_diagnostic.CA1848.severity = none
+
+# Bindings need instance members, even for constant texts.
+[src/**/ViewModels/*.cs]
+dotnet_diagnostic.CA1822.severity = none
+
+# Reported although the strings are explicitly marshalled as UTF-8.
+[src/EasyRedmineTool.Desktop/Platform/*.cs]
+dotnet_diagnostic.CA2101.severity = none
+
+# Redmine's JSON names.
+[src/EasyRedmineTool.Core/Models/**.cs]
+dotnet_diagnostic.CA1707.severity = none
+
 [*.{json,yml,yaml}]
 indent_size = 2
 
