@@ -17,6 +17,7 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
 {
     private const int PageLimit = 100;
     private const int MaxPaginationPages = 100;
+    private const int MaxSingleIssueRequests = 20;
     private static readonly HttpRequestOptionsKey<string> ApiPathOption = new("RedmineApiPath");
 
     private readonly HttpClient _httpClient = httpClient;
@@ -166,67 +167,84 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
         }
 
         var issuesById = new Dictionary<int, IssueDto>();
-        const int batchSize = 100;
-
-        for (var offset = 0; offset < issueIds.Count; offset += batchSize)
+        foreach (var batch in issueIds.Distinct().Chunk(PageLimit))
         {
-            var batch = issueIds.Skip(offset).Take(batchSize).ToList();
-            var idsParam = string.Join(',', batch);
-            var endpoint = $"issues.json?issue_id={idsParam}&status_id=*&limit={batchSize}";
-            using var request = CreateRequest(HttpMethod.Get, baseUrl, apiKey, endpoint);
-            using var response = await SendAsync(request, cancellationToken);
-
-            if (!response.IsSuccessStatusCode)
-            {
-                _logger.LogWarning(
-                    "Issue-Batch konnte nicht geladen werden ({StatusCode} {ReasonPhrase}): {IssueIds}",
-                    (int)response.StatusCode,
-                    response.ReasonPhrase,
-                    idsParam);
-                continue;
-            }
-
-            var result = await response.Content.ReadFromJsonAsync(RedmineJson.Context.IssueListResponse, cancellationToken);
-            if (result?.Issues is null)
-            {
-                _logger.LogWarning(
-                    "Issue-Batch lieferte keine parsebare Antwort: {IssueIds}",
-                    idsParam);
-                continue;
-            }
-
-            foreach (var issue in result.Issues)
-            {
-                issuesById[issue.Id] = issue;
-            }
+            await LoadIssueBatchAsync(baseUrl, apiKey, batch, issuesById, cancellationToken);
         }
 
-        foreach (var issueId in issueIds)
-        {
-            if (issuesById.ContainsKey(issueId))
-            {
-                continue;
-            }
-
-            var issueResponse = await GetIssueByIdAsync(baseUrl, apiKey, issueId, cancellationToken);
-            if (issueResponse?.Issue is not null)
-            {
-                issuesById[issueId] = issueResponse.Issue;
-            }
-        }
+        await LoadMissingIssuesAsync(baseUrl, apiKey, issueIds, issuesById, cancellationToken);
 
         var unresolvedIds = issueIds.Where(id => !issuesById.ContainsKey(id)).ToList();
         if (unresolvedIds.Count > 0)
         {
-            _logger.LogWarning(
-                "Issues konnten nicht geladen werden: {IssueIds}",
-                string.Join(", ", unresolvedIds));
+            _logger.LogWarning("Issues could not be loaded: {IssueIds}", string.Join(", ", unresolvedIds));
         }
 
         return issueIds
             .Where(issuesById.ContainsKey)
             .Select(id => issuesById[id])
             .ToList();
+    }
+
+    private async Task LoadIssueBatchAsync(
+        string baseUrl,
+        string apiKey,
+        int[] batch,
+        Dictionary<int, IssueDto> issuesById,
+        CancellationToken cancellationToken)
+    {
+        var idsParam = string.Join(',', batch);
+        var offset = 0;
+
+        // The server may return fewer tickets per page than asked for, but never less than one.
+        for (var page = 0; page < batch.Length; page++)
+        {
+            var endpoint = $"issues.json?issue_id={idsParam}&status_id=*&limit={PageLimit}&offset={offset}";
+            using var request = CreateRequest(HttpMethod.Get, baseUrl, apiKey, endpoint);
+            using var response = await SendAsync(request, cancellationToken);
+            await EnsureSuccessAsync(response, endpoint, cancellationToken);
+
+            var result = await response.Content.ReadFromJsonAsync(RedmineJson.Context.IssueListResponse, cancellationToken);
+            var issues = result?.Issues ?? [];
+            foreach (var issue in issues)
+            {
+                issuesById[issue.Id] = issue;
+            }
+
+            offset += issues.Count;
+            if (issues.Count == 0 || offset >= batch.Length || offset >= (result?.Total_Count ?? 0) || batch.All(issuesById.ContainsKey))
+            {
+                return;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Asks for a few tickets one by one that the list left out. A ticket that became private must not hide the others,
+    /// and a server in trouble must not get a request per ticket.
+    /// </summary>
+    private async Task LoadMissingIssuesAsync(
+        string baseUrl,
+        string apiKey,
+        IReadOnlyList<int> issueIds,
+        Dictionary<int, IssueDto> issuesById,
+        CancellationToken cancellationToken)
+    {
+        foreach (var issueId in issueIds.Distinct().Where(id => !issuesById.ContainsKey(id)).Take(MaxSingleIssueRequests).ToList())
+        {
+            try
+            {
+                var response = await GetIssueByIdAsync(baseUrl, apiKey, issueId, cancellationToken);
+                if (response?.Issue is { } issue)
+                {
+                    issuesById[issueId] = issue;
+                }
+            }
+            catch (RedmineApiException ex) when (ex.StatusCode is (int)HttpStatusCode.Forbidden or (int)HttpStatusCode.NotFound)
+            {
+                // Not readable for this user; the caller learns about it from the shorter result.
+            }
+        }
     }
 
     private async Task<TimeEntriesListResponse?> GetMyTimeEntriesPageAsync(
@@ -419,10 +437,19 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
         }
     };
 
-    /// <summary>Sends every request; a redirect is an error that names the address to configure instead.</summary>
+    /// <summary>Sends every request. A timeout is an error, not a cancellation; a redirect is an error that names the address to configure instead.</summary>
     private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        var response = await _httpClient.SendAsync(request, cancellationToken);
+        HttpResponseMessage response;
+        try
+        {
+            response = await _httpClient.SendAsync(request, cancellationToken);
+        }
+        catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new RedmineTimeoutException(ex);
+        }
+
         if ((int)response.StatusCode is < 300 or > 399 || response.Headers.Location is not { } location)
         {
             return response;

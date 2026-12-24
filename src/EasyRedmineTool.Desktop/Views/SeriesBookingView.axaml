@@ -203,6 +203,11 @@
                     </DataTemplate>
                   </ComboBox.ItemTemplate>
                 </ComboBox>
+                <Button Classes="ghost compact"
+                        HorizontalAlignment="Left"
+                        IsVisible="{Binding HasFormLoadError}"
+                        Command="{Binding ReloadTicketDetailsCommand}"
+                        Content="{Binding [booking.reloadForm], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
               </StackPanel>
             </Grid>
 
