@@ -216,6 +216,17 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
         }
     }
 
+    /// <summary>Shows what the server really has, and keeps the message that asks the user to check it.</summary>
+    internal async Task RefreshAfterUnknownOutcomeAsync()
+    {
+        var message = Status;
+        var version = ConnectionVersion;
+        RequestBookingWeek(force: true);
+        await BookingWeekTask;
+        await RefreshTodayCoreAsync();
+        if (version == ConnectionVersion) SetStatus(message);
+    }
+
     [RelayCommand]
     public void ReloadFavorites()
     {

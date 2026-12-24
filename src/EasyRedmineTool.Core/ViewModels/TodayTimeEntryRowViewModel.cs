@@ -20,6 +20,7 @@ public partial class TodayTimeEntryRowViewModel : ViewModelBase
     private readonly ITimeEntryService _timeEntryService;
     private TimeEntryDto _entry;
     private bool _isDeleted;
+    private bool _awaitsServerState;
     private long _editSession;
     private readonly string _connectionIdentity;
     private readonly int _connectionVersion;
@@ -79,7 +80,7 @@ public partial class TodayTimeEntryRowViewModel : ViewModelBase
     internal bool HasPendingUserState => IsEditing || IsBusy || IsDeleteConfirmationVisible;
     internal void UpdateEntry(TimeEntryDto entry, IssueDto? ticket)
     {
-        if (IsBusy || IsEditing) return;
+        if (IsBusy || (IsEditing && !_awaitsServerState)) return;
         _entry = entry;
         CachedTicket = ticket;
         NotifyCommittedValues();
@@ -258,6 +259,10 @@ public partial class TodayTimeEntryRowViewModel : ViewModelBase
                 }
                 if (IsCurrentConnection) await RefreshAfterCommitAsync();
             }
+            else if (result.Outcome == TimeEntryOutcome.Unknown)
+            {
+                await RefreshAfterUnknownOutcomeAsync();
+            }
         }
         finally
         {
@@ -300,10 +305,30 @@ public partial class TodayTimeEntryRowViewModel : ViewModelBase
                 _parent.RemoveCommittedEntry(this);
                 await RefreshAfterCommitAsync();
             }
+            else if (result.Outcome == TimeEntryOutcome.Unknown)
+            {
+                IsDeleteConfirmationVisible = false;
+                await RefreshAfterUnknownOutcomeAsync();
+            }
         }
         finally
         {
             IsBusy = false;
+        }
+    }
+
+    /// <summary>Takes over the committed values from the server; an open edit form keeps its input.</summary>
+    private async Task RefreshAfterUnknownOutcomeAsync()
+    {
+        IsBusy = false;
+        _awaitsServerState = true;
+        try
+        {
+            await _parent.RefreshAfterUnknownOutcomeAsync();
+        }
+        finally
+        {
+            _awaitsServerState = false;
         }
     }
 

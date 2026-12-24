@@ -444,6 +444,10 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
                     AddWarning(TextKeys.BookingSavedOverviewWarning);
                 }
             }
+            else if (result.Outcome == TimeEntryOutcome.Unknown)
+            {
+                await _parent.RefreshAfterUnknownOutcomeAsync();
+            }
         }
         catch (Exception ex)
         {
