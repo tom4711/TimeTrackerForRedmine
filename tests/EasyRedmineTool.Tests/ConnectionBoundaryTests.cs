@@ -80,7 +80,7 @@ public class ConnectionBoundaryTests
         var settings = BookingLifecycleTests.CreateSettings();
         var service = new BookingLifecycleTests.ControlledTimeService();
         using var vm = new TimeEntriesViewModel(settings, service, new RecordingLinkOpener());
-        var row = new TodayTimeEntryRowViewModel(vm, new() { Id = 99 }, null, settings, service);
+        var row = new TodayTimeEntryRowViewModel(vm, vm.TodayEntries, new() { Id = 99 }, null, settings, service);
         settings.Value = settings.Value with { BaseUrl = "https://other.example/" };
         await row.ConfirmDeleteCommand.ExecuteAsync(null);
         Assert.Equal(0, service.DeleteCalls);
@@ -137,11 +137,11 @@ public class ConnectionBoundaryTests
             Entries = [new() { Id = 10, Issue_Id = 42, Hours = 1, Spent_On = RedmineDates.TodayKey() }]
         };
         using var vm = new TimeEntriesViewModel(settings, service, new RecordingLinkOpener());
-        await vm.ReloadTodayBookedHoursAsync();
-        var original = Assert.Single(vm.TodayTimeEntries);
+        await vm.TodayEntries.ReloadAsync();
+        var original = Assert.Single(vm.TodayEntries.Entries);
         settings.Value = settings.Value with { ApiKey = "other" };
-        await vm.ReloadTodayBookedHoursAsync();
-        Assert.NotSame(original, Assert.Single(vm.TodayTimeEntries));
+        await vm.TodayEntries.ReloadAsync();
+        Assert.NotSame(original, Assert.Single(vm.TodayEntries.Entries));
     }
 
     private sealed class PendingTickets : TicketServiceStub

@@ -3,7 +3,7 @@
              xmlns:vm="using:EasyRedmineTool.Core.ViewModels"
              xmlns:loc="using:EasyRedmineTool.Core.Localization"
              x:Class="EasyRedmineTool.Desktop.Views.TimerPromptView"
-             x:DataType="vm:TimeEntriesViewModel">
+             x:DataType="vm:WorkTimerCoordinator">
   <!-- Covers the app until the question about the running timer is answered. -->
   <Border Background="#99000000" Padding="24" IsVisible="{Binding IsTimerPromptVisible}">
     <Border Classes="card" Padding="20" MaxWidth="420" VerticalAlignment="Center">

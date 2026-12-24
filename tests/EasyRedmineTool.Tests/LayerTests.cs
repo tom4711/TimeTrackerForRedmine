@@ -25,6 +25,16 @@ public partial class LayerTests
         Assert.Empty(violations);
     }
 
+    [Fact]
+    public void Rows_do_not_know_the_page_that_shows_them()
+    {
+        var rows = Path.Combine(FindRepositoryRoot(), "src", "EasyRedmineTool.Core", "ViewModels");
+
+        Assert.All(
+            Directory.EnumerateFiles(rows, "*TimeEntryRowViewModel*.cs"),
+            path => Assert.DoesNotContain("TimeEntriesViewModel", File.ReadAllText(path)));
+    }
+
     [GeneratedRegex(@"\b(ViewModels|\w+ViewModel|UiText|UiLanguages|UiFormats)\b")]
     private static partial Regex UpperLayer();
 

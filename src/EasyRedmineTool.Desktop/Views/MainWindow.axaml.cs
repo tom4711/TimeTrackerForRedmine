@@ -14,7 +14,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        _clock.Tick += (_, _) => (DataContext as MainWindowViewModel)?.TimeEntriesViewModel.TickTimers();
+        _clock.Tick += (_, _) => (DataContext as MainWindowViewModel)?.TimeEntriesViewModel.Tick();
         Opened += (_, _) => _clock.Start();
         Closed += (_, _) => _clock.Stop();
     }

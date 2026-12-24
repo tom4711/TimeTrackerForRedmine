@@ -54,7 +54,7 @@ public sealed class MobileShellTests
             var created = Assert.Single(timeEntries.Created);
             Assert.Equal(4802, created.IssueId);
             Assert.Equal(0.5, created.Hours);
-            Assert.Equal(0.5, shell.TimeEntries.TodayBookedHours);
+            Assert.Equal(0.5, shell.TimeEntries.TodayEntries.BookedHours);
             Assert.Contains("0,5 h von 8 h", shell.TodayProgressLabel, StringComparison.Ordinal);
 
             shell.CloseDetailCommand.Execute(null);
@@ -80,7 +80,7 @@ public sealed class MobileShellTests
             window.Show();
             try
             {
-                await shell.TimeEntries.ReloadTodayBookedHoursAsync();
+                await shell.TimeEntries.TodayEntries.ReloadAsync();
                 await SettleAsync(window);
                 Assert.Equal("0,5 h von 8 h", shell.TodayProgressLabel);
                 Assert.Contains(view.GetVisualDescendants().OfType<TextBlock>(), block => block.Text == "0,5 h von 8 h");
@@ -179,7 +179,7 @@ public sealed class MobileShellTests
                 shell.ShowSettingsCommand.Execute(null);
                 await SettleAsync(window);
                 Assert.Contains(view.GetVisualDescendants().OfType<TextBlock>(),
-                    block => block.IsEffectivelyVisible && block.Text == shell.TimeEntries.ActiveTimers[0].ElapsedText);
+                    block => block.IsEffectivelyVisible && block.Text == shell.TimeEntries.Timers.ActiveTimers[0].ElapsedText);
                 shell.ShowTodayCommand.Execute(null);
                 await SettleAsync(window);
                 Capture(window, "timer-leiste");
@@ -213,15 +213,15 @@ public sealed class MobileShellTests
             try
             {
                 await SettleAsync(window);
-                Assert.True(shell.TimeEntries.IsTimerReminderVisible);
+                Assert.True(shell.TimeEntries.Timers.IsTimerReminderVisible);
                 AssertVisible<TimerPromptView>(view);
                 Capture(window, "timer-nachfrage");
 
-                shell.TimeEntries.PauseReminderTimerAtCloseCommand.Execute(null);
+                shell.TimeEntries.Timers.PauseReminderTimerAtCloseCommand.Execute(null);
                 await SettleAsync(window);
 
-                Assert.False(shell.TimeEntries.IsTimerPromptVisible);
-                Assert.Equal("1:00:00", Assert.Single(shell.TimeEntries.ActiveTimers).ElapsedText);
+                Assert.False(shell.TimeEntries.Timers.IsTimerPromptVisible);
+                Assert.Equal("1:00:00", Assert.Single(shell.TimeEntries.Timers.ActiveTimers).ElapsedText);
                 Assert.Null(Assert.Single(settings.Load().WorkTimers).RunningSinceUtc);
             }
             finally
@@ -336,7 +336,7 @@ public sealed class MobileShellTests
             window.Show();
             try
             {
-                await shell.TimeEntries.ReloadTodayBookedHoursAsync();
+                await shell.TimeEntries.TodayEntries.ReloadAsync();
                 await SettleAsync(window);
                 Capture(window, "1-buchen");
                 AssertVisible<BookView>(view);

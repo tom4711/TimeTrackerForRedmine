@@ -14,7 +14,7 @@
             <TextBlock Grid.Row="0" Grid.Column="0" Classes="card-title" Text="{Binding [booking.todayBooked], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
             <Button Grid.Row="0" Grid.Column="1" Classes="ghost icon-button"
                     AutomationProperties.Name="{Binding [summary.refresh], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
-                    Command="{Binding TimeEntries.ReloadTodayBookedHoursCommand}">
+                    Command="{Binding TimeEntries.TodayEntries.ReloadCommand}">
               <mi:MaterialIcon Kind="Refresh" />
             </Button>
             <TextBlock Grid.Row="1" Grid.ColumnSpan="2" FontSize="30" FontWeight="Bold" Text="{Binding TodayProgressLabel}" />
@@ -29,12 +29,12 @@
                    Text="{Binding TimeEntries.StatusMessage}"
                    IsVisible="{Binding TimeEntries.StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
-        <Border Classes="card" Padding="16" IsVisible="{Binding !TimeEntries.HasTodayTimeEntries}">
+        <Border Classes="card" Padding="16" IsVisible="{Binding !TimeEntries.TodayEntries.HasEntries}">
           <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding [mobile.today.empty], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
         </Border>
 
-        <Border Classes="card" ClipToBounds="True" IsVisible="{Binding TimeEntries.HasTodayTimeEntries}">
-          <ItemsControl ItemsSource="{Binding TimeEntries.TodayTimeEntries}">
+        <Border Classes="card" ClipToBounds="True" IsVisible="{Binding TimeEntries.TodayEntries.HasEntries}">
+          <ItemsControl ItemsSource="{Binding TimeEntries.TodayEntries.Entries}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="core:TodayTimeEntryRowViewModel">
                 <Border Classes="row-divider" Padding="16,12">

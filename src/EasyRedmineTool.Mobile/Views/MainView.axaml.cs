@@ -28,7 +28,7 @@ public partial class MainView : UserControl
     public MainView()
     {
         InitializeComponent();
-        _clock.Tick += (_, _) => _shell?.TimeEntries.TickTimers();
+        _clock.Tick += (_, _) => _shell?.TimeEntries.Tick();
         // iOS has no hardware "done" key: a tap outside a text field closes the on-screen keyboard,
         // which otherwise covers the tab bar and traps the user on the current page.
         AddHandler(PointerPressedEvent, OnPointerPressedAnywhere, RoutingStrategies.Tunnel, handledEventsToo: true);

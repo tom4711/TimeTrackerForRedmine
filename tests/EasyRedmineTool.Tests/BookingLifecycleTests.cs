@@ -101,12 +101,12 @@ public class BookingLifecycleTests
         var settings = CreateSettings();
         var service = new ControlledTimeService { PendingEntries = new() };
         using var vm = new TimeEntriesViewModel(settings, service, new RecordingLinkOpener());
-        var task = vm.ReloadTodayBookedHoursAsync();
+        var task = vm.TodayEntries.ReloadAsync();
         settings.Value = settings.Value with { BaseUrl = "https://other.example/" };
         service.PendingEntries.SetResult(new() { Success = true, Entries = [new() { Id = 7, Hours = 3, Spent_On = EasyRedmineTool.Core.RedmineDates.TodayKey() }] });
         await task;
-        Assert.Empty(vm.TodayTimeEntries);
-        Assert.Equal(0, vm.TodayBookedHours);
+        Assert.Empty(vm.TodayEntries.Entries);
+        Assert.Equal(0, vm.TodayEntries.BookedHours);
     }
 
     [Fact]
@@ -132,7 +132,7 @@ public class BookingLifecycleTests
         var settings = CreateSettings(failUpdate: true);
         var service = new ControlledTimeService();
         using var vm = new TimeEntriesViewModel(settings, service, new RecordingLinkOpener());
-        var row = new TodayTimeEntryRowViewModel(vm, new() { Id = 5, Issue_Id = 42, Hours = 2 }, null, settings, service);
+        var row = new TodayTimeEntryRowViewModel(vm, vm.TodayEntries, new() { Id = 5, Issue_Id = 42, Hours = 2 }, null, settings, service);
         row.BeginEditCommand.Execute(null);
         row.SelectedActivity = new() { Id = 1 };
         row.CustomFields.Add(new(1, "Field", false, false, [], "value"));
@@ -185,12 +185,12 @@ public class BookingLifecycleTests
         var settings = CreateSettings();
         var service = new ControlledTimeService { Entries = [new() { Id = 10, Issue_Id = 42, Hours = 1, Spent_On = EasyRedmineTool.Core.RedmineDates.TodayKey() }] };
         using var vm = new TimeEntriesViewModel(settings, service, new RecordingLinkOpener());
-        await vm.ReloadTodayBookedHoursAsync();
-        var row = Assert.Single(vm.TodayTimeEntries);
+        await vm.TodayEntries.ReloadAsync();
+        var row = Assert.Single(vm.TodayEntries.Entries);
         row.BeginEditCommand.Execute(null);
         row.Comments = "unsaved draft";
-        await vm.ReloadTodayBookedHoursAsync();
-        Assert.Same(row, Assert.Single(vm.TodayTimeEntries));
+        await vm.TodayEntries.ReloadAsync();
+        Assert.Same(row, Assert.Single(vm.TodayEntries.Entries));
         Assert.True(row.IsEditing);
         Assert.Equal("unsaved draft", row.Comments);
     }
@@ -201,13 +201,13 @@ public class BookingLifecycleTests
         var settings = CreateSettings();
         var service = new ControlledTimeService { Entries = [new() { Id = 10, Issue_Id = 42, Hours = 1, Spent_On = EasyRedmineTool.Core.RedmineDates.TodayKey() }] };
         using var vm = new TimeEntriesViewModel(settings, service, new RecordingLinkOpener());
-        await vm.ReloadTodayBookedHoursAsync();
-        var row = Assert.Single(vm.TodayTimeEntries);
+        await vm.TodayEntries.ReloadAsync();
+        var row = Assert.Single(vm.TodayEntries.Entries);
         row.BeginEditCommand.Execute(null);
         row.SelectedActivity = new() { Id = 1 };
         service.FailEntries = true;
         await row.SaveEditCommand.ExecuteAsync(null);
-        Assert.Same(row, Assert.Single(vm.TodayTimeEntries));
+        Assert.Same(row, Assert.Single(vm.TodayEntries.Entries));
         Assert.False(row.IsEditing);
         Assert.Contains("commit succeeded", vm.StatusMessage, StringComparison.Ordinal);
         Assert.True(row.HasWarningMessage);
@@ -223,8 +223,8 @@ public class BookingLifecycleTests
                 Custom_Fields = [new() { Id = 17, Name = "Field", Value = "old" }] }]
         };
         using var vm = new TimeEntriesViewModel(settings, service, new RecordingLinkOpener());
-        await vm.ReloadTodayBookedHoursAsync();
-        var row = Assert.Single(vm.TodayTimeEntries);
+        await vm.TodayEntries.ReloadAsync();
+        var row = Assert.Single(vm.TodayEntries.Entries);
         row.BeginEditCommand.Execute(null);
         row.SelectedActivity = new() { Id = 1 };
         Assert.Single(row.CustomFields).Value = "new";
@@ -243,13 +243,13 @@ public class BookingLifecycleTests
             PendingUpdate = new()
         };
         using var vm = new TimeEntriesViewModel(settings, service, new RecordingLinkOpener());
-        await vm.ReloadTodayBookedHoursAsync();
-        var row = Assert.Single(vm.TodayTimeEntries);
+        await vm.TodayEntries.ReloadAsync();
+        var row = Assert.Single(vm.TodayEntries.Entries);
         row.BeginEditCommand.Execute(null);
         row.SelectedActivity = new() { Id = 1 };
         var update = row.SaveEditCommand.ExecuteAsync(null);
-        await vm.ReloadTodayBookedHoursAsync();
-        var visible = Assert.Single(vm.TodayTimeEntries);
+        await vm.TodayEntries.ReloadAsync();
+        var visible = Assert.Single(vm.TodayEntries.Entries);
         Assert.Same(row, visible);
         Assert.True(visible.IsBusy);
         await visible.SaveEditCommand.ExecuteAsync(null);
@@ -267,11 +267,11 @@ public class BookingLifecycleTests
             Entries = [new() { Id = 10, Issue_Id = 42, Hours = 1, Spent_On = EasyRedmineTool.Core.RedmineDates.TodayKey() }]
         };
         using var vm = new TimeEntriesViewModel(settings, service, new RecordingLinkOpener());
-        await vm.ReloadTodayBookedHoursAsync();
-        var row = Assert.Single(vm.TodayTimeEntries);
+        await vm.TodayEntries.ReloadAsync();
+        var row = Assert.Single(vm.TodayEntries.Entries);
         service.FailEntries = true;
         await row.ConfirmDeleteCommand.ExecuteAsync(null);
-        Assert.Empty(vm.TodayTimeEntries);
+        Assert.Empty(vm.TodayEntries.Entries);
         Assert.True(vm.HasWarningMessage);
         Assert.Contains("delete committed", vm.StatusMessage, StringComparison.Ordinal);
         await row.ConfirmDeleteCommand.ExecuteAsync(null);
@@ -293,8 +293,8 @@ public class BookingLifecycleTests
         service.PendingCreate.SetResult(new() { Outcome = TimeEntryOutcome.Unknown, Message = "unclear" });
         await booking;
 
-        Assert.Single(vm.TodayTimeEntries);
-        Assert.Single(vm.BookingDayLines);
+        Assert.Single(vm.TodayEntries.Entries);
+        Assert.Single(vm.Week.DayLines);
         Assert.Equal("Notiz", row.Comments);
         Assert.Equal("unclear", row.RowStatusMessage);
         Assert.Equal("unclear", vm.StatusMessage);
@@ -309,14 +309,14 @@ public class BookingLifecycleTests
             DeleteResult = new() { Outcome = TimeEntryOutcome.Unknown, Message = "unclear" }
         };
         using var vm = new TimeEntriesViewModel(CreateSettings(), service, new RecordingLinkOpener());
-        await vm.ReloadTodayBookedHoursAsync();
-        var row = Assert.Single(vm.TodayTimeEntries);
+        await vm.TodayEntries.ReloadAsync();
+        var row = Assert.Single(vm.TodayEntries.Entries);
         row.RequestDeleteCommand.Execute(null);
         service.Entries = [];
 
         await row.ConfirmDeleteCommand.ExecuteAsync(null);
 
-        Assert.Empty(vm.TodayTimeEntries);
+        Assert.Empty(vm.TodayEntries.Entries);
         Assert.Equal("unclear", vm.StatusMessage);
     }
 
@@ -329,8 +329,8 @@ public class BookingLifecycleTests
             PendingUpdate = new()
         };
         using var vm = new TimeEntriesViewModel(CreateSettings(), service, new RecordingLinkOpener());
-        await vm.ReloadTodayBookedHoursAsync();
-        var row = Assert.Single(vm.TodayTimeEntries);
+        await vm.TodayEntries.ReloadAsync();
+        var row = Assert.Single(vm.TodayEntries.Entries);
         row.BeginEditCommand.Execute(null);
         row.SelectedActivity = new() { Id = 1 };
         row.Hours = "3";
@@ -340,7 +340,7 @@ public class BookingLifecycleTests
         service.PendingUpdate.SetResult(new() { Outcome = TimeEntryOutcome.Unknown, Message = "unclear" });
         await saving;
 
-        Assert.Equal(3, vm.TodayBookedHours);
+        Assert.Equal(3, vm.TodayEntries.BookedHours);
         Assert.Equal(UiFormats.Hours(3), row.HoursDisplay);
         Assert.True(row.IsEditing);
         Assert.Equal("3", row.Hours);
@@ -356,13 +356,13 @@ public class BookingLifecycleTests
             Entries = [new() { Id = 10, Issue_Id = 42, Hours = 1, Spent_On = EasyRedmineTool.Core.RedmineDates.TodayKey() }]
         };
         using var vm = new TimeEntriesViewModel(settings, service, new RecordingLinkOpener());
-        await vm.ReloadTodayBookedHoursAsync();
-        var row = Assert.Single(vm.TodayTimeEntries);
+        await vm.TodayEntries.ReloadAsync();
+        var row = Assert.Single(vm.TodayEntries.Entries);
         row.BeginEditCommand.Execute(null);
         row.SelectedActivity = new() { Id = 1 };
         row.CustomFields.Add(new(17, "Field", false, false, [], "value"));
         await row.SaveEditCommand.ExecuteAsync(null);
-        Assert.Same(row, Assert.Single(vm.TodayTimeEntries));
+        Assert.Same(row, Assert.Single(vm.TodayEntries.Entries));
         Assert.True(row.HasWarningMessage);
         Assert.Contains("commit succeeded", vm.StatusMessage, StringComparison.Ordinal);
     }

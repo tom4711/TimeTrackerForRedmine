@@ -18,7 +18,8 @@ using System.Globalization;
 public partial class TodayTimeEntryRowViewModel : BookingFormViewModel
 #pragma warning restore CA1001
 {
-    private readonly TimeEntriesViewModel _parent;
+    private readonly IBookingPage _page;
+    private readonly ITodayEntries _today;
     private readonly IAppSettingsService _appSettingsService;
     private readonly ITimeEntryService _timeEntryService;
     private TimeEntryDto _entry;
@@ -56,13 +57,15 @@ public partial class TodayTimeEntryRowViewModel : BookingFormViewModel
     private bool isBusy;
 
     public TodayTimeEntryRowViewModel(
-        TimeEntriesViewModel parent,
+        IBookingPage page,
+        ITodayEntries today,
         TimeEntryDto entry,
         IssueDto? cachedTicket,
         IAppSettingsService appSettingsService,
         ITimeEntryService timeEntryService) : base(appSettingsService, timeEntryService)
     {
-        _parent = parent;
+        _page = page;
+        _today = today;
         _entry = entry;
         CachedTicket = cachedTicket;
         _appSettingsService = appSettingsService;
@@ -141,7 +144,6 @@ public partial class TodayTimeEntryRowViewModel : BookingFormViewModel
     [RelayCommand]
     private void BeginEdit()
     {
-        _parent.EnsureTodayOverviewExpanded();
         IsDeleteConfirmationVisible = false;
         IsEditing = true;
     }
@@ -155,7 +157,6 @@ public partial class TodayTimeEntryRowViewModel : BookingFormViewModel
     [RelayCommand]
     private void RequestDelete()
     {
-        _parent.EnsureTodayOverviewExpanded();
         IsEditing = false;
         IsDeleteConfirmationVisible = true;
     }
@@ -177,27 +178,27 @@ public partial class TodayTimeEntryRowViewModel : BookingFormViewModel
 
         if (!TimeEntryHours.TryParsePositive(Hours, out var parsedHours))
         {
-            _parent.SetStatus(LocalizedMessage.FromKey(TextKeys.BookingEntryHoursInvalid, EntryId));
+            _page.SetStatus(LocalizedMessage.FromKey(TextKeys.BookingEntryHoursInvalid, EntryId));
             return;
         }
 
         if (SelectedActivity is null)
         {
-            _parent.SetStatus(LocalizedMessage.FromKey(TextKeys.BookingEntryActivityMissing, EntryId));
+            _page.SetStatus(LocalizedMessage.FromKey(TextKeys.BookingEntryActivityMissing, EntryId));
             return;
         }
 
         var customFieldError = TimeEntryCustomFieldSupport.Validate(CustomFields);
         if (customFieldError is not null)
         {
-            _parent.SetStatus(LocalizedMessage.FromKey(TextKeys.BookingEntryError, EntryId, customFieldError.Value));
+            _page.SetStatus(LocalizedMessage.FromKey(TextKeys.BookingEntryError, EntryId, customFieldError.Value));
             return;
         }
 
         var settings = _appSettingsService.Load();
         if (string.IsNullOrWhiteSpace(settings.ApiKey))
         {
-            _parent.SetStatus(LocalizedMessage.FromKey(TextKeys.BookingApiKeyMissing));
+            _page.SetStatus(LocalizedMessage.FromKey(TextKeys.BookingApiKeyMissing));
             return;
         }
 
@@ -207,7 +208,7 @@ public partial class TodayTimeEntryRowViewModel : BookingFormViewModel
         try
         {
             IsBusy = true;
-            _parent.SetStatus(LocalizedMessage.FromKey(TextKeys.BookingEntryUpdating, EntryId));
+            _page.SetStatus(LocalizedMessage.FromKey(TextKeys.BookingEntryUpdating, EntryId));
 
             var result = await _timeEntryService.UpdateTimeEntryAsync(
                 settings.GetConnection(),
@@ -223,7 +224,7 @@ public partial class TodayTimeEntryRowViewModel : BookingFormViewModel
                 });
 
             if (!IsCurrentConnection || _isDeleted) return;
-            _parent.SetStatus(result.Localized);
+            _page.SetStatus(result.Localized);
             if (result.Success)
             {
                 _entry.Hours = parsedHours;
@@ -245,7 +246,7 @@ public partial class TodayTimeEntryRowViewModel : BookingFormViewModel
                 {
                     ErrorLog.Report(ex);
                     SetWarning(LocalizedMessage.FromKey(TextKeys.BookingEntryDefaultsWarning));
-                    if (IsCurrentConnection) _parent.SetWarningMessage(_warning);
+                    if (IsCurrentConnection) _page.SetWarning(_warning);
                 }
                 if (IsCurrentConnection) await RefreshAfterCommitAsync();
             }
@@ -272,26 +273,26 @@ public partial class TodayTimeEntryRowViewModel : BookingFormViewModel
         var settings = _appSettingsService.Load();
         if (string.IsNullOrWhiteSpace(settings.ApiKey))
         {
-            _parent.SetStatus(LocalizedMessage.FromKey(TextKeys.BookingApiKeyMissing));
+            _page.SetStatus(LocalizedMessage.FromKey(TextKeys.BookingApiKeyMissing));
             return;
         }
 
         try
         {
             IsBusy = true;
-            _parent.SetStatus(LocalizedMessage.FromKey(TextKeys.BookingEntryDeleting, EntryId));
+            _page.SetStatus(LocalizedMessage.FromKey(TextKeys.BookingEntryDeleting, EntryId));
 
             var result = await _timeEntryService.DeleteTimeEntryAsync(
                 settings.GetConnection(),
                 EntryId);
 
             if (!IsCurrentConnection || _isDeleted) return;
-            _parent.SetStatus(result.Localized);
+            _page.SetStatus(result.Localized);
             if (result.Success)
             {
                 IsDeleteConfirmationVisible = false;
                 _isDeleted = true;
-                _parent.RemoveCommittedEntry(this);
+                _today.Remove(this);
                 await RefreshAfterCommitAsync();
             }
             else if (result.Outcome == TimeEntryOutcome.Unknown)
@@ -313,7 +314,7 @@ public partial class TodayTimeEntryRowViewModel : BookingFormViewModel
         _awaitsServerState = true;
         try
         {
-            await _parent.RefreshAfterUnknownOutcomeAsync();
+            await _page.RefreshAfterUnknownOutcomeAsync();
         }
         finally
         {
@@ -323,10 +324,10 @@ public partial class TodayTimeEntryRowViewModel : BookingFormViewModel
 
     private async Task RefreshAfterCommitAsync()
     {
-        var commitMessage = _parent.Status;
+        var commitMessage = _page.Status;
         try
         {
-            if (await _parent.RefreshTodayCoreAsync()) return;
+            if (await _today.RefreshAsync()) return;
         }
         catch (Exception ex)
         {
@@ -334,9 +335,9 @@ public partial class TodayTimeEntryRowViewModel : BookingFormViewModel
         }
         if (IsCurrentConnection)
         {
-            _parent.SetStatus(commitMessage);
+            _page.SetStatus(commitMessage);
             SetWarning(LocalizedMessage.FromKey(TextKeys.BookingEntryOverviewWarning));
-            _parent.SetWarningMessage(_warning);
+            _page.SetWarning(_warning);
         }
     }
 
