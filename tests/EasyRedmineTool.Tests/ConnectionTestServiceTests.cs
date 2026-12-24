@@ -28,6 +28,18 @@ public class ConnectionTestServiceTests
     }
 
     [Fact]
+    public async Task TestConnectionAsync_explains_an_unusable_address()
+    {
+        var service = new ConnectionTestService(
+            new EasyRedmineApiClient(new HttpClient()), NullLogger<ConnectionTestService>.Instance);
+
+        var result = await service.TestConnectionAsync(new ConnectionTestRequest { BaseUrl = "ftp://redmine.example", ApiKey = "secret" });
+
+        Assert.False(result.Success);
+        Assert.Contains("Die Adresse ist ungültig", result.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task TestConnectionAsync_returns_error_when_api_key_missing()
     {
         var service = CreateService(new FakeApiClient());

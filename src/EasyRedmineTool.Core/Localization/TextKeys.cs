@@ -48,6 +48,7 @@ public static class TextKeys
     public const string SettingsInputChangedRetest = "settings.inputChangedRetest";
     public const string SettingsResultStale = "settings.resultStale";
     public const string SettingsResultStaleDuringTest = "settings.resultStaleDuringTest";
+    public const string ConnectionAddressInvalid = "connection.addressInvalid";
     public const string ConnectionBaseUrlMissing = "connection.baseUrlMissing";
     public const string ConnectionApiKeyMissing = "connection.apiKeyMissing";
     public const string ConnectionFailed = "connection.failed";

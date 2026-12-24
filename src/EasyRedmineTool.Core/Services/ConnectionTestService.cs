@@ -1,6 +1,7 @@
 namespace EasyRedmineTool.Core.Services;
 
 using EasyRedmineTool.Core.Api;
+using EasyRedmineTool.Core.Configuration;
 using EasyRedmineTool.Core.Localization;
 using EasyRedmineTool.Core.Models;
 using EasyRedmineTool.Core.Services.Interfaces;
@@ -17,6 +18,11 @@ public class ConnectionTestService(IEasyRedmineApiClient apiClient, ILogger<Conn
         if (string.IsNullOrWhiteSpace(request.BaseUrl))
         {
             return Result(false, TextKeys.ConnectionBaseUrlMissing);
+        }
+
+        if (!ServerAddress.TryNormalize(request.BaseUrl, out _))
+        {
+            return Result(false, TextKeys.ConnectionAddressInvalid);
         }
 
         if (string.IsNullOrWhiteSpace(request.ApiKey))

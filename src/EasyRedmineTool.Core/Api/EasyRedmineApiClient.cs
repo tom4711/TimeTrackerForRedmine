@@ -1,5 +1,6 @@
 namespace EasyRedmineTool.Core.Api;
 
+using EasyRedmineTool.Core.Configuration;
 using EasyRedmineTool.Core.Localization;
 using EasyRedmineTool.Core.Models.TimeEntries;
 using EasyRedmineTool.Core.Models.Tickets;
@@ -513,7 +514,12 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
 
     private static HttpRequestMessage CreateRequest(HttpMethod method, string baseUrl, string apiKey, string relativeOrAbsolutePath)
     {
-        var baseUri = new Uri(baseUrl.TrimEnd('/') + "/");
+        if (!ServerAddress.TryNormalize(baseUrl, out var address))
+        {
+            throw new UriFormatException(UiText.Instance[TextKeys.ConnectionAddressInvalid]);
+        }
+
+        var baseUri = new Uri(address.TrimEnd('/') + "/");
         var targetUri = new Uri(baseUri, relativeOrAbsolutePath);
 
         var request = new HttpRequestMessage(method, targetUri);

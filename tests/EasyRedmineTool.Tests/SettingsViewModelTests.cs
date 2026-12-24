@@ -50,6 +50,56 @@ public class SettingsViewModelTests
     }
 
     [Fact]
+    public async Task Saving_and_testing_complete_an_address_without_scheme()
+    {
+        using var context = TestContext.Create();
+        var viewModel = new SettingsViewModel(context.ConnectionTestService, context.SettingsService)
+        {
+            BaseUrl = " redmine.example ",
+            ApiKey = "key"
+        };
+
+        await viewModel.TestConnectionCommand.ExecuteAsync(null);
+        Assert.Equal("https://redmine.example", viewModel.BaseUrl);
+
+        viewModel.BaseUrl = "other.example";
+        await viewModel.SaveSettingsCommand.ExecuteAsync(null);
+        Assert.Equal("https://other.example", context.SettingsService.Load().BaseUrl);
+        Assert.False(viewModel.HasUnsavedChanges);
+    }
+
+    [Fact]
+    public async Task An_unusable_address_is_not_saved()
+    {
+        using var context = TestContext.Create();
+        context.SettingsService.Save(new AppSettings { BaseUrl = "https://redmine.example/", ApiKey = "saved-key" });
+        var viewModel = new SettingsViewModel(context.ConnectionTestService, context.SettingsService) { BaseUrl = "ftp://redmine.example" };
+        var saved = 0;
+        viewModel.SettingsSaved += (_, _) => saved++;
+
+        await viewModel.SaveSettingsCommand.ExecuteAsync(null);
+
+        Assert.Equal(0, saved);
+        Assert.True(viewModel.HasUnsavedChanges);
+        Assert.Contains("ungültig", viewModel.SaveStatusMessage, StringComparison.Ordinal);
+        Assert.Equal("https://redmine.example/", context.SettingsService.Load().BaseUrl);
+    }
+
+    [Fact]
+    public void Plain_http_raises_a_warning_while_typing()
+    {
+        using var context = TestContext.Create();
+        var viewModel = new SettingsViewModel(context.ConnectionTestService, context.SettingsService);
+        var changed = new List<string?>();
+        viewModel.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        viewModel.BaseUrl = "http://redmine.example";
+
+        Assert.True(viewModel.IsAddressInsecure);
+        Assert.Contains(nameof(viewModel.IsAddressInsecure), changed);
+    }
+
+    [Fact]
     public async Task SaveSettings_persists_credentials_and_raises_event()
     {
         using var context = TestContext.Create();
