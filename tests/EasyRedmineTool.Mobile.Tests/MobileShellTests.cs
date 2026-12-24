@@ -14,6 +14,7 @@ using EasyRedmineTool.Core.ViewModels;
 using EasyRedmineTool.Core.Models.TimeEntries;
 using EasyRedmineTool.Mobile.ViewModels;
 using EasyRedmineTool.Mobile.Views;
+using EasyRedmineTool.UI.Views;
 
 public sealed class MobileShellTests
 {
@@ -55,7 +56,7 @@ public sealed class MobileShellTests
             Assert.Equal(4802, created.IssueId);
             Assert.Equal(0.5, created.Hours);
             Assert.Equal(0.5, shell.TimeEntries.TodayEntries.BookedHours);
-            Assert.Contains("0,5 h von 8 h", shell.TodayProgressLabel, StringComparison.Ordinal);
+            Assert.Contains("0,5 h von 8 h", shell.Status.TodayProgressLabel, StringComparison.Ordinal);
 
             shell.CloseDetailCommand.Execute(null);
             Assert.False(shell.IsDetailOpen);
@@ -82,17 +83,17 @@ public sealed class MobileShellTests
             {
                 await shell.TimeEntries.TodayEntries.ReloadAsync();
                 await SettleAsync(window);
-                Assert.Equal("0,5 h von 8 h", shell.TodayProgressLabel);
+                Assert.Equal("0,5 h von 8 h", shell.Status.TodayProgressLabel);
                 Assert.Contains(view.GetVisualDescendants().OfType<TextBlock>(), block => block.Text == "0,5 h von 8 h");
 
                 UiLanguages.Use("en");
                 await SettleAsync(window);
-                Assert.Equal("0.5 h of 8 h", shell.TodayProgressLabel);
+                Assert.Equal("0.5 h of 8 h", shell.Status.TodayProgressLabel);
                 Assert.Contains(view.GetVisualDescendants().OfType<TextBlock>(), block => block.Text == "0.5 h of 8 h");
 
                 UiLanguages.Use("de");
                 await SettleAsync(window);
-                Assert.Equal("0,5 h von 8 h", shell.TodayProgressLabel);
+                Assert.Equal("0,5 h von 8 h", shell.Status.TodayProgressLabel);
             }
             finally
             {

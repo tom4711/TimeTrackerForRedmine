@@ -60,7 +60,7 @@ public partial class App : Application
     private void OnUnhandledUiException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         if (!_errorGuard.CanContinueAfter(e.Exception) || CurrentShell() is not { } shell) return;
-        shell.HasUnexpectedError = true;
+        shell.Status.HasUnexpectedError = true;
         e.Handled = true;
     }
 

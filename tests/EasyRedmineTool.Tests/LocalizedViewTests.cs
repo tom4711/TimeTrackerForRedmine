@@ -76,6 +76,8 @@ public sealed class LocalizedViewTests
         "src/EasyRedmineTool.Mobile/Views/TicketsView.axaml",
         "src/EasyRedmineTool.Desktop/ViewModels/MainWindowViewModel.cs",
         "src/EasyRedmineTool.Mobile/ViewModels/MobileShellViewModel.cs",
+        "src/EasyRedmineTool.UI/ViewModels/ShellStatusViewModel.cs",
+        "src/EasyRedmineTool.UI/Views/TimerPromptView.axaml",
         "src/EasyRedmineTool.Core/ViewModels/SettingsViewModel.cs",
         "src/EasyRedmineTool.Core/ViewModels/TicketListViewModel.cs",
         "src/EasyRedmineTool.Core/ViewModels/TicketListItemViewModel.cs",

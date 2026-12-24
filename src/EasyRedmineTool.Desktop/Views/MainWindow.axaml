@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:EasyRedmineTool.Desktop.ViewModels"
+        xmlns:ui="using:EasyRedmineTool.UI.Views"
         xmlns:views="using:EasyRedmineTool.Desktop.Views"
         xmlns:loc="using:EasyRedmineTool.Core.Localization"
         xmlns:core="using:EasyRedmineTool.Core.ViewModels"
@@ -83,14 +84,14 @@
             <StackPanel Spacing="8">
               <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Grid.Column="0" Classes="caption" FontWeight="Medium" Text="{Binding [shell.todayBooked], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
-                <TextBlock Grid.Column="1" Classes="caption" Text="{Binding DailyTargetDisplay}" />
+                <TextBlock Grid.Column="1" Classes="caption" Text="{Binding Status.DailyTargetDisplay}" />
               </Grid>
-              <TextBlock Classes="kpi-value" Text="{Binding TodayBookedDisplay}" />
+              <TextBlock Classes="kpi-value" Text="{Binding Status.TodayBookedDisplay}" />
               <ProgressBar Classes="target"
                            Minimum="0"
-                           Maximum="{Binding DailyTargetHours}"
-                           Value="{Binding TodayProgressValue}" />
-              <TextBlock Classes="caption" FontSize="11" Text="{Binding TodayProgressSummary}" TextWrapping="Wrap" />
+                           Maximum="{Binding Status.DailyTargetHours}"
+                           Value="{Binding Status.TodayProgressValue}" />
+              <TextBlock Classes="caption" FontSize="11" Text="{Binding Status.TodayProgressSummary}" TextWrapping="Wrap" />
             </StackPanel>
           </Border>
 
@@ -206,13 +207,13 @@
       </Border>
 
       <StackPanel Grid.Row="1">
-        <Border Classes="notice" Margin="32,12,32,0" IsVisible="{Binding HasPersistenceWarning}">
-          <TextBlock Text="{Binding PersistenceWarning}" />
+        <Border Classes="notice" Margin="32,12,32,0" IsVisible="{Binding Status.HasPersistenceWarning}">
+          <TextBlock Text="{Binding Status.PersistenceWarning}" />
         </Border>
-        <Border Classes="notice" Margin="32,12,32,0" IsVisible="{Binding HasUnexpectedError}">
+        <Border Classes="notice" Margin="32,12,32,0" IsVisible="{Binding Status.HasUnexpectedError}">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
             <TextBlock Text="{Binding [shell.unexpectedError], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" TextWrapping="Wrap" VerticalAlignment="Center" />
-            <Button Grid.Column="1" Classes="ghost compact" Content="{Binding [shell.unexpectedError.dismiss], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" Command="{Binding DismissUnexpectedErrorCommand}" />
+            <Button Grid.Column="1" Classes="ghost compact" Content="{Binding [shell.unexpectedError.dismiss], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" Command="{Binding Status.DismissUnexpectedErrorCommand}" />
           </Grid>
         </Border>
       </StackPanel>
@@ -244,7 +245,7 @@
       </Panel>
     </Grid>
   </Grid>
-  <views:TimerPromptView DataContext="{Binding TimeEntriesViewModel.Timers}" />
+  <ui:TimerPromptView DataContext="{Binding TimeEntriesViewModel.Timers}" />
   </Panel>
 
 </Window>

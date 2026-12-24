@@ -12,7 +12,7 @@ public partial class LayerTests
     public void Nothing_below_the_view_models_uses_them_or_the_active_language()
     {
         var core = Path.Combine(FindRepositoryRoot(), "src", "EasyRedmineTool.Core");
-        string[] upper = ["ViewModels", "Localization", "bin", "obj"];
+        string[] upper = ["ViewModels", "Localization", "DependencyInjection", "bin", "obj"];
 
         var violations = Directory.EnumerateFiles(core, "*.cs", SearchOption.AllDirectories)
             .Select(path => (Path: path, Relative: Path.GetRelativePath(core, path)))

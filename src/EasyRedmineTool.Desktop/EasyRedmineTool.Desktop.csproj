@@ -8,9 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Folder Include="Models\" />
     <AvaloniaResource Include="Assets\**" />
-    <AvaloniaResource Include="Styles\**" />
   </ItemGroup>
 
   <ItemGroup>
@@ -34,5 +32,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\EasyRedmineTool.Core\EasyRedmineTool.Core.csproj" />
+    <ProjectReference Include="..\EasyRedmineTool.UI\EasyRedmineTool.UI.csproj" />
   </ItemGroup>
 </Project>

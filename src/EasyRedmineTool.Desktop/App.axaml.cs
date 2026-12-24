@@ -97,7 +97,7 @@ public partial class App : Application
             return;
         }
 
-        shell.HasUnexpectedError = true;
+        shell.Status.HasUnexpectedError = true;
         e.Handled = true;
     }
 

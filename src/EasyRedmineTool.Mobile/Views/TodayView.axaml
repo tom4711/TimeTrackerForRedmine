@@ -17,10 +17,10 @@
                     Command="{Binding TimeEntries.TodayEntries.ReloadCommand}">
               <mi:MaterialIcon Kind="Refresh" />
             </Button>
-            <TextBlock Grid.Row="1" Grid.ColumnSpan="2" FontSize="30" FontWeight="Bold" Text="{Binding TodayProgressLabel}" />
+            <TextBlock Grid.Row="1" Grid.ColumnSpan="2" FontSize="30" FontWeight="Bold" Text="{Binding Status.TodayProgressLabel}" />
             <StackPanel Grid.Row="2" Grid.ColumnSpan="2" Spacing="6">
-              <ProgressBar Minimum="0" Maximum="{Binding DailyTargetHours}" Value="{Binding TodayProgressValue}" Height="8" MinHeight="8" CornerRadius="4" />
-              <TextBlock Classes="caption" Text="{Binding TodayProgressSummary}" />
+              <ProgressBar Minimum="0" Maximum="{Binding Status.DailyTargetHours}" Value="{Binding Status.TodayProgressValue}" Height="8" MinHeight="8" CornerRadius="4" />
+              <TextBlock Classes="caption" Text="{Binding Status.TodayProgressSummary}" />
             </StackPanel>
           </Grid>
         </Border>

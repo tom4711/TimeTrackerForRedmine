@@ -3,7 +3,7 @@
              xmlns:vm="using:EasyRedmineTool.Mobile.ViewModels"
              xmlns:core="using:EasyRedmineTool.Core.ViewModels"
              xmlns:loc="using:EasyRedmineTool.Core.Localization"
-             xmlns:conv="using:EasyRedmineTool.Mobile.Converters"
+             xmlns:conv="using:EasyRedmineTool.UI.Converters"
              xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              x:Class="EasyRedmineTool.Mobile.Views.SettingsView"
              x:DataType="vm:MobileShellViewModel">
