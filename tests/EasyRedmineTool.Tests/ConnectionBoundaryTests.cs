@@ -7,6 +7,7 @@ using EasyRedmineTool.Core.Models.Tickets;
 using EasyRedmineTool.Core.Models.TimeEntries;
 using EasyRedmineTool.Core.Services.Interfaces;
 using EasyRedmineTool.Core.ViewModels;
+using EasyRedmineTool.Testing;
 
 public class ConnectionBoundaryTests
 {
@@ -15,7 +16,7 @@ public class ConnectionBoundaryTests
     {
         var settings = BookingLifecycleTests.CreateSettings();
         var service = new PendingTickets();
-        using var vm = new TicketListViewModel(service, settings);
+        using var vm = new TicketListViewModel(service, settings, new RecordingLinkOpener());
         var load = vm.LoadTicketsCommand.ExecuteAsync(null);
         settings.Value = settings.Value with { BaseUrl = "https://other.example/", CachedTickets = [] };
         service.Result.SetResult(new() { Tickets = [new() { Id = 99, Subject = "old server" }] });
@@ -29,7 +30,7 @@ public class ConnectionBoundaryTests
     {
         var settings = BookingLifecycleTests.CreateSettings();
         var service = new PendingTickets();
-        using var vm = new TicketListViewModel(service, settings);
+        using var vm = new TicketListViewModel(service, settings, new RecordingLinkOpener());
         var load = vm.LoadTicketsCommand.ExecuteAsync(null);
         settings.Value = settings.Value with { BaseUrl = "https://other.example/", CachedTickets = [] };
         Assert.False(vm.IsBusy);
@@ -57,7 +58,7 @@ public class ConnectionBoundaryTests
     {
         var settings = BookingLifecycleTests.CreateSettings();
         var service = new BookingLifecycleTests.ControlledTimeService { PendingCreate = new() };
-        using var vm = new TimeEntriesViewModel(settings, service);
+        using var vm = new TimeEntriesViewModel(settings, service, new RecordingLinkOpener());
         vm.ReloadFavorites();
         var old = Assert.Single(vm.FavoriteRows);
         old.SelectedActivity = new() { Id = 1 };
@@ -78,7 +79,7 @@ public class ConnectionBoundaryTests
     {
         var settings = BookingLifecycleTests.CreateSettings();
         var service = new BookingLifecycleTests.ControlledTimeService();
-        using var vm = new TimeEntriesViewModel(settings, service);
+        using var vm = new TimeEntriesViewModel(settings, service, new RecordingLinkOpener());
         var row = new TodayTimeEntryRowViewModel(vm, new() { Id = 99 }, null, settings, service);
         settings.Value = settings.Value with { BaseUrl = "https://other.example/" };
         await row.ConfirmDeleteCommand.ExecuteAsync(null);
@@ -90,7 +91,7 @@ public class ConnectionBoundaryTests
     {
         var settings = BookingLifecycleTests.CreateSettings();
         var service = new BookingLifecycleTests.ControlledTimeService { PendingCreate = new() };
-        using var vm = new TimeEntriesViewModel(settings, service);
+        using var vm = new TimeEntriesViewModel(settings, service, new RecordingLinkOpener());
         vm.ReloadFavorites();
         var old = Assert.Single(vm.FavoriteRows);
         old.SelectedActivity = new() { Id = 1 };
@@ -114,7 +115,7 @@ public class ConnectionBoundaryTests
     {
         var settings = BookingLifecycleTests.CreateSettings();
         var service = new PendingTickets();
-        using var vm = new TicketListViewModel(service, settings);
+        using var vm = new TicketListViewModel(service, settings, new RecordingLinkOpener());
         service.PendingStatus = new();
         var old = vm.ReloadStatusFilterOptionsAsync();
         settings.Value = settings.Value with { BaseUrl = "https://other.example/" };
@@ -135,7 +136,7 @@ public class ConnectionBoundaryTests
         {
             Entries = [new() { Id = 10, Issue_Id = 42, Hours = 1, Spent_On = RedmineDates.TodayKey() }]
         };
-        using var vm = new TimeEntriesViewModel(settings, service);
+        using var vm = new TimeEntriesViewModel(settings, service, new RecordingLinkOpener());
         await vm.ReloadTodayBookedHoursAsync();
         var original = Assert.Single(vm.TodayTimeEntries);
         settings.Value = settings.Value with { ApiKey = "other" };

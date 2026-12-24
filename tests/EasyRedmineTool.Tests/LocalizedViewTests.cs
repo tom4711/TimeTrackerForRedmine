@@ -87,8 +87,6 @@ public sealed class LocalizedViewTests
         "src/EasyRedmineTool.Core/ViewModels/SeriesBookingPreviewRowViewModel.cs",
         "src/EasyRedmineTool.Core/ViewModels/WeeklySummaryViewModel.cs",
         "src/EasyRedmineTool.Core/ViewModels/WeeklyChartModels.cs",
-        "src/EasyRedmineTool.Core/ViewModels/WeeklyHoursRowViewModel.cs",
-        "src/EasyRedmineTool.Core/Models/TimeEntries/WeeklyTicketHoursDto.cs",
     ];
 
     private static readonly Regex XamlIndexerKeyPattern = new(
@@ -304,22 +302,6 @@ public sealed class LocalizedViewTests
     public void Weekly_chart_models_have_no_hardcoded_ui_strings()
     {
         const string path = "src/EasyRedmineTool.Core/ViewModels/WeeklyChartModels.cs";
-        AssertCatalogued(path);
-        AssertNoHardcodedSentences(path);
-    }
-
-    [Fact]
-    public void Weekly_hours_row_view_model_has_no_hardcoded_ui_strings()
-    {
-        const string path = "src/EasyRedmineTool.Core/ViewModels/WeeklyHoursRowViewModel.cs";
-        AssertCatalogued(path);
-        AssertNoHardcodedSentences(path);
-    }
-
-    [Fact]
-    public void Weekly_ticket_hours_dto_has_no_hardcoded_ui_strings()
-    {
-        const string path = "src/EasyRedmineTool.Core/Models/TimeEntries/WeeklyTicketHoursDto.cs";
         AssertCatalogued(path);
         AssertNoHardcodedSentences(path);
     }

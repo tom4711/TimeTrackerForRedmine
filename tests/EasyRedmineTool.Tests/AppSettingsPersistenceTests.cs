@@ -1,5 +1,6 @@
 namespace EasyRedmineTool.Tests;
 
+using EasyRedmineTool.Core.Localization;
 using System.Diagnostics;
 using System.Reflection;
 using System.Text.Json;
@@ -232,12 +233,12 @@ public sealed class AppSettingsPersistenceTests : IDisposable
         var service = Create();
         await service.InitializeAsync();
         Directory.CreateDirectory(SettingsPath);
-        var failed = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var failed = new TaskCompletionSource<LocalizedMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
         service.PersistenceFailed += (_, args) => failed.TrySetResult(args.Message);
         service.Update(s => s with { ApiKey = "never include this secret" });
         await Assert.ThrowsAsync<IOException>(() => service.FlushAsync());
         var error = await failed.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        Assert.DoesNotContain("never include", error);
+        Assert.DoesNotContain("never include", error.Render());
         Assert.Equal(error, service.LastPersistenceError);
         Assert.Equal("never include this secret", service.Load().ApiKey);
     }

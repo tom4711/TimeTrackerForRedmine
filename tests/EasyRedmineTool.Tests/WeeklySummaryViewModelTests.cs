@@ -239,8 +239,6 @@ public class WeeklySummaryViewModelTests
             Assert.Equal($"Tickets in KW {week}", viewModel.DetailTitle);
             Assert.Equal("Anteil an 4,5 h", viewModel.DetailCaption);
             Assert.Equal("3,5 h", ticket.HoursDisplay);
-            Assert.Equal($"KW {week} / {year}", viewModel.WeeklyHours.Single().Label);
-            Assert.Equal("3,5 h", viewModel.WeeklyHours.Single().Tickets[0].HoursDisplay);
 
             UiLanguages.Use("en");
 
@@ -258,8 +256,6 @@ public class WeeklySummaryViewModelTests
             Assert.Equal($"Tickets in W {week}", viewModel.DetailTitle);
             Assert.Equal("Share of 4.5 h", viewModel.DetailCaption);
             Assert.Equal("3.5 h", ticket.HoursDisplay);
-            Assert.Equal($"W {week} / {year}", viewModel.WeeklyHours.Single().Label);
-            Assert.Equal("3.5 h", viewModel.WeeklyHours.Single().Tickets[0].HoursDisplay);
             Assert.Equal($"{quarterStart.ToString("d MMM", english)} – {quarterEnd.ToString("d MMM yyyy", english)}", viewModel.QuarterRangeLabel);
 
             viewModel.SelectChartWeekCommand.Execute(null);

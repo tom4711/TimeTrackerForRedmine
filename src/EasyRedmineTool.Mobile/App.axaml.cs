@@ -32,7 +32,6 @@ public partial class App : Application
     public override void OnFrameworkInitializationCompleted()
     {
         UiLanguages.Apply(UiLanguages.Resolve(CultureInfo.CurrentUICulture, null), persist: false, settings: null);
-        RedmineLinks.UrlOpener = Platform.OpenUrl;
         Services = new ServiceCollection().AddEasyRedmineToolMobile(Platform).BuildServiceProvider();
         ErrorLog.Logger = Services.GetRequiredService<ILogger<App>>();
         ErrorLog.RegisterProcessHandlers();

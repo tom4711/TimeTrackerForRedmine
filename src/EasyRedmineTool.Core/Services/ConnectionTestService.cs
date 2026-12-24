@@ -42,20 +42,15 @@ public class ConnectionTestService(IEasyRedmineApiClient apiClient, ILogger<Conn
         catch (RedmineApiException ex) when (ex.StatusCode is >= 400)
         {
             _logger.LogWarning(ex, "Connection test failed.");
-            return Result(false, TextKeys.ConnectionFailed, ex.StatusCode, ex.StatusText.Render());
+            return Result(false, TextKeys.ConnectionFailed, ex.StatusCode, ex.StatusText);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Connection test failed.");
-            return Result(false, TextKeys.ConnectionError, ex.Message);
+            return Result(false, TextKeys.ConnectionError, ex);
         }
     }
 
-    private static ConnectionTestResult Result(bool success, string key, params object[] args) => new()
-    {
-        Success = success,
-        Message = UiText.Instance.Get(key, args),
-        MessageKey = key,
-        MessageArgs = args
-    };
+    private static ConnectionTestResult Result(bool success, string key, params object[] args) =>
+        new(success, LocalizedMessage.FromKey(key, args));
 }

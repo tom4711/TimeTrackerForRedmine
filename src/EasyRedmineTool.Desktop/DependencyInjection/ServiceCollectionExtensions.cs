@@ -40,6 +40,7 @@ public static class ServiceCollectionExtensions
             client.Timeout = TimeSpan.FromSeconds(10);
         });
 
+        services.AddSingleton<ILinkOpener>(new LinkOpener());
         services.AddSingleton<IConnectionTestService, ConnectionTestService>();
         services.AddSingleton<ITicketService, TicketService>();
         services.AddSingleton<ITimeEntryService, TimeEntryService>();

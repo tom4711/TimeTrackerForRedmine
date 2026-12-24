@@ -67,7 +67,7 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
         RecentWeeks = recentWeeksViewModel;
         _appSettingsService = appSettingsService;
 
-        PersistenceWarning = _appSettingsService.LastPersistenceError ?? string.Empty;
+        PersistenceWarning = _appSettingsService.LastPersistenceError?.Render() ?? string.Empty;
         _appSettingsService.PersistenceFailed += OnPersistenceFailed;
         _appSettingsService.PersistenceSucceeded += OnPersistenceSucceeded;
         Settings.SettingsSaved += OnSettingsSaved;
@@ -107,8 +107,8 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
     public string TodayProgressLabel =>
         UiText.Instance.Get(
             TextKeys.ShellProgressLabel,
-            WorkTargets.FormatHours(TimeEntries.TodayBookedHours),
-            WorkTargets.FormatHours(DailyTargetHours));
+            UiFormats.Hours(TimeEntries.TodayBookedHours),
+            UiFormats.Hours(DailyTargetHours));
 
     public double TodayProgressValue => Math.Min(TimeEntries.TodayBookedHours, DailyTargetHours);
 
@@ -119,7 +119,7 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
             var remaining = DailyTargetHours - TimeEntries.TodayBookedHours;
             var entries = TimeEntries.TodayEntriesSummary;
             return remaining > 0
-                ? UiText.Instance.Get(TextKeys.ShellProgressRemaining, entries, WorkTargets.FormatHours(Math.Round(remaining, 2)))
+                ? UiText.Instance.Get(TextKeys.ShellProgressRemaining, entries, UiFormats.Hours(Math.Round(remaining, 2)))
                 : UiText.Instance.Get(TextKeys.ShellProgressReached, entries);
         }
     }
@@ -257,7 +257,7 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
 
     private void OnSettingsSaved(object? sender, EventArgs e)
     {
-        PersistenceWarning = _appSettingsService.LastPersistenceError ?? string.Empty;
+        PersistenceWarning = _appSettingsService.LastPersistenceError?.Render() ?? string.Empty;
         TimeEntries.ClearFocusedIssue();
         TimeEntries.ReloadFavorites();
         TimeEntries.ReloadTodayBookedHoursAsync().Forget();
@@ -301,7 +301,7 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
     private void OnPersistenceFailed(object? sender, PersistenceFailedEventArgs e) =>
         Dispatcher.UIThread.Post(() =>
         {
-            if (!_disposed && _appSettingsService.LastPersistenceError == e.Message) PersistenceWarning = e.Message;
+            if (!_disposed && _appSettingsService.LastPersistenceError is not null) PersistenceWarning = e.Message.Render();
         });
 
     private void OnPersistenceSucceeded(object? sender, EventArgs e) =>

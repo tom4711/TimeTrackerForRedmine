@@ -9,6 +9,7 @@ using EasyRedmineTool.Core.Models.Tickets;
 using EasyRedmineTool.Core.Services;
 using EasyRedmineTool.Core.Services.Interfaces;
 using EasyRedmineTool.Core.ViewModels;
+using EasyRedmineTool.Testing;
 
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -32,7 +33,7 @@ public class TimeEntriesViewModelTests
             ]
         });
 
-        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService);
+        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
         viewModel.PrepareForIssue(200);
 
         Assert.Equal(200, viewModel.FocusedIssueId);
@@ -57,7 +58,7 @@ public class TimeEntriesViewModelTests
             ]
         });
 
-        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService);
+        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
         viewModel.PrepareForIssue(200);
 
         Assert.False(viewModel.ShowFavoritesOnly);
@@ -79,7 +80,7 @@ public class TimeEntriesViewModelTests
             CachedTickets = [new IssueDto { Id = 100, Subject = "Alpha" }]
         });
 
-        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService);
+        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
         viewModel.PrepareForIssue(999);
 
         Assert.Null(viewModel.FocusedIssueId);
@@ -103,7 +104,7 @@ public class TimeEntriesViewModelTests
             ]
         });
 
-        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService);
+        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
         viewModel.ReloadFavorites();
         Assert.Single(viewModel.FavoriteRows);
 
@@ -130,7 +131,7 @@ public class TimeEntriesViewModelTests
             ]
         });
 
-        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService);
+        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
         viewModel.ReloadFavorites();
         viewModel.FavoriteFilterText = "beta";
 
@@ -161,7 +162,7 @@ public class TimeEntriesViewModelTests
             ]
         });
 
-        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService);
+        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
         viewModel.ReloadFavorites();
         viewModel.FavoriteFilterText = "beta";
 
@@ -185,7 +186,7 @@ public class TimeEntriesViewModelTests
             new TimeEntryDto { Spent_On = RedmineDates.FormatSpentOn(DateTime.Today.AddDays(-1)), Hours = 8 }
         ];
 
-        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService);
+        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
         await viewModel.ReloadTodayBookedHoursAsync();
 
         Assert.Equal(3.75, viewModel.TodayBookedHours);
@@ -216,7 +217,7 @@ public class TimeEntriesViewModelTests
             }
         ];
 
-        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService);
+        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
         await viewModel.ReloadTodayBookedHoursAsync();
 
         Assert.Single(viewModel.TodayTimeEntries);
@@ -235,7 +236,7 @@ public class TimeEntriesViewModelTests
         });
         var pending = new TaskCompletionSource<TimeEntryOperationResult>();
         context.TimeEntryService.PendingCreate = pending;
-        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService);
+        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
         viewModel.ReloadFavorites();
         var row = Assert.Single(viewModel.FavoriteRows);
         var submittedDate = new DateTime(2026, 10, 20);
@@ -264,7 +265,7 @@ public class TimeEntriesViewModelTests
         var uiCulture = CultureInfo.CurrentUICulture;
         var pending = new TaskCompletionSource<TimeEntryOperationResult>();
         context.TimeEntryService.PendingCreate = pending;
-        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService);
+        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
         try
         {
             UiLanguages.Use("de");
@@ -305,7 +306,7 @@ public class TimeEntriesViewModelTests
         [
             new TimeEntryDto { Id = 10, Issue_Id = 42, Spent_On = RedmineDates.FormatSpentOn(DateTime.Today), Hours = 1.5, Activity_Id = 7 }
         ];
-        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService);
+        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
         try
         {
             UiLanguages.Use("de");
@@ -357,7 +358,7 @@ public class TimeEntriesViewModelTests
         });
         var culture = CultureInfo.CurrentCulture;
         var uiCulture = CultureInfo.CurrentUICulture;
-        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService);
+        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
         try
         {
             UiLanguages.Use("en");
@@ -387,7 +388,7 @@ public class TimeEntriesViewModelTests
         });
         var culture = CultureInfo.CurrentCulture;
         var uiCulture = CultureInfo.CurrentUICulture;
-        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService);
+        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
         try
         {
             UiLanguages.Use("de");
@@ -456,7 +457,7 @@ public class TimeEntriesViewModelTests
             new TimeEntryDto { Id = 3, Issue_Id = 30, Spent_On = "2026-03-07", Hours = 1.5 }
         ];
 
-        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService);
+        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
         var culture = CultureInfo.CurrentCulture;
         var uiCulture = CultureInfo.CurrentUICulture;
         try
@@ -528,7 +529,7 @@ public class TimeEntriesViewModelTests
             new TimeEntryDto { Id = 1, Issue_Id = 10, Spent_On = "2026-03-04", Hours = 2 }
         ];
 
-        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService);
+        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
         viewModel.ReloadFavorites();
         var first = viewModel.FavoriteRows.Single(row => row.Ticket.Id == 10);
         var second = viewModel.FavoriteRows.Single(row => row.Ticket.Id == 20);
@@ -564,7 +565,7 @@ public class TimeEntriesViewModelTests
             new TimeEntryDto { Id = 2, Issue_Id = 30, Spent_On = RedmineDates.FormatSpentOn(today.AddDays(-30)), Hours = 8 }
         ];
 
-        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService);
+        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
         viewModel.ReloadFavorites();
         await viewModel.BookingWeekTask;
 
@@ -597,7 +598,7 @@ public class TimeEntriesViewModelTests
         [
             new TimeEntryDto { Id = 1, Issue_Id = 10, Spent_On = "2026-03-04", Hours = 2 }
         ];
-        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService);
+        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
         viewModel.ReloadFavorites();
         var row = Assert.Single(viewModel.FavoriteRows);
         row.SpentOn = new DateTime(2026, 3, 4);
@@ -625,7 +626,7 @@ public class TimeEntriesViewModelTests
             CachedTickets = [new IssueDto { Id = 42, Subject = "Task" }]
         });
         context.TimeEntryService.IncludeCreatedEntryInNextLoad = true;
-        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService);
+        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
         var culture = CultureInfo.CurrentCulture;
         var uiCulture = CultureInfo.CurrentUICulture;
         try

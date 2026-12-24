@@ -1,56 +1,28 @@
-namespace EasyRedmineTool.Core;
+namespace EasyRedmineTool.Core.ViewModels;
 
 using EasyRedmineTool.Core.Configuration;
 using EasyRedmineTool.Core.Localization;
 using EasyRedmineTool.Core.Models.TimeEntries;
 using EasyRedmineTool.Core.Services.Interfaces;
-using EasyRedmineTool.Core.ViewModels;
 
+/// <summary>The custom fields of a booking form.</summary>
 public static class TimeEntryCustomFieldSupport
 {
     public static IReadOnlyList<TimeEntryCustomFieldRowViewModel> CreateRows(
         IReadOnlyList<TimeEntryCustomFieldValueDto> recentValues,
         AppSettings settings,
-        IReadOnlyList<TimeEntryCustomFieldValueDto>? existingValues = null)
-    {
-        var fields = new Dictionary<int, (string Name, string Value)>();
-
-        foreach (var field in settings.TimeEntryCustomFieldDefaults)
-        {
-            fields[field.Id] = (field.Name, field.Value);
-        }
-
-        foreach (var recentValue in recentValues)
-        {
-            UpsertField(fields, recentValue);
-        }
-
-        if (existingValues is not null)
-        {
-            foreach (var existingValue in existingValues)
-            {
-                UpsertField(fields, existingValue);
-            }
-        }
-
-        if (fields.Count == 0)
-        {
-            return [];
-        }
-
-        return fields
-            .OrderBy(field => field.Value.Name)
+        IReadOnlyList<TimeEntryCustomFieldValueDto>? existingValues = null) =>
+        TimeEntryCustomFields.Merge(settings.TimeEntryCustomFieldDefaults, recentValues, existingValues)
             .Select(field => new TimeEntryCustomFieldRowViewModel(
-                field.Key,
-                field.Value.Name,
+                field.Id,
+                field.Name,
                 // The time entry API does not tell us whether a field is required for this
                 // ticket, so fields are optional here and Redmine validates on submit.
                 isRequired: false,
                 hasPossibleValues: false,
                 possibleValues: [],
-                value: field.Value.Value))
+                value: field.Value))
             .ToList();
-    }
 
     public static LocalizedMessage? Validate(IEnumerable<TimeEntryCustomFieldRowViewModel> rows)
     {
@@ -98,25 +70,5 @@ public static class TimeEntryCustomFieldSupport
         }
 
         settingsService.Update(settings => settings with { TimeEntryCustomFieldDefaults = defaults });
-    }
-
-    private static void UpsertField(
-        Dictionary<int, (string Name, string Value)> fields,
-        TimeEntryCustomFieldValueDto value)
-    {
-        if (!fields.TryGetValue(value.Id, out var current))
-        {
-            fields[value.Id] = (value.Name, value.Value ?? string.Empty);
-            return;
-        }
-
-        var name = string.IsNullOrWhiteSpace(value.Name) ? current.Name : value.Name;
-        if (!string.IsNullOrWhiteSpace(value.Value))
-        {
-            fields[value.Id] = (name, value.Value);
-            return;
-        }
-
-        fields[value.Id] = (name, current.Value);
     }
 }

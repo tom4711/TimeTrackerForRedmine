@@ -19,6 +19,7 @@ public static class MobileServiceCollectionExtensions
             .AddSimpleConsole(options => options.SingleLine = true)
             .SetMinimumLevel(LogLevel.Warning));
         services.AddSingleton(platform);
+        services.AddSingleton<ILinkOpener>(new LinkOpener(platform.OpenUrl));
 
         // Keeps the platform's default handler and only stops it from following redirects.
         services.AddHttpClient<EasyRedmineApiClient>(client => client.Timeout = TimeSpan.FromSeconds(30))

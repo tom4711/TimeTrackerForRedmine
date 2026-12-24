@@ -24,6 +24,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
 {
     private readonly IAppSettingsService _appSettingsService;
     private readonly IUpdateCheckService _updateCheckService;
+    private readonly ILinkOpener _links;
     private readonly LatestOperation _updateCheck = new();
     private bool _isApplyingThemeFromSettings;
     private bool _disposed;
@@ -83,7 +84,8 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         SeriesBookingViewModel seriesBookingViewModel,
         AboutViewModel aboutViewModel,
         IAppSettingsService appSettingsService,
-        IUpdateCheckService updateCheckService)
+        IUpdateCheckService updateCheckService,
+        ILinkOpener links)
     {
         SettingsViewModel = settingsViewModel;
         TicketListViewModel = ticketListViewModel;
@@ -93,7 +95,8 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         AboutViewModel = aboutViewModel;
         _appSettingsService = appSettingsService;
         _updateCheckService = updateCheckService;
-        PersistenceWarning = _appSettingsService.LastPersistenceError ?? string.Empty;
+        _links = links;
+        PersistenceWarning = _appSettingsService.LastPersistenceError?.Render() ?? string.Empty;
         _appSettingsService.PersistenceFailed += OnPersistenceFailed;
         _appSettingsService.PersistenceSucceeded += OnPersistenceSucceeded;
 
@@ -126,7 +129,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     private double dailyTargetHours = WorkTargets.DailyTargetHours(WorkTargets.DefaultWeeklyTargetHours);
 
-    public string DailyTargetDisplay => UiText.Instance.Get(TextKeys.ShellDailyTarget, WorkTargets.FormatHours(DailyTargetHours));
+    public string DailyTargetDisplay => UiText.Instance.Get(TextKeys.ShellDailyTarget, UiFormats.Hours(DailyTargetHours));
 
     public string TodayBookedDisplay => TimeEntriesViewModel.TodayBookedHoursDisplay;
 
@@ -139,7 +142,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
             var remaining = DailyTargetHours - TimeEntriesViewModel.TodayBookedHours;
             var entries = TimeEntriesViewModel.TodayEntriesSummary;
             return remaining > 0
-                ? UiText.Instance.Get(TextKeys.ShellProgressRemaining, entries, WorkTargets.FormatHours(Math.Round(remaining, 2)))
+                ? UiText.Instance.Get(TextKeys.ShellProgressRemaining, entries, UiFormats.Hours(Math.Round(remaining, 2)))
                 : UiText.Instance.Get(TextKeys.ShellProgressReached, entries);
         }
     }
@@ -221,7 +224,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        UpdateOpenFailed = !RedmineLinks.TryOpen(UpdateReleaseUrl);
+        UpdateOpenFailed = !_links.TryOpen(UpdateReleaseUrl);
     }
 
     /// <summary>An error nobody expected; the app goes on, but the last action may not have finished.</summary>
@@ -316,9 +319,9 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     {
         Dispatcher.UIThread.Post(() =>
         {
-            if (!_disposed && _appSettingsService.LastPersistenceError == e.Message)
+            if (!_disposed && _appSettingsService.LastPersistenceError is not null)
             {
-                PersistenceWarning = e.Message;
+                PersistenceWarning = e.Message.Render();
             }
         });
     }
@@ -336,7 +339,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
 
     private void OnSettingsSaved(object? sender, EventArgs e)
     {
-        PersistenceWarning = _appSettingsService.LastPersistenceError ?? string.Empty;
+        PersistenceWarning = _appSettingsService.LastPersistenceError?.Render() ?? string.Empty;
         OnPropertyChanged(nameof(ConnectionLabel));
         TimeEntriesViewModel.ClearFocusedIssue();
         TimeEntriesViewModel.ReloadFavorites();

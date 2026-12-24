@@ -1,5 +1,6 @@
 namespace EasyRedmineTool.Tests;
 
+using EasyRedmineTool.Core.Localization;
 using EasyRedmineTool.Core.Api;
 using EasyRedmineTool.Core.Configuration;
 using EasyRedmineTool.Core.Models;
@@ -205,7 +206,7 @@ public sealed class AppSettingsSecretStoreTests : IDisposable
     private sealed class NoConnectionTest : IConnectionTestService
     {
         public Task<ConnectionTestResult> TestConnectionAsync(RedmineConnection connection, CancellationToken cancellationToken = default) =>
-            Task.FromResult(new ConnectionTestResult { Success = true, Message = "ok" });
+            Task.FromResult(new ConnectionTestResult(true, LocalizedMessage.Literal("ok")));
     }
 
     internal sealed class InMemorySecretStore : ISecretStore

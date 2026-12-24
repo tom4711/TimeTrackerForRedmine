@@ -1,6 +1,7 @@
 namespace EasyRedmineTool.Core.Services.Interfaces;
 
 using EasyRedmineTool.Core.Configuration;
+using EasyRedmineTool.Core.Localization;
 
 public interface IAppSettingsService
 {
@@ -9,7 +10,7 @@ public interface IAppSettingsService
     /// <summary>True when the API key is kept in a platform secret store instead of the settings file.</summary>
     bool IsApiKeyStoredSecurely { get; }
 
-    string? LastPersistenceError { get; }
+    LocalizedMessage? LastPersistenceError { get; }
 
     /// <summary>Server and key in use right now, and the news when they change.</summary>
     ConnectionContext Connection { get; }

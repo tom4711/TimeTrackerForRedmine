@@ -42,7 +42,7 @@ public sealed class RedmineApiException(string endpoint, Exception? innerExcepti
             }
 
             var status = $"{StatusCode} {StatusText}".Trim();
-            var summary = $"{UiText.Instance[TextKeys.ApiRequestFailed]} ({status}): {Endpoint}";
+            var summary = LocalizedMessage.FromKey(TextKeys.ApiRequestFailed, status, Endpoint).Render();
             return Errors.Count == 0 && Detail.IsEmpty ? summary : $"{summary} — {Reason}";
         }
     }

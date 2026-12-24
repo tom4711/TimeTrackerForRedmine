@@ -187,7 +187,10 @@ public partial class WeekOverviewViewModel : ViewModelBase, IDisposable
         Tickets.Clear();
         foreach (var ticket in WeeklySummaryBuilder.Build(_entries, subjects).SelectMany(row => row.Tickets))
         {
-            Tickets.Add(new WeekOverviewTicket(ticket.IssueId, ticket.Subject, ticket.HoursDisplay));
+            Tickets.Add(new WeekOverviewTicket(
+                ticket.IssueId,
+                ticket.Subject ?? UiText.Instance[TextKeys.SummaryUnknownTicket],
+                UiFormats.Hours(ticket.Hours)));
         }
 
         OnPropertyChanged(string.Empty);

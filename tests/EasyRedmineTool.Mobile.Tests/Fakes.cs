@@ -1,5 +1,6 @@
 namespace EasyRedmineTool.Mobile.Tests;
 
+using EasyRedmineTool.Core.Localization;
 using EasyRedmineTool.Core.Configuration;
 using EasyRedmineTool.Core.Models;
 using EasyRedmineTool.Core.Models.Tickets;
@@ -7,11 +8,12 @@ using EasyRedmineTool.Core.Models.TimeEntries;
 using EasyRedmineTool.Core.Services.Interfaces;
 using EasyRedmineTool.Core.ViewModels;
 using EasyRedmineTool.Mobile.ViewModels;
+using EasyRedmineTool.Testing;
 
 internal sealed class FakeConnectionTest : IConnectionTestService
 {
     public Task<ConnectionTestResult> TestConnectionAsync(RedmineConnection connection, CancellationToken cancellationToken = default) =>
-        Task.FromResult(new ConnectionTestResult { Success = true, Message = "Verbindung erfolgreich." });
+        Task.FromResult(new ConnectionTestResult(true, LocalizedMessage.Literal("Verbindung erfolgreich.")));
 }
 
 internal sealed class FakeTickets(IReadOnlyList<IssueDto> tickets) : TicketServiceStub
@@ -83,8 +85,8 @@ internal static class ShellFactory
         var timeEntries = new FakeTimeEntries();
         var shell = new MobileShellViewModel(
             new SettingsViewModel(new FakeConnectionTest(), settings, timeEntries),
-            new TicketListViewModel(new FakeTickets(tickets), settings),
-            new TimeEntriesViewModel(settings, timeEntries),
+            new TicketListViewModel(new FakeTickets(tickets), settings, new RecordingLinkOpener()),
+            new TimeEntriesViewModel(settings, timeEntries, new RecordingLinkOpener()),
             new WeekOverviewViewModel(settings, timeEntries),
             new RecentWeeksViewModel(settings, timeEntries),
             settings);
