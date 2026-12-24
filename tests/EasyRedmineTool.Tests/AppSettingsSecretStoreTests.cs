@@ -206,7 +206,7 @@ public sealed class AppSettingsSecretStoreTests : IDisposable
 
     private sealed class NoConnectionTest : IConnectionTestService
     {
-        public Task<ConnectionTestResult> TestConnectionAsync(ConnectionTestRequest request, CancellationToken cancellationToken = default) =>
+        public Task<ConnectionTestResult> TestConnectionAsync(RedmineConnection connection, CancellationToken cancellationToken = default) =>
             Task.FromResult(new ConnectionTestResult { Success = true, Message = "ok" });
     }
 

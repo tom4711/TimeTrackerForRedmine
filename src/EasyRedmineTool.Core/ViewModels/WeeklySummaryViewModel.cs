@@ -172,8 +172,7 @@ public partial class WeeklySummaryViewModel : ViewModelBase, IDisposable
             var (from, to, _) = GetSelectedQuarterRange(requestedQuarter);
 
             var result = await _timeEntryService.GetMyTimeEntriesAsync(
-                settings.BaseUrl,
-                settings.ApiKey,
+                settings.GetConnection(),
                 from,
                 to,
                 cancellationToken);
@@ -231,7 +230,7 @@ public partial class WeeklySummaryViewModel : ViewModelBase, IDisposable
     private string CurrentIdentity()
     {
         var settings = _appSettingsService.Load();
-        return ConnectionIdentity.Get(settings.BaseUrl, settings.ApiKey);
+        return settings.GetConnection().Id;
     }
 
     [RelayCommand]

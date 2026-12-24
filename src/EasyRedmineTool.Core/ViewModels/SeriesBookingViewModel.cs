@@ -332,7 +332,7 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
     private string CurrentConnectionIdentity()
     {
         var settings = _appSettingsService.Load();
-        return ConnectionIdentity.Get(settings.BaseUrl, settings.ApiKey);
+        return settings.GetConnection().Id;
     }
 
     private bool IsCurrentConnection(string identity, int version) =>
@@ -544,8 +544,7 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
             var ticketId = SelectedTicket.Id;
 
             var loadResult = await _timeEntryService.GetMyTimeEntriesAsync(
-                settings.BaseUrl,
-                settings.ApiKey,
+                settings.GetConnection(),
                 FromDate.Value.Date,
                 ToDate.Value.Date,
                 previewToken);
@@ -787,9 +786,8 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
                 SetStatus(LocalizedMessage.FromKey(TextKeys.SeriesStatusBooking, index + 1, selectedRows.Count, row.Date));
 
                 var result = await _timeEntryService.CreateTimeEntryAsync(
-                    settings.BaseUrl,
-                    settings.ApiKey,
-                    new TimeEntryCreateRequest
+                    settings.GetConnection(),
+                    new TimeEntryRequest
                     {
                         IssueId = bookingTicket.Id,
                         Hours = parsedHours,
@@ -1071,8 +1069,7 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
         try
         {
             var loadedActivities = await _timeEntryService.GetActivitiesAsync(
-                settings.BaseUrl,
-                settings.ApiKey,
+                settings.GetConnection(),
                 ticketId,
                 ticket.Project?.Id,
                 loadToken);
@@ -1091,8 +1088,7 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
             SelectedActivity = DefaultActivitySelector.Pick(Activities, settings.DefaultActivityName);
 
             var recentValues = await _timeEntryService.GetRecentCustomFieldValuesAsync(
-                settings.BaseUrl,
-                settings.ApiKey,
+                settings.GetConnection(),
                 ticketId,
                 ticket.Project?.Id,
                 loadToken);

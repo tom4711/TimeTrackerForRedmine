@@ -289,15 +289,15 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
             SetStatus(static () => UiText.Instance[TextKeys.TicketsStatusLoading]);
             SyncPendingFromSelection();
             var filter = BuildCurrentFilter();
-            var (baseUrl, apiKey) = LoadCredentials();
-            var result = await _ticketService.GetTicketsForListAsync(baseUrl, apiKey, filter, cancellationToken);
+            var connection = LoadConnection();
+            var result = await _ticketService.GetTicketsForListAsync(connection, filter, cancellationToken);
 
             if (cancellationToken.IsCancellationRequested)
             {
                 return;
             }
 
-            if (!IsCurrentConnection(baseUrl, apiKey))
+            if (!IsCurrentConnection(connection))
             {
                 // The list on screen belongs to the previous connection.
                 Tickets.Clear();
@@ -366,10 +366,10 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
         try
         {
             IsBusy = true;
-            var (baseUrl, apiKey) = LoadCredentials();
-            var ticket = await _ticketService.GetIssueByIdAsync(baseUrl, apiKey, ticketId, cancellationToken);
+            var connection = LoadConnection();
+            var ticket = await _ticketService.GetIssueByIdAsync(connection, ticketId, cancellationToken);
 
-            if (cancellationToken.IsCancellationRequested || !IsCurrentConnection(baseUrl, apiKey))
+            if (cancellationToken.IsCancellationRequested || !IsCurrentConnection(connection))
             {
                 return;
             }
@@ -422,8 +422,8 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        var (baseUrl, _) = LoadCredentials();
-        if (!RedmineLinks.OpenIssueInBrowser(baseUrl, ticketItem.Ticket.Id))
+        var connection = LoadConnection();
+        if (!RedmineLinks.OpenIssueInBrowser(connection.BaseUrl, ticketItem.Ticket.Id))
         {
             SetStatus(static () => UiText.Instance[TextKeys.LinkOpenFailed]);
         }
@@ -432,9 +432,9 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
     internal async Task ReloadStatusFilterOptionsAsync(CancellationToken cancellationToken = default)
     {
         var version = ++_statusLoadVersion;
-        var (baseUrl, apiKey) = LoadCredentials();
-        bool IsCurrent() => version == _statusLoadVersion && !cancellationToken.IsCancellationRequested && IsCurrentConnection(baseUrl, apiKey);
-        if (string.IsNullOrWhiteSpace(baseUrl) || string.IsNullOrWhiteSpace(apiKey))
+        var connection = LoadConnection();
+        bool IsCurrent() => version == _statusLoadVersion && !cancellationToken.IsCancellationRequested && IsCurrentConnection(connection);
+        if (string.IsNullOrWhiteSpace(connection.BaseUrl) || string.IsNullOrWhiteSpace(connection.ApiKey))
         {
             ApplyDefaultStatusFilterOptions();
             RestoreSelectedStatusFilter();
@@ -443,7 +443,7 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
 
         try
         {
-            var statuses = await _ticketService.GetIssueStatusesAsync(baseUrl, apiKey, cancellationToken);
+            var statuses = await _ticketService.GetIssueStatusesAsync(connection, cancellationToken);
             if (!IsCurrent())
             {
                 return;
@@ -456,7 +456,7 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
         {
             // Superseded/canceled metadata loads must not change current filters.
         }
-        catch (RedmineApiException ex)
+        catch (RedmineApiException ex) when (ex.StatusCode is not null)
         {
             if (!IsCurrent()) return;
             ApplyDefaultStatusFilterOptions();
@@ -708,17 +708,9 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
             _ => UiText.Instance[TextKeys.TicketsFilterStatusAll]
         };
 
-    private bool IsCurrentConnection(string baseUrl, string apiKey)
-    {
-        var current = LoadCredentials();
-        return ConnectionIdentity.Get(baseUrl, apiKey) == ConnectionIdentity.Get(current.BaseUrl, current.ApiKey);
-    }
+    private bool IsCurrentConnection(RedmineConnection connection) => connection.Id == LoadConnection().Id;
 
-    private (string BaseUrl, string ApiKey) LoadCredentials()
-    {
-        var settings = _appSettingsService.Load();
-        return (settings.BaseUrl, settings.ApiKey);
-    }
+    private RedmineConnection LoadConnection() => _appSettingsService.Load().GetConnection();
 
     /// <summary>Adds to what is stored instead of storing the list on screen, which may show only a part of it.</summary>
     private void PersistAddedTicket(IssueDto ticket) =>

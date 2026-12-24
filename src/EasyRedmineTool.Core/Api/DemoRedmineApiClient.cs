@@ -1,11 +1,9 @@
 namespace EasyRedmineTool.Core.Api;
 
+using EasyRedmineTool.Core.Configuration;
 using EasyRedmineTool.Core.Localization;
 using EasyRedmineTool.Core.Models.TimeEntries;
 using EasyRedmineTool.Core.Models.Tickets;
-
-using System.Net;
-using System.Text;
 
 using TicketAssigneeFilter = EasyRedmineTool.Core.Models.Tickets.TicketAssigneeFilter;
 using TicketStatusFilterKind = EasyRedmineTool.Core.Models.Tickets.TicketStatusFilterKind;
@@ -79,18 +77,14 @@ public sealed class DemoRedmineApiClient : IEasyRedmineApiClient
         SeedTimeEntries(today.Date);
     }
 
-    public Task<HttpResponseMessage> GetCurrentUserAsync(string baseUrl, string apiKey, CancellationToken cancellationToken = default) =>
-        Task.FromResult(Json(HttpStatusCode.OK, $"{{\"user\":{{\"id\":{DemoUserId},\"login\":\"demo\",\"firstname\":\"Demo\",\"lastname\":\"Benutzer\"}}}}"));
-
-    public Task<int?> GetCurrentUserIdAsync(string baseUrl, string apiKey, CancellationToken cancellationToken = default) =>
+    public Task<int?> GetCurrentUserIdAsync(RedmineConnection connection, CancellationToken cancellationToken = default) =>
         Task.FromResult<int?>(DemoUserId);
 
-    public Task<IReadOnlyList<StatusDto>> GetIssueStatusesAsync(string baseUrl, string apiKey, CancellationToken cancellationToken = default) =>
+    public Task<IReadOnlyList<StatusDto>> GetIssueStatusesAsync(RedmineConnection connection, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<StatusDto>>(Statuses.Select(CloneStatus).ToList());
 
     public Task<IReadOnlyList<IssueDto>> GetIssuesAsync(
-        string baseUrl,
-        string apiKey,
+        RedmineConnection connection,
         TicketAssigneeFilter assigneeFilter,
         TicketStatusFilterKind statusKind,
         int? statusId = null,
@@ -118,10 +112,10 @@ public sealed class DemoRedmineApiClient : IEasyRedmineApiClient
         }
     }
 
-    public Task<IReadOnlyList<IssueDto>> GetAllMyOpenIssuesAsync(string baseUrl, string apiKey, CancellationToken cancellationToken = default) =>
-        GetIssuesAsync(baseUrl, apiKey, TicketAssigneeFilter.Me, TicketStatusFilterKind.Open, cancellationToken: cancellationToken);
+    public Task<IReadOnlyList<IssueDto>> GetAllMyOpenIssuesAsync(RedmineConnection connection, CancellationToken cancellationToken = default) =>
+        GetIssuesAsync(connection, TicketAssigneeFilter.Me, TicketStatusFilterKind.Open, cancellationToken: cancellationToken);
 
-    public Task<IssueResponse?> GetIssueByIdAsync(string baseUrl, string apiKey, int issueId, CancellationToken cancellationToken = default)
+    public Task<IssueResponse?> GetIssueByIdAsync(RedmineConnection connection, int issueId, CancellationToken cancellationToken = default)
     {
         lock (_lock)
         {
@@ -131,8 +125,7 @@ public sealed class DemoRedmineApiClient : IEasyRedmineApiClient
     }
 
     public Task<IReadOnlyList<TimeEntryDto>> GetAllMyTimeEntriesAsync(
-        string baseUrl,
-        string apiKey,
+        RedmineConnection connection,
         DateTime from,
         DateTime to,
         CancellationToken cancellationToken = default)
@@ -150,8 +143,7 @@ public sealed class DemoRedmineApiClient : IEasyRedmineApiClient
     }
 
     public Task<IReadOnlyList<IssueDto>> GetIssuesByIdsAsync(
-        string baseUrl,
-        string apiKey,
+        RedmineConnection connection,
         IReadOnlyList<int> issueIds,
         CancellationToken cancellationToken = default)
     {
@@ -163,8 +155,7 @@ public sealed class DemoRedmineApiClient : IEasyRedmineApiClient
     }
 
     public Task<IReadOnlyList<TimeEntryActivityDto>> GetTimeEntryActivitiesAsync(
-        string baseUrl,
-        string apiKey,
+        RedmineConnection connection,
         int? issueId = null,
         int? projectId = null,
         CancellationToken cancellationToken = default) =>
@@ -172,37 +163,34 @@ public sealed class DemoRedmineApiClient : IEasyRedmineApiClient
             Activities.Select(a => new TimeEntryActivityDto { Id = a.Id, Name = a.Name }).ToList());
 
     public Task<IReadOnlyList<TimeEntryCustomFieldValueDto>> GetRecentTimeEntryCustomFieldValuesAsync(
-        string baseUrl,
-        string apiKey,
+        RedmineConnection connection,
         int? issueId = null,
         int? projectId = null,
         CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<TimeEntryCustomFieldValueDto>>([]);
 
-    public Task<HttpResponseMessage> CreateTimeEntryAsync(
-        string baseUrl,
-        string apiKey,
-        TimeEntryCreateRequest request,
+    public Task CreateTimeEntryAsync(
+        RedmineConnection connection,
+        TimeEntryRequest request,
         CancellationToken cancellationToken = default)
     {
         lock (_lock)
         {
-            if (Validate(request.IssueId, request.Hours, request.SpentOn, request.ActivityId) is { } error)
+            if (Validate(request) is { } error)
             {
-                return Task.FromResult(error);
+                return Task.FromException(error);
             }
 
             var entry = NewTimeEntry(request.IssueId, request.Hours, request.SpentOn, request.ActivityId, request.Comments);
             _timeEntries.Add(entry);
-            return Task.FromResult(Json(HttpStatusCode.Created, $"{{\"time_entry\":{{\"id\":{entry.Id}}}}}"));
+            return Task.CompletedTask;
         }
     }
 
-    public Task<HttpResponseMessage> UpdateTimeEntryAsync(
-        string baseUrl,
-        string apiKey,
+    public Task UpdateTimeEntryAsync(
+        RedmineConnection connection,
         int timeEntryId,
-        TimeEntryUpdateRequest request,
+        TimeEntryRequest request,
         CancellationToken cancellationToken = default)
     {
         lock (_lock)
@@ -210,32 +198,29 @@ public sealed class DemoRedmineApiClient : IEasyRedmineApiClient
             var index = _timeEntries.FindIndex(e => e.Id == timeEntryId);
             if (index < 0)
             {
-                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound) { ReasonPhrase = "Not Found" });
+                return Task.FromException(NotFound());
             }
 
-            if (Validate(request.IssueId, request.Hours, request.SpentOn, request.ActivityId) is { } error)
+            if (Validate(request) is { } error)
             {
-                return Task.FromResult(error);
+                return Task.FromException(error);
             }
 
             var updated = NewTimeEntry(request.IssueId, request.Hours, request.SpentOn, request.ActivityId, request.Comments, timeEntryId);
             _timeEntries[index] = updated;
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NoContent));
+            return Task.CompletedTask;
         }
     }
 
-    public Task<HttpResponseMessage> DeleteTimeEntryAsync(
-        string baseUrl,
-        string apiKey,
+    public Task DeleteTimeEntryAsync(
+        RedmineConnection connection,
         int timeEntryId,
         CancellationToken cancellationToken = default)
     {
         lock (_lock)
         {
             var removed = _timeEntries.RemoveAll(e => e.Id == timeEntryId) > 0;
-            return Task.FromResult(removed
-                ? new HttpResponseMessage(HttpStatusCode.NoContent)
-                : new HttpResponseMessage(HttpStatusCode.NotFound) { ReasonPhrase = "Not Found" });
+            return removed ? Task.CompletedTask : Task.FromException(NotFound());
         }
     }
 
@@ -273,39 +258,44 @@ public sealed class DemoRedmineApiClient : IEasyRedmineApiClient
         _timeEntries.Add(NewTimeEntry(1041, 2, RedmineDates.FormatSpentOn(today), 9, "Feinschliff Hero-Banner"));
     }
 
-    private HttpResponseMessage? Validate(int issueId, double hours, string spentOn, int activityId)
+    private RedmineApiException? Validate(TimeEntryRequest request)
     {
-        var errors = new List<string>();
-        if (_issues.All(i => i.Id != issueId))
+        var errors = new List<LocalizedMessage>();
+        if (_issues.All(i => i.Id != request.IssueId))
         {
-            errors.Add(TextKeys.DemoValidationTicket);
+            errors.Add(LocalizedMessage.FromKey(TextKeys.DemoValidationTicket));
         }
 
-        if (hours <= 0 || hours > 24)
+        if (request.Hours is <= 0 or > 24)
         {
-            errors.Add(TextKeys.DemoValidationHours);
+            errors.Add(LocalizedMessage.FromKey(TextKeys.DemoValidationHours));
         }
 
-        if (!RedmineDates.TryParseSpentOn(spentOn, out _))
+        if (!RedmineDates.TryParseSpentOn(request.SpentOn, out _))
         {
-            errors.Add(TextKeys.DemoValidationDate);
+            errors.Add(LocalizedMessage.FromKey(TextKeys.DemoValidationDate));
         }
 
-        if (Activities.All(a => a.Id != activityId))
+        if (Activities.All(a => a.Id != request.ActivityId))
         {
-            errors.Add(TextKeys.DemoValidationActivity);
+            errors.Add(LocalizedMessage.FromKey(TextKeys.DemoValidationActivity));
         }
 
-        if (errors.Count == 0)
-        {
-            return null;
-        }
-
-        var body = "{\"errors\":[" + string.Join(",", errors.Select(e => $"\"{e}\"")) + "]}";
-        var response = Json((HttpStatusCode)422, body);
-        response.ReasonPhrase = "Unprocessable Entity";
-        return response;
+        return errors.Count == 0
+            ? null
+            : new RedmineApiException("time_entries.json")
+            {
+                StatusCode = 422,
+                StatusText = LocalizedMessage.Literal("Unprocessable Entity"),
+                Errors = errors
+            };
     }
+
+    private static RedmineApiException NotFound() => new("time_entries.json")
+    {
+        StatusCode = 404,
+        StatusText = LocalizedMessage.Literal("Not Found")
+    };
 
     private TimeEntryDto NewTimeEntry(int issueId, double hours, string spentOn, int activityId, string? comments, int? id = null)
     {
@@ -371,10 +361,5 @@ public sealed class DemoRedmineApiClient : IEasyRedmineApiClient
         Activity_Id = entry.Activity_Id,
         Activity = entry.Activity is null ? null : new TimeEntryActivityDto { Id = entry.Activity.Id, Name = entry.Activity.Name },
         Comments = entry.Comments,
-    };
-
-    private static HttpResponseMessage Json(HttpStatusCode status, string body) => new(status)
-    {
-        Content = new StringContent(body, Encoding.UTF8, "application/json"),
     };
 }

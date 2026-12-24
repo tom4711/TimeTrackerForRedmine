@@ -402,6 +402,7 @@
   "summary.unknownTicket": "Unbekanntes Ticket",
   "api.requestFailed": "Redmine-Anfrage fehlgeschlagen",
   "api.timeout": "Der Server hat nicht rechtzeitig geantwortet.",
+  "api.invalidResponse": "Die Adresse liefert keine Redmine-Antwort. Bitte die Serveradresse und die Anmeldung prüfen.",
   "api.redirected": "Der Server leitet auf {0} um. Bitte diese Adresse in den Einstellungen eintragen.",
   "api.fetchIncomplete": "Abruf unvollständig",
   "api.pagination.unexpectedOffset": "Der Server liefert einen unerwarteten Seitenoffset.",

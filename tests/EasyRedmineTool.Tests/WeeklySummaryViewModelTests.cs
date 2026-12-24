@@ -345,8 +345,7 @@ public class WeeklySummaryViewModelTests
         public IReadOnlyList<TimeEntryDto> LatestEntries { get; set; } = [];
 
         public override async Task<TimeEntryLoadResult> GetMyTimeEntriesAsync(
-            string baseUrl,
-            string apiKey,
+            RedmineConnection connection,
             DateTime from,
             DateTime to,
             CancellationToken cancellationToken = default)

@@ -1,6 +1,8 @@
 namespace EasyRedmineTool.Tests;
 
 using EasyRedmineTool.Core;
+using EasyRedmineTool.Core.Configuration;
+using EasyRedmineTool.Core.Localization;
 using EasyRedmineTool.Core.Models.Tickets;
 using EasyRedmineTool.Core.Models.TimeEntries;
 using EasyRedmineTool.Core.Services.Interfaces;
@@ -122,7 +124,7 @@ public class ConnectionBoundaryTests
         vm.ReloadSettings();
         Assert.Contains(vm.StatusFilterOptions, option => option.Value.StatusId == 7);
         service.PendingStatus.SetException(apiError
-            ? new EasyRedmineTool.Core.Api.RedmineApiException("statuses", 500, "old failure", "")
+            ? new EasyRedmineTool.Core.Api.RedmineApiException("statuses") { StatusCode = 500, StatusText = LocalizedMessage.Literal("old failure") }
             : new InvalidOperationException("old failure"));
         await old;
         Assert.Contains(vm.StatusFilterOptions, option => option.Value.StatusId == 7);
@@ -149,8 +151,8 @@ public class ConnectionBoundaryTests
     {
         public TaskCompletionSource<TicketListLoadResult> Result { get; } = new();
         public TaskCompletionSource<IReadOnlyList<StatusDto>>? PendingStatus { get; set; }
-        public override Task<TicketListLoadResult> GetTicketsForListAsync(string baseUrl, string apiKey, TicketLoadFilter filter, CancellationToken cancellationToken = default) => Result.Task;
-        public override Task<IReadOnlyList<StatusDto>> GetIssueStatusesAsync(string baseUrl, string apiKey, CancellationToken cancellationToken = default) =>
-            baseUrl.Contains("other", StringComparison.Ordinal) ? Task.FromResult<IReadOnlyList<StatusDto>>([new() { Id = 7, Name = "B status" }]) : PendingStatus?.Task ?? Task.FromResult<IReadOnlyList<StatusDto>>([]);
+        public override Task<TicketListLoadResult> GetTicketsForListAsync(RedmineConnection connection, TicketLoadFilter filter, CancellationToken cancellationToken = default) => Result.Task;
+        public override Task<IReadOnlyList<StatusDto>> GetIssueStatusesAsync(RedmineConnection connection, CancellationToken cancellationToken = default) =>
+            connection.BaseUrl.Contains("other", StringComparison.Ordinal) ? Task.FromResult<IReadOnlyList<StatusDto>>([new() { Id = 7, Name = "B status" }]) : PendingStatus?.Task ?? Task.FromResult<IReadOnlyList<StatusDto>>([]);
     }
 }

@@ -43,7 +43,14 @@ public readonly struct LocalizedMessage
         return new LocalizedMessage(null, null, null, exception);
     }
 
-    public bool IsEmpty => _exception is null && _key is null && string.IsNullOrEmpty(_literal);
+    /// <summary>Several messages as one line, each rendered in the language active at read time.</summary>
+    public static LocalizedMessage Join(IReadOnlyList<LocalizedMessage> messages)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        return messages.Count == 0 ? default : new LocalizedMessage(null, [.. messages], null);
+    }
+
+    public bool IsEmpty => _exception is null && _key is null && _args is null && string.IsNullOrEmpty(_literal);
 
     public bool IsKey(string key) => string.Equals(_key, key, StringComparison.Ordinal);
 
@@ -56,7 +63,7 @@ public readonly struct LocalizedMessage
 
         if (_key is null)
         {
-            return _literal ?? string.Empty;
+            return _args is null ? _literal ?? string.Empty : string.Join(", ", _args);
         }
 
         var args = _args ?? [];

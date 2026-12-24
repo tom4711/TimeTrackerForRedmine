@@ -2,6 +2,7 @@
 
 using EasyRedmineTool.Core;
 using EasyRedmineTool.Core.Api;
+using EasyRedmineTool.Core.Configuration;
 using EasyRedmineTool.Core.Models.TimeEntries;
 using EasyRedmineTool.Core.Models.Tickets;
 using EasyRedmineTool.Core.Services.Interfaces;
@@ -34,22 +35,20 @@ public class TicketService(IEasyRedmineApiClient apiClient) : ITicketService
         }
     }
 
-    public async Task<IReadOnlyList<IssueDto>> GetMyOpenIssuesAsync(string baseUrl, string apiKey, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<IssueDto>> GetMyOpenIssuesAsync(RedmineConnection connection, CancellationToken cancellationToken = default)
     {
-        return await _apiClient.GetAllMyOpenIssuesAsync(baseUrl, apiKey, cancellationToken);
+        return await _apiClient.GetAllMyOpenIssuesAsync(connection, cancellationToken);
     }
 
     public async Task<TicketListLoadResult> GetTicketsForListAsync(
-        string baseUrl,
-        string apiKey,
+        RedmineConnection connection,
         TicketLoadFilter filter,
         CancellationToken cancellationToken = default)
     {
         if (!filter.OnlyTimeEntryTickets)
         {
             var primaryIssues = await _apiClient.GetIssuesAsync(
-                baseUrl,
-                apiKey,
+                connection,
                 filter.Assignee,
                 filter.StatusKind,
                 filter.StatusId,
@@ -65,7 +64,7 @@ public class TicketService(IEasyRedmineApiClient apiClient) : ITicketService
 
         var to = DateTime.Today;
         var from = GetTimeEntryFetchFrom(to, filter.TimeEntryLookbackMonths);
-        var timeEntries = await GetTimeEntriesWithCacheAsync(baseUrl, apiKey, from, to, cancellationToken);
+        var timeEntries = await GetTimeEntriesWithCacheAsync(connection, from, to, cancellationToken);
 
         var issueIds = timeEntries
             .Select(entry => entry.GetIssueId())
@@ -75,7 +74,7 @@ public class TicketService(IEasyRedmineApiClient apiClient) : ITicketService
 
         List<IssueDto> tickets = issueIds.Count == 0
             ? []
-            : (await _apiClient.GetIssuesByIdsAsync(baseUrl, apiKey, issueIds, cancellationToken)).ToList();
+            : (await _apiClient.GetIssuesByIdsAsync(connection, issueIds, cancellationToken)).ToList();
 
         var lastTimeEntryByIssue = BuildLastTimeEntryLookup(timeEntries);
 
@@ -98,17 +97,16 @@ public class TicketService(IEasyRedmineApiClient apiClient) : ITicketService
         };
     }
 
-    public async Task<IssueDto?> GetIssueByIdAsync(string baseUrl, string apiKey, int issueId, CancellationToken cancellationToken = default)
+    public async Task<IssueDto?> GetIssueByIdAsync(RedmineConnection connection, int issueId, CancellationToken cancellationToken = default)
     {
-        var result = await _apiClient.GetIssueByIdAsync(baseUrl, apiKey, issueId, cancellationToken);
+        var result = await _apiClient.GetIssueByIdAsync(connection, issueId, cancellationToken);
         return result?.Issue;
     }
 
     public Task<IReadOnlyList<StatusDto>> GetIssueStatusesAsync(
-        string baseUrl,
-        string apiKey,
+        RedmineConnection connection,
         CancellationToken cancellationToken = default) =>
-        _apiClient.GetIssueStatusesAsync(baseUrl, apiKey, cancellationToken);
+        _apiClient.GetIssueStatusesAsync(connection, cancellationToken);
 
     internal static DateTime GetTimeEntryFetchFrom(DateTime to, int lookbackMonths) =>
         to.AddMonths(-NormalizeTimeEntryLookbackMonths(lookbackMonths));
@@ -127,14 +125,13 @@ public class TicketService(IEasyRedmineApiClient apiClient) : ITicketService
     }
 
     private async Task<IReadOnlyList<TimeEntryDto>> GetTimeEntriesWithCacheAsync(
-        string baseUrl,
-        string apiKey,
+        RedmineConnection connection,
         DateTime from,
         DateTime to,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var cacheKey = $"{baseUrl}|{apiKey}|{RedmineDates.FormatSpentOn(from)}|{RedmineDates.FormatSpentOn(to)}";
+        var cacheKey = $"{connection.Id}|{RedmineDates.FormatSpentOn(from)}|{RedmineDates.FormatSpentOn(to)}";
         Lazy<Task<IReadOnlyList<TimeEntryDto>>> load;
         lock (_timeEntryCacheLock)
         {
@@ -146,7 +143,7 @@ public class TicketService(IEasyRedmineApiClient apiClient) : ITicketService
             if (!_timeEntryInflight.TryGetValue(cacheKey, out load!))
             {
                 var generation = _timeEntryCacheGeneration;
-                load = new(() => LoadTimeEntriesAsync(cacheKey, generation, baseUrl, apiKey, from, to));
+                load = new(() => LoadTimeEntriesAsync(cacheKey, generation, connection, from, to));
                 _timeEntryInflight.Add(cacheKey, load);
             }
         }
@@ -157,14 +154,13 @@ public class TicketService(IEasyRedmineApiClient apiClient) : ITicketService
     private async Task<IReadOnlyList<TimeEntryDto>> LoadTimeEntriesAsync(
         string cacheKey,
         long generation,
-        string baseUrl,
-        string apiKey,
+        RedmineConnection connection,
         DateTime from,
         DateTime to)
     {
         try
         {
-            var entries = await _apiClient.GetAllMyTimeEntriesAsync(baseUrl, apiKey, from, to, CancellationToken.None);
+            var entries = await _apiClient.GetAllMyTimeEntriesAsync(connection, from, to, CancellationToken.None);
             lock (_timeEntryCacheLock)
             {
                 if (_timeEntryCacheGeneration == generation)

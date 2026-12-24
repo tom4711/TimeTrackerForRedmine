@@ -1,6 +1,6 @@
 namespace EasyRedmineTool.Desktop.Tests;
 
-using EasyRedmineTool.Core.Models;
+using EasyRedmineTool.Core.Configuration;
 using EasyRedmineTool.Core.Models.TimeEntries;
 using EasyRedmineTool.Core.Services.Interfaces;
 using EasyRedmineTool.Desktop.DependencyInjection;
@@ -29,14 +29,14 @@ public sealed class RedirectTests
         });
         await using var services = new ServiceCollection().AddEasyRedmineTool().BuildServiceProvider();
         var service = services.GetRequiredService<ITimeEntryService>();
-        var baseUrl = origin.Url + "redmine";
+        var connection = new RedmineConnection(origin.Url + "redmine", "secret");
         var token = TestContext.Current.CancellationToken;
 
         TimeEntryOperationResult[] results =
         [
-            await service.CreateTimeEntryAsync(baseUrl, "secret", new TimeEntryCreateRequest { IssueId = 1, Hours = 1, SpentOn = "2026-12-24", ActivityId = 9 }, token),
-            await service.UpdateTimeEntryAsync(baseUrl, "secret", 5, new TimeEntryUpdateRequest { IssueId = 1, Hours = 1, SpentOn = "2026-12-24", ActivityId = 9 }, token),
-            await service.DeleteTimeEntryAsync(baseUrl, "secret", 5, token)
+            await service.CreateTimeEntryAsync(connection, new TimeEntryRequest { IssueId = 1, Hours = 1, SpentOn = "2026-12-24", ActivityId = 9 }, token),
+            await service.UpdateTimeEntryAsync(connection, 5, new TimeEntryRequest { IssueId = 1, Hours = 1, SpentOn = "2026-12-24", ActivityId = 9 }, token),
+            await service.DeleteTimeEntryAsync(connection, 5, token)
         ];
 
         Assert.All(results, result =>
@@ -60,7 +60,7 @@ public sealed class RedirectTests
         await using var services = new ServiceCollection().AddEasyRedmineTool().BuildServiceProvider();
 
         var result = await services.GetRequiredService<IConnectionTestService>().TestConnectionAsync(
-            new ConnectionTestRequest { BaseUrl = origin.Url, ApiKey = "secret" }, TestContext.Current.CancellationToken);
+            new RedmineConnection(origin.Url, "secret"), TestContext.Current.CancellationToken);
 
         Assert.False(result.Success);
         Assert.Contains(target.Url, result.Message, StringComparison.Ordinal);

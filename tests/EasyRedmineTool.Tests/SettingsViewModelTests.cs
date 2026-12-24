@@ -412,7 +412,7 @@ public class SettingsViewModelTests
         public int CallCount => _callCount;
 
         public async Task<ConnectionTestResult> TestConnectionAsync(
-            ConnectionTestRequest request,
+            RedmineConnection connection,
             CancellationToken cancellationToken = default)
         {
             _callCount++;

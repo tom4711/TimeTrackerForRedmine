@@ -103,16 +103,16 @@ public partial class WeekOverviewViewModel : ViewModelBase, IDisposable
         }
 
         var cts = _loadCts = new CancellationTokenSource();
-        var identity = ConnectionIdentity.Get(settings.BaseUrl, settings.ApiKey);
+        var identity = settings.GetConnection().Id;
         var week = Monday;
         IsBusy = true;
         try
         {
             var result = await _timeEntryService.GetMyTimeEntriesAsync(
-                settings.BaseUrl, settings.ApiKey, week, week.AddDays(6), cts.Token);
+                settings.GetConnection(), week, week.AddDays(6), cts.Token);
             var current = _appSettingsService.Load();
             if (cts != _loadCts || week != Monday ||
-                identity != ConnectionIdentity.Get(current.BaseUrl, current.ApiKey))
+                identity != current.GetConnection().Id)
             {
                 return;
             }
