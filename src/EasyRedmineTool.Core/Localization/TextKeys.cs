@@ -321,6 +321,9 @@ public static class TextKeys
     public const string SeriesStatusBooking = "series.status.booking";
     public const string SeriesStatusCreatedOne = "series.status.created.one";
     public const string SeriesStatusCreated = "series.status.created";
+    public const string SeriesStatusOutcomeUnknown = "series.status.outcomeUnknown";
+    public const string SeriesStatusCancelling = "series.status.cancelling";
+    public const string SeriesStatusCancelled = "series.status.cancelled";
     public const string SeriesStatusCreatedPartial = "series.status.createdPartial";
     public const string SeriesStatusRowFailed = "series.status.rowFailed";
     public const string SeriesWarningDefaultsNotSaved = "series.warning.defaultsNotSaved";
@@ -386,6 +389,7 @@ public static class TextKeys
     public const string MobileTicketsNumberPlaceholder = "mobile.tickets.numberPlaceholder";
     public const string MobileTicketsViewBooked = "mobile.tickets.view.booked";
     public const string TimeEntriesLoadFailed = "timeEntries.loadFailed";
+    public const string TimeEntriesOutcomeUnknown = "timeEntries.outcomeUnknown";
     public const string TimeEntriesCreated = "timeEntries.created";
     public const string TimeEntriesUpdated = "timeEntries.updated";
     public const string TimeEntriesDeleted = "timeEntries.deleted";

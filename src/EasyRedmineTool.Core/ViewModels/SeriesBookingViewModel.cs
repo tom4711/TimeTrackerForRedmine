@@ -28,6 +28,7 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
     private int _confirmedConnectionVersion;
     private int _previewVersion;
     private int _previewLoadVersion;
+    private bool _cancelBookingRequested;
     private List<DateTime> _confirmedDates = [];
     private IssueDto? _confirmedTicket;
     private TimeEntryActivityDto? _confirmedActivity;
@@ -92,6 +93,7 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanBook))]
+    [NotifyCanExecuteChangedFor(nameof(CancelBookingCommand))]
     private bool isBooking;
 
     [ObservableProperty]
@@ -689,6 +691,17 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private void CancelBookSeriesConfirmation() => ShowBookingConfirmation = false;
 
+    /// <summary>The day that is being sent still finishes; the following days stay selected.</summary>
+    [RelayCommand(CanExecute = nameof(CanCancelBooking))]
+    private void CancelBooking()
+    {
+        _cancelBookingRequested = true;
+        CancelBookingCommand.NotifyCanExecuteChanged();
+        SetStatus(LocalizedMessage.FromKey(TextKeys.SeriesStatusCancelling));
+    }
+
+    private bool CanCancelBooking => IsBooking && !_cancelBookingRequested;
+
     [RelayCommand]
     private async Task ConfirmBookSeriesAsync()
     {
@@ -746,6 +759,8 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
         var successCount = 0;
         var failureMessages = new List<LocalizedMessage>();
         var bookedDates = new HashSet<DateTime>();
+        DateTime? unknownDate = null;
+        _cancelBookingRequested = false;
         ClearWarnings();
 
         try
@@ -757,6 +772,11 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
                 if (!IsCurrentConnection(bookingIdentity, bookingVersion))
                 {
                     return;
+                }
+
+                if (_cancelBookingRequested)
+                {
+                    break;
                 }
 
                 var row = selectedRows[index];
@@ -786,6 +806,14 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
                     bookedDates.Add(row.Date.Date);
                     row.MarkBooked();
                 }
+                else if (result.Outcome == TimeEntryOutcome.Unknown)
+                {
+                    // Going on could repeat the problem for every remaining day.
+                    unknownDate = row.Date;
+                    row.IsSelected = false;
+                    AddWarning(result.Localized);
+                    break;
+                }
                 else
                 {
                     failureMessages.Add(LocalizedMessage.FromKey(TextKeys.SeriesStatusRowFailed, row.Date, result.Localized));
@@ -802,12 +830,32 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        var bookingSummary = failureMessages.Count == 0
-            ? successCount == 1
+        var wasCancelled = unknownDate is null && successCount + failureMessages.Count < selectedRows.Count;
+        LocalizedMessage bookingSummary;
+        if (unknownDate is { } unclearDay)
+        {
+            bookingSummary = LocalizedMessage.FromKey(TextKeys.SeriesStatusOutcomeUnknown, successCount, selectedRows.Count, unclearDay);
+        }
+        else if (wasCancelled)
+        {
+            bookingSummary = LocalizedMessage.FromKey(TextKeys.SeriesStatusCancelled, successCount, selectedRows.Count);
+        }
+        else if (failureMessages.Count > 0)
+        {
+            bookingSummary = LocalizedMessage.FromKey(TextKeys.SeriesStatusCreatedPartial, successCount, failureMessages.Count, failureMessages[0]);
+        }
+        else
+        {
+            bookingSummary = successCount == 1
                 ? LocalizedMessage.FromKey(TextKeys.SeriesStatusCreatedOne)
-                : LocalizedMessage.FromKey(TextKeys.SeriesStatusCreated, successCount)
-            : LocalizedMessage.FromKey(TextKeys.SeriesStatusCreatedPartial, successCount, failureMessages.Count, failureMessages[0]);
+                : LocalizedMessage.FromKey(TextKeys.SeriesStatusCreated, successCount);
+        }
+
         SetStatus(bookingSummary);
+        if ((unknownDate is not null || wasCancelled) && failureMessages.Count > 0)
+        {
+            AddWarning(failureMessages[0]);
+        }
 
         if (successCount > 0)
         {
@@ -829,7 +877,10 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
             {
                 return;
             }
+        }
 
+        if (successCount > 0 || unknownDate is not null)
+        {
             var remainingDates = PreviewRows.Where(row => row.IsSelected).Select(row => row.Date.Date).ToHashSet();
             try
             {
@@ -860,7 +911,7 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        if (failureMessages.Count == 0)
+        if (successCount == selectedRows.Count)
         {
             Comments = string.Empty;
         }

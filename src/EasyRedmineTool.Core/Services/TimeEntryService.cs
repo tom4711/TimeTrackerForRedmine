@@ -141,6 +141,12 @@ public class TimeEntryService(
                 };
             }
 
+            if (response.IsSuccessStatusCode || response.StatusCode is HttpStatusCode.BadGateway or HttpStatusCode.GatewayTimeout)
+            {
+                _logger.LogWarning("Zeiteintrag-Änderung ohne Bestätigung: {StatusCode} {ReasonPhrase}", (int)response.StatusCode, response.ReasonPhrase);
+                return UnknownOutcome($"{(int)response.StatusCode} {response.ReasonPhrase}".Trim());
+            }
+
             var error = await response.Content.ReadAsStringAsync();
             if (issueId.HasValue)
             {
@@ -177,13 +183,39 @@ public class TimeEntryService(
                 _logger.LogError(ex, "Zeiteintrag konnte nicht verarbeitet werden.");
             }
 
-            return new TimeEntryOperationResult
-            {
-                Success = false,
-                Localized = LocalizedMessage.FromKey(TextKeys.ConnectionError, ex)
-            };
+            return MayHaveReachedServer(ex)
+                ? UnknownOutcome(ex)
+                : new TimeEntryOperationResult
+                {
+                    Success = false,
+                    Localized = LocalizedMessage.FromKey(TextKeys.ConnectionError, ex)
+                };
         }
     }
+
+    private TimeEntryOperationResult UnknownOutcome(object detail)
+    {
+        _ticketService.InvalidateTimeEntryCache();
+        _formDataCache.Invalidate();
+
+        return new TimeEntryOperationResult
+        {
+            Outcome = TimeEntryOutcome.Unknown,
+            Localized = LocalizedMessage.FromKey(TextKeys.TimeEntriesOutcomeUnknown, detail)
+        };
+    }
+
+    /// <summary>A timeout or a lost connection says nothing about whether the server already saved the change.</summary>
+    private static bool MayHaveReachedServer(Exception exception) => exception switch
+    {
+        OperationCanceledException or IOException => true,
+        HttpRequestException request => request.HttpRequestError is not (
+            HttpRequestError.NameResolutionError
+            or HttpRequestError.ConnectionError
+            or HttpRequestError.SecureConnectionError
+            or HttpRequestError.ProxyTunnelError),
+        _ => false
+    };
 
     /// <summary>
     /// Demo validation keys from a 422 body. <see cref="ToString"/> looks the sentences up when the failure line is rendered.
