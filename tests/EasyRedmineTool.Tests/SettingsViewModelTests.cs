@@ -244,7 +244,7 @@ public class SettingsViewModelTests
     public async Task TestConnectionAsync_uses_latest_request_when_called_twice()
     {
         using var context = TestContext.Create();
-        context.ConnectionTestService.FirstCallDelay = TimeSpan.FromMilliseconds(150);
+        context.ConnectionTestService.FirstCallHangs = true;
         context.ConnectionTestService.NextResult = new ConnectionTestResult
         {
             Success = true,
@@ -405,7 +405,8 @@ public class SettingsViewModelTests
     {
         private int _callCount;
 
-        public TimeSpan FirstCallDelay { get; set; }
+        /// <summary>The first request stays open until it is cancelled.</summary>
+        public bool FirstCallHangs { get; set; }
         public ConnectionTestResult NextResult { get; set; } = new() { Success = true, Message = "ok" };
         public ConnectionTestResult LatestResult { get; set; } = new() { Success = true, Message = "ok" };
         public int CallCount => _callCount;
@@ -416,9 +417,9 @@ public class SettingsViewModelTests
         {
             _callCount++;
 
-            if (_callCount == 1 && FirstCallDelay > TimeSpan.Zero)
+            if (_callCount == 1 && FirstCallHangs)
             {
-                await Task.Delay(FirstCallDelay, cancellationToken);
+                await Task.Delay(Timeout.Infinite, cancellationToken);
             }
 
             cancellationToken.ThrowIfCancellationRequested();

@@ -21,7 +21,7 @@ public sealed class SeriesBookingDatePickerTests
         var uiCulture = CultureInfo.CurrentUICulture;
         UiLanguages.Use("de");
         var settings = new MemorySettings(new AppSettings());
-        using var viewModel = new SeriesBookingViewModel(settings, new IdleTimeEntryService());
+        using var viewModel = new SeriesBookingViewModel(settings, new TimeEntryServiceStub());
         viewModel.FromDate = new DateTime(2026, 12, 3);
         viewModel.ToDate = new DateTime(2026, 12, 3);
         var view = new SeriesBookingView { DataContext = viewModel };
@@ -71,34 +71,5 @@ public sealed class SeriesBookingDatePickerTests
             window.UpdateLayout();
             await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
         }
-    }
-
-    private sealed class MemorySettings(AppSettings settings) : IAppSettingsService
-    {
-        public string SettingsFilePath => "in-memory";
-        public AppSettings Load() => settings;
-        public void Save(AppSettings value) => settings = value;
-        public void Update(Action<AppSettings> configure) => configure(settings);
-    }
-
-    private sealed class IdleTimeEntryService : ITimeEntryService
-    {
-        public Task<IReadOnlyList<TimeEntryActivityDto>> GetActivitiesAsync(string baseUrl, string apiKey, int? issueId = null, int? projectId = null, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<TimeEntryActivityDto>>([]);
-
-        public Task<IReadOnlyList<TimeEntryCustomFieldValueDto>> GetRecentCustomFieldValuesAsync(string baseUrl, string apiKey, int? issueId = null, int? projectId = null, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<TimeEntryCustomFieldValueDto>>([]);
-
-        public Task<TimeEntryLoadResult> GetMyTimeEntriesAsync(string baseUrl, string apiKey, DateTime from, DateTime to, CancellationToken cancellationToken = default) =>
-            Task.FromResult(new TimeEntryLoadResult { Success = true });
-
-        public Task<TimeEntryOperationResult> CreateTimeEntryAsync(string baseUrl, string apiKey, TimeEntryCreateRequest request, CancellationToken cancellationToken = default) =>
-            Task.FromResult(new TimeEntryOperationResult { Success = true });
-
-        public Task<TimeEntryOperationResult> UpdateTimeEntryAsync(string baseUrl, string apiKey, int timeEntryId, TimeEntryUpdateRequest request, CancellationToken cancellationToken = default) =>
-            Task.FromResult(new TimeEntryOperationResult { Success = true });
-
-        public Task<TimeEntryOperationResult> DeleteTimeEntryAsync(string baseUrl, string apiKey, int timeEntryId, CancellationToken cancellationToken = default) =>
-            Task.FromResult(new TimeEntryOperationResult { Success = true });
     }
 }

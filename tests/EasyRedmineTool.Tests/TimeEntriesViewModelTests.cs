@@ -726,7 +726,7 @@ public class TimeEntriesViewModelTests
         }
     }
 
-    private sealed class FakeTimeEntryService : ITimeEntryService
+    private sealed class FakeTimeEntryService : TimeEntryServiceStub
     {
         private List<TimeEntryDto> _entries = [];
 
@@ -750,23 +750,7 @@ public class TimeEntriesViewModelTests
 
         public bool LoadSuccess { get; set; } = true;
 
-        public Task<IReadOnlyList<TimeEntryActivityDto>> GetActivitiesAsync(
-            string baseUrl,
-            string apiKey,
-            int? issueId = null,
-            int? projectId = null,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<TimeEntryActivityDto>>([]);
-
-        public Task<IReadOnlyList<TimeEntryCustomFieldValueDto>> GetRecentCustomFieldValuesAsync(
-            string baseUrl,
-            string apiKey,
-            int? issueId = null,
-            int? projectId = null,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<TimeEntryCustomFieldValueDto>>([]);
-
-        public Task<TimeEntryLoadResult> GetMyTimeEntriesAsync(
+        public override Task<TimeEntryLoadResult> GetMyTimeEntriesAsync(
             string baseUrl,
             string apiKey,
             DateTime from,
@@ -785,7 +769,7 @@ public class TimeEntriesViewModelTests
                 : new TimeEntryLoadResult { Success = false, Message = "load failed" });
         }
 
-        public Task<TimeEntryOperationResult> CreateTimeEntryAsync(
+        public override Task<TimeEntryOperationResult> CreateTimeEntryAsync(
             string baseUrl,
             string apiKey,
             TimeEntryCreateRequest request,
@@ -805,20 +789,5 @@ public class TimeEntriesViewModelTests
 
             return PendingCreate?.Task ?? Task.FromResult(new TimeEntryOperationResult { Success = true });
         }
-
-        public Task<TimeEntryOperationResult> UpdateTimeEntryAsync(
-            string baseUrl,
-            string apiKey,
-            int timeEntryId,
-            TimeEntryUpdateRequest request,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(new TimeEntryOperationResult { Success = true });
-
-        public Task<TimeEntryOperationResult> DeleteTimeEntryAsync(
-            string baseUrl,
-            string apiKey,
-            int timeEntryId,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(new TimeEntryOperationResult { Success = true });
     }
 }

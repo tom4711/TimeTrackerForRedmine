@@ -101,7 +101,7 @@ public sealed class DiagnosticsTests : IDisposable
     public void A_missing_browser_shows_a_message_instead_of_crashing()
     {
         RedmineLinks.UrlOpener = _ => throw new System.ComponentModel.Win32Exception();
-        var settings = new BookingLifecycleTests.MemorySettings();
+        var settings = BookingLifecycleTests.CreateSettings();
         settings.Value.LastLoadedTicketIds = [42];
 
         using var times = new TimeEntriesViewModel(settings, new BookingLifecycleTests.ControlledTimeService());
@@ -133,12 +133,6 @@ public sealed class DiagnosticsTests : IDisposable
         Assert.True(Directory.Exists(_directory));
         Assert.Equal([_directory], opened);
         Assert.False(about.OpenFailed);
-    }
-
-    private sealed class ManualClock : TimeProvider
-    {
-        public DateTimeOffset Now = new(2026, 12, 24, 9, 0, 0, TimeSpan.Zero);
-        public override DateTimeOffset GetUtcNow() => Now;
     }
 
     private sealed class RecordingLogger : ILogger

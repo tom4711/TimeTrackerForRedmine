@@ -6,6 +6,10 @@
   <ItemGroup>
     <PackageReference Include="Avalonia.Headless.XUnit" />
     <PackageReference Include="Avalonia.Skia" />
+    <PackageReference Include="coverlet.collector">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="xunit.runner.visualstudio">
@@ -13,6 +17,6 @@
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
   </ItemGroup>
-  <ItemGroup><Using Include="Xunit" /></ItemGroup>
-  <ItemGroup><ProjectReference Include="../../src/EasyRedmineTool.Mobile/EasyRedmineTool.Mobile.csproj" /></ItemGroup>
+  <ItemGroup><Using Include="EasyRedmineTool.Testing" /><Using Include="Xunit" /></ItemGroup>
+  <ItemGroup><ProjectReference Include="../../src/EasyRedmineTool.Mobile/EasyRedmineTool.Mobile.csproj" /><ProjectReference Include="../EasyRedmineTool.Testing/EasyRedmineTool.Testing.csproj" /></ItemGroup>
 </Project>
