@@ -8,8 +8,20 @@ using System.Collections.ObjectModel;
 public partial class TimeEntriesViewModel
 {
     private List<WorkTimerState> _timers = [];
+    private TimeProvider _clock = TimeProvider.System;
 
-    internal TimeProvider Clock { get; set; } = TimeProvider.System;
+    internal TimeProvider Clock
+    {
+        get => _clock;
+        set
+        {
+            _clock = value;
+            _shownDay = Today;
+        }
+    }
+
+    /// <summary>The current calendar day; everything about "today" goes through here.</summary>
+    internal DateTime Today => Clock.GetLocalNow().Date;
 
     internal DateTime UtcNow => Clock.GetUtcNow().UtcDateTime;
 
@@ -36,9 +48,10 @@ public partial class TimeEntriesViewModel
         OnPropertyChanged(nameof(HasActiveTimers));
     }
 
-    /// <summary>Called once a second by the view: only the elapsed times change.</summary>
+    /// <summary>Called once a second by the view: updates the elapsed times and notices a new day.</summary>
     public void TickTimers()
     {
+        FollowCalendar();
         var now = UtcNow;
         if (IsTimerPromptVisible) OnPropertyChanged(nameof(PromptElapsedText));
         foreach (var item in ActiveTimers)

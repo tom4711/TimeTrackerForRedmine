@@ -20,8 +20,9 @@ public static class MobileServiceCollectionExtensions
             .SetMinimumLevel(LogLevel.Warning));
         services.AddSingleton(platform);
 
-        // On iOS the native NSUrlSession handler is used by default; it follows network changes itself.
-        services.AddHttpClient<EasyRedmineApiClient>(client => client.Timeout = TimeSpan.FromSeconds(30));
+        // Keeps the platform's default handler and only stops it from following redirects.
+        services.AddHttpClient<EasyRedmineApiClient>(client => client.Timeout = TimeSpan.FromSeconds(30))
+            .ConfigurePrimaryHttpMessageHandler((handler, _) => RedmineHttpHandler.DisableRedirects(handler));
         // The built-in demo (App Store review, trying the app) answers on the device instead of a server.
         services.AddSingleton<DemoRedmineApiClient>();
         services.AddTransient<IEasyRedmineApiClient>(provider => new DemoAwareRedmineApiClient(

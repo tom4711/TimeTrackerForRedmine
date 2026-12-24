@@ -144,6 +144,54 @@ public class TimeEntryServiceTests
         Assert.Equal(0, ticketService.InvalidateCount);
     }
 
+    public static TheoryData<Exception, TimeEntryOutcome> TransportFailures => new()
+    {
+        { new TaskCanceledException("timeout"), TimeEntryOutcome.Unknown },
+        { new HttpRequestException(HttpRequestError.ResponseEnded), TimeEntryOutcome.Unknown },
+        { new HttpRequestException(HttpRequestError.Unknown), TimeEntryOutcome.Unknown },
+        { new HttpRequestException(HttpRequestError.ConnectionError), TimeEntryOutcome.Rejected },
+        { new HttpRequestException(HttpRequestError.NameResolutionError), TimeEntryOutcome.Rejected },
+        { new HttpRequestException(HttpRequestError.SecureConnectionError), TimeEntryOutcome.Rejected },
+        { new UriFormatException("bad address"), TimeEntryOutcome.Rejected },
+        { new RedmineApiException("time_entries.json", 301, "Moved"), TimeEntryOutcome.Rejected }
+    };
+
+    [Theory]
+    [MemberData(nameof(TransportFailures))]
+    public async Task Failed_writes_are_unknown_once_the_request_may_have_reached_the_server(Exception failure, TimeEntryOutcome expected)
+    {
+        var ticketService = new RecordingTicketService();
+        var service = new TimeEntryService(
+            new FakeApiClient { CreateException = failure }, ticketService, NullLogger<TimeEntryService>.Instance);
+
+        TimeEntryOperationResult[] results =
+        [
+            await service.CreateTimeEntryAsync("https://redmine.example/", "secret", new TimeEntryCreateRequest { IssueId = 42 }),
+            await service.UpdateTimeEntryAsync("https://redmine.example/", "secret", 7, new TimeEntryUpdateRequest { IssueId = 42 }),
+            await service.DeleteTimeEntryAsync("https://redmine.example/", "secret", 7)
+        ];
+
+        Assert.All(results, result => Assert.Equal(expected, result.Outcome));
+        Assert.Equal(expected == TimeEntryOutcome.Unknown ? 3 : 0, ticketService.InvalidateCount);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.OK, TimeEntryOutcome.Unknown)]
+    [InlineData(HttpStatusCode.BadGateway, TimeEntryOutcome.Unknown)]
+    [InlineData(HttpStatusCode.GatewayTimeout, TimeEntryOutcome.Unknown)]
+    [InlineData(HttpStatusCode.UnprocessableEntity, TimeEntryOutcome.Rejected)]
+    [InlineData(HttpStatusCode.Forbidden, TimeEntryOutcome.Rejected)]
+    public async Task Create_needs_the_confirmation_of_the_server(HttpStatusCode statusCode, TimeEntryOutcome expected)
+    {
+        var apiClient = new FakeApiClient { CreateResponse = new HttpResponseMessage(statusCode) };
+        var service = new TimeEntryService(apiClient, new RecordingTicketService(), NullLogger<TimeEntryService>.Instance);
+
+        var result = await service.CreateTimeEntryAsync(
+            "https://redmine.example/", "secret", new TimeEntryCreateRequest { IssueId = 42, Hours = 1, SpentOn = "2026-06-07", ActivityId = 9 });
+
+        Assert.Equal(expected, result.Outcome);
+    }
+
     [Fact]
     public async Task UpdateTimeEntryAsync_invalidates_ticket_cache_on_success()
     {
@@ -222,6 +270,7 @@ public class TimeEntryServiceTests
     {
         public HttpResponseMessage CreateResponse { get; set; } = new(HttpStatusCode.OK);
         public Exception? GetTimeEntriesException { get; set; }
+        public Exception? CreateException { get; set; }
         public int ActivityLoadCount { get; private set; }
 
         public Task<HttpResponseMessage> GetCurrentUserAsync(string baseUrl, string apiKey, CancellationToken cancellationToken = default) =>
@@ -297,7 +346,7 @@ public class TimeEntryServiceTests
             string apiKey,
             TimeEntryCreateRequest request,
             CancellationToken cancellationToken = default) =>
-            Task.FromResult(CreateResponse);
+            CreateException is null ? Task.FromResult(CreateResponse) : Task.FromException<HttpResponseMessage>(CreateException);
 
         public Task<HttpResponseMessage> UpdateTimeEntryAsync(
             string baseUrl,
@@ -305,14 +354,14 @@ public class TimeEntryServiceTests
             int timeEntryId,
             TimeEntryUpdateRequest request,
             CancellationToken cancellationToken = default) =>
-            Task.FromResult(CreateResponse);
+            CreateException is null ? Task.FromResult(CreateResponse) : Task.FromException<HttpResponseMessage>(CreateException);
 
         public Task<HttpResponseMessage> DeleteTimeEntryAsync(
             string baseUrl,
             string apiKey,
             int timeEntryId,
             CancellationToken cancellationToken = default) =>
-            Task.FromResult(CreateResponse);
+            CreateException is null ? Task.FromResult(CreateResponse) : Task.FromException<HttpResponseMessage>(CreateException);
     }
 
     private sealed class RecordingTicketService : ITicketService
