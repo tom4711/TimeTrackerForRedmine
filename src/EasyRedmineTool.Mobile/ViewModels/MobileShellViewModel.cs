@@ -8,6 +8,7 @@ using CommunityToolkit.Mvvm.Input;
 using EasyRedmineTool.Core.Configuration;
 using EasyRedmineTool.Core.Diagnostics;
 using EasyRedmineTool.Core.Localization;
+using EasyRedmineTool.Core.Services;
 using EasyRedmineTool.Core.Services.Interfaces;
 using EasyRedmineTool.Core.ViewModels;
 
@@ -29,7 +30,7 @@ public enum MobileTab
 public partial class MobileShellViewModel : ViewModelBase, IDisposable
 {
     private readonly IAppSettingsService _appSettingsService;
-    private CancellationTokenSource? _detailFormCts;
+    private readonly LatestOperation _detailForm = new();
     private bool _disposed;
 
     [ObservableProperty]
@@ -189,18 +190,23 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
     private void OpenRow(FavoriteTimeEntryRowViewModel? row)
     {
         if (row is null) return;
-        CancelDetailFormLoad();
+        _detailForm.Cancel();
         TimeEntries.SelectedRow = row;
-        _detailFormCts = new CancellationTokenSource();
-        row.EnsureFormLoadedAsync(_detailFormCts.Token).Forget();
+        LoadDetailFormAsync(row).Forget();
         SelectedTab = MobileTab.Book;
         IsDetailOpen = true;
+    }
+
+    private async Task LoadDetailFormAsync(FavoriteTimeEntryRowViewModel row)
+    {
+        using var operation = _detailForm.Start();
+        await row.EnsureFormLoadedAsync(operation.Token);
     }
 
     [RelayCommand]
     private void CloseDetail()
     {
-        CancelDetailFormLoad();
+        _detailForm.Cancel();
         IsDetailOpen = false;
     }
 
@@ -252,13 +258,9 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
     private void OnSettingsSaved(object? sender, EventArgs e)
     {
         PersistenceWarning = _appSettingsService.LastPersistenceError ?? string.Empty;
-        Tickets.ReloadSettings();
         TimeEntries.ClearFocusedIssue();
         TimeEntries.ReloadFavorites();
-        RecentWeeks.ResetForConnectionChange();
         TimeEntries.ReloadTodayBookedHoursAsync().Forget();
-        Week.Reset();
-        RecentWeeks.ResetForConnectionChange();
         if (IsWeekTab) RefreshWeek();
     }
 
@@ -308,18 +310,11 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
             if (!_disposed && _appSettingsService.LastPersistenceError is null) PersistenceWarning = string.Empty;
         });
 
-    private void CancelDetailFormLoad()
-    {
-        _detailFormCts?.Cancel();
-        _detailFormCts?.Dispose();
-        _detailFormCts = null;
-    }
-
     public void Dispose()
     {
         if (_disposed) return;
         _disposed = true;
-        CancelDetailFormLoad();
+        _detailForm.Dispose();
         _appSettingsService.PersistenceFailed -= OnPersistenceFailed;
         _appSettingsService.PersistenceSucceeded -= OnPersistenceSucceeded;
         Settings.SettingsSaved -= OnSettingsSaved;

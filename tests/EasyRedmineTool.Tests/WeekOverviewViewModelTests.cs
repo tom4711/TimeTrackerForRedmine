@@ -92,7 +92,7 @@ public class WeekOverviewViewModelTests
     }
 
     [Fact]
-    public async Task Reset_drops_the_entries_of_the_previous_connection()
+    public async Task Another_connection_drops_the_entries_of_the_previous_one()
     {
         var (vm, settings, service) = Create();
         using var _vm = vm;
@@ -100,7 +100,6 @@ public class WeekOverviewViewModelTests
         await vm.ReloadAsync();
 
         settings.Value = settings.Value with { ApiKey = string.Empty };
-        vm.Reset();
 
         Assert.False(vm.IsLoaded);
         Assert.Empty(vm.Tickets);

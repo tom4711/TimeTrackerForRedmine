@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using EasyRedmineTool.Core;
 using EasyRedmineTool.Core.Configuration;
 using EasyRedmineTool.Core.Localization;
+using EasyRedmineTool.Core.Services;
 using EasyRedmineTool.Core.Services.Interfaces;
 
 using System.Collections.ObjectModel;
@@ -14,7 +15,7 @@ public partial class WeeklySummaryViewModel : ViewModelBase, IDisposable
 {
     private readonly IAppSettingsService _appSettingsService;
     private readonly ITimeEntryService _timeEntryService;
-    private CancellationTokenSource? _reloadCts;
+    private readonly LatestOperation _reload;
 
     private LocalizedMessage _status;
     private Func<string> _weeklyTargetLabel = Empty;
@@ -114,6 +115,8 @@ public partial class WeeklySummaryViewModel : ViewModelBase, IDisposable
     {
         _appSettingsService = appSettingsService;
         _timeEntryService = timeEntryService;
+        _reload = new(appSettingsService.Connection, busy => IsBusy = busy);
+        appSettingsService.Connection.Changed += OnConnectionChanged;
 
         PrepareView();
     }
@@ -141,7 +144,7 @@ public partial class WeeklySummaryViewModel : ViewModelBase, IDisposable
         }
 
         OnPropertyChanged(nameof(IsCurrentQuarter));
-        CancelReload();
+        _reload.Cancel();
         ClearLoadedData();
         SetStatus(NotLoadedStatus());
     }
@@ -149,25 +152,20 @@ public partial class WeeklySummaryViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     public async Task ReloadWeeklySummaryAsync()
     {
-        CancelReload();
-        var reloadCts = BeginReload();
-        var cancellationToken = reloadCts.Token;
-
         var settings = _appSettingsService.Load();
         if (string.IsNullOrWhiteSpace(settings.ApiKey))
         {
             SetStatus(LocalizedMessage.FromKey(TextKeys.SummaryStatusApiKeyMissing, GetQuarterName(SelectedQuarterStart)));
+            _reload.Cancel();
             ClearLoadedData();
-            CompleteReload(reloadCts);
             return;
         }
 
+        using var operation = _reload.Start();
         try
         {
-            IsBusy = true;
             SetStatus(LocalizedMessage.FromKey(TextKeys.SummaryStatusLoading));
 
-            var requestedIdentity = CurrentIdentity();
             var requestedQuarter = SelectedQuarterStart;
             var (from, to, _) = GetSelectedQuarterRange(requestedQuarter);
 
@@ -175,9 +173,9 @@ public partial class WeeklySummaryViewModel : ViewModelBase, IDisposable
                 settings.GetConnection(),
                 from,
                 to,
-                cancellationToken);
+                operation.Token);
 
-            if (cancellationToken.IsCancellationRequested || requestedQuarter != SelectedQuarterStart || requestedIdentity != CurrentIdentity())
+            if (!operation.IsCurrent)
             {
                 return;
             }
@@ -210,24 +208,18 @@ public partial class WeeklySummaryViewModel : ViewModelBase, IDisposable
                 ? LocalizedMessage.FromKey(TextKeys.SummaryStatusNoEntries, GetQuarterName(requestedQuarter))
                 : LocalizedMessage.None);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (!operation.IsCurrent)
         {
             // A newer reload superseded this request.
         }
-        finally
-        {
-            CompleteReload(reloadCts);
-        }
     }
 
-    public void ResetForConnectionChange()
+    private void OnConnectionChanged(object? sender, EventArgs e)
     {
-        CancelReload();
+        _reload.Cancel();
         ClearLoadedData();
         PrepareView();
     }
-
-    private string CurrentIdentity() => _appSettingsService.CurrentConnection.Id;
 
     [RelayCommand]
     private void PreviousQuarter() => SelectedQuarterStart = SelectedQuarterStart.AddMonths(-3);
@@ -505,39 +497,10 @@ public partial class WeeklySummaryViewModel : ViewModelBase, IDisposable
         OpenTimeEntryRequested?.Invoke(this, issueId);
     }
 
-    private void CancelReload()
-    {
-        var reloadCts = _reloadCts;
-        _reloadCts = null;
-        if (reloadCts is not null)
-        {
-            IsBusy = false;
-            reloadCts.Cancel();
-            reloadCts.Dispose();
-        }
-    }
-
-    private CancellationTokenSource BeginReload()
-    {
-        var reloadCts = new CancellationTokenSource();
-        _reloadCts = reloadCts;
-        return reloadCts;
-    }
-
-    private void CompleteReload(CancellationTokenSource reloadCts)
-    {
-        if (_reloadCts != reloadCts)
-        {
-            return;
-        }
-
-        IsBusy = false;
-        _reloadCts = null;
-    }
-
     public void Dispose()
     {
-        CancelReload();
+        _appSettingsService.Connection.Changed -= OnConnectionChanged;
+        _reload.Dispose();
         GC.SuppressFinalize(this);
     }
 }

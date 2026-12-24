@@ -9,6 +9,7 @@ using EasyRedmineTool.Core.Configuration;
 using EasyRedmineTool.Core.Diagnostics;
 using EasyRedmineTool.Core.Localization;
 using EasyRedmineTool.Core.Models.Tickets;
+using EasyRedmineTool.Core.Services;
 using EasyRedmineTool.Core.Services.Interfaces;
 
 using System.Collections.ObjectModel;
@@ -20,13 +21,13 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
     private readonly IAppSettingsService _appSettingsService;
     private readonly HashSet<int> _favoriteTicketIds = [];
     private readonly HashSet<int> _lastLoadedTicketIds = [];
-    private CancellationTokenSource? _operationCts;
+    private readonly LatestOperation _operation;
+    private readonly LatestOperation _statusLoad;
     private TicketStatusFilterKind _pendingStatusFilterKind = TicketStatusFilterKind.Open;
     private int? _pendingStatusId;
     private string? _pendingStatusName;
     private bool _isRestoringStatusFilter;
     private bool _isReloadingSettings;
-    private long _statusLoadVersion;
     private Func<string> _statusBuilder = static () => string.Empty;
 
     [ObservableProperty]
@@ -127,6 +128,9 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
     {
         _ticketService = ticketService;
         _appSettingsService = appSettingsService;
+        _operation = new(appSettingsService.Connection, busy => IsBusy = busy);
+        _statusLoad = new(appSettingsService.Connection);
+        appSettingsService.Connection.Changed += OnConnectionChanged;
 
         ReloadSettings();
     }
@@ -218,9 +222,11 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private void SelectTimeEntryLookback12Months() => TimeEntryLookbackMonths = 12;
 
+    private void OnConnectionChanged(object? sender, EventArgs e) => ReloadSettings();
+
     public void ReloadSettings()
     {
-        CancelOperation();
+        _operation.Cancel();
         var settings = _appSettingsService.Load();
 
         _favoriteTicketIds.Clear();
@@ -280,27 +286,17 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private async Task LoadTicketsAsync()
     {
-        var operationCts = BeginOperation();
-        var cancellationToken = operationCts.Token;
-
+        using var operation = _operation.Start();
         try
         {
-            IsBusy = true;
             SetStatus(static () => UiText.Instance[TextKeys.TicketsStatusLoading]);
             SyncPendingFromSelection();
             var filter = BuildCurrentFilter();
-            var connection = _appSettingsService.CurrentConnection;
-            var result = await _ticketService.GetTicketsForListAsync(connection, filter, cancellationToken);
+            var connection = _appSettingsService.Connection.Current;
+            var result = await _ticketService.GetTicketsForListAsync(connection, filter, operation.Token);
 
-            if (cancellationToken.IsCancellationRequested)
+            if (!operation.IsCurrent)
             {
-                return;
-            }
-
-            if (!IsCurrentConnection(connection))
-            {
-                // The list on screen belongs to the previous connection.
-                Tickets.Clear();
                 return;
             }
 
@@ -322,20 +318,17 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
                 ? BuildLoadStatusMessage(loadedCount, filter, selectedStatus)
                 : $"{BuildLoadStatusMessage(loadedCount, filter, selectedStatus)} {UiText.Instance.Get(TextKeys.TicketsStatusMissing, missingCount)}");
         }
-        catch (OperationCanceledException)
+        catch (Exception) when (!operation.IsCurrent)
         {
-            // A newer operation superseded this request.
+            // A newer operation or another connection replaced this request.
         }
         catch (Exception ex)
         {
-            if (cancellationToken.IsCancellationRequested) return;
             SetStatus(() => UiText.Instance.Get(TextKeys.TicketsStatusLoadFailed, ex.Message));
         }
         finally
         {
-            var isCurrentOperation = _operationCts == operationCts;
-            CompleteOperation(operationCts);
-            if (isCurrentOperation)
+            if (operation.IsCurrent)
             {
                 ApplyTicketFilter();
             }
@@ -360,16 +353,13 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        var operationCts = BeginOperation();
-        var cancellationToken = operationCts.Token;
-
+        using var operation = _operation.Start();
         try
         {
-            IsBusy = true;
-            var connection = _appSettingsService.CurrentConnection;
-            var ticket = await _ticketService.GetIssueByIdAsync(connection, ticketId, cancellationToken);
+            var connection = _appSettingsService.Connection.Current;
+            var ticket = await _ticketService.GetIssueByIdAsync(connection, ticketId, operation.Token);
 
-            if (cancellationToken.IsCancellationRequested || !IsCurrentConnection(connection))
+            if (!operation.IsCurrent)
             {
                 return;
             }
@@ -388,18 +378,13 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
             SetStatus(() => UiText.Instance.Get(TextKeys.TicketsStatusAdded, addedId));
             ApplyTicketFilter();
         }
-        catch (OperationCanceledException)
+        catch (Exception) when (!operation.IsCurrent)
         {
-            // A newer operation superseded this request.
+            // A newer operation or another connection replaced this request.
         }
         catch (Exception ex)
         {
-            if (cancellationToken.IsCancellationRequested) return;
             SetStatus(() => UiText.Instance.Get(TextKeys.TicketsStatusAddFailed, ex.Message));
-        }
-        finally
-        {
-            CompleteOperation(operationCts);
         }
     }
 
@@ -422,7 +407,7 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        var connection = _appSettingsService.CurrentConnection;
+        var connection = _appSettingsService.Connection.Current;
         if (!RedmineLinks.OpenIssueInBrowser(connection.BaseUrl, ticketItem.Ticket.Id))
         {
             SetStatus(static () => UiText.Instance[TextKeys.LinkOpenFailed]);
@@ -431,9 +416,8 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
 
     internal async Task ReloadStatusFilterOptionsAsync(CancellationToken cancellationToken = default)
     {
-        var version = ++_statusLoadVersion;
-        var connection = _appSettingsService.CurrentConnection;
-        bool IsCurrent() => version == _statusLoadVersion && !cancellationToken.IsCancellationRequested && IsCurrentConnection(connection);
+        using var operation = _statusLoad.Start(cancellationToken);
+        var connection = _appSettingsService.Connection.Current;
         if (string.IsNullOrWhiteSpace(connection.BaseUrl) || string.IsNullOrWhiteSpace(connection.ApiKey))
         {
             ApplyDefaultStatusFilterOptions();
@@ -443,8 +427,8 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
 
         try
         {
-            var statuses = await _ticketService.GetIssueStatusesAsync(connection, cancellationToken);
-            if (!IsCurrent())
+            var statuses = await _ticketService.GetIssueStatusesAsync(connection, operation.Token);
+            if (!operation.IsCurrent)
             {
                 return;
             }
@@ -452,13 +436,12 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
             RebuildStatusFilterOptions(statuses);
             RestoreSelectedStatusFilter();
         }
-        catch (OperationCanceledException)
+        catch (Exception) when (!operation.IsCurrent)
         {
             // Superseded/canceled metadata loads must not change current filters.
         }
         catch (RedmineApiException ex) when (ex.StatusCode is not null)
         {
-            if (!IsCurrent()) return;
             ApplyDefaultStatusFilterOptions();
             RestoreSelectedStatusFilter();
             var message = ex.Message;
@@ -466,7 +449,6 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
         }
         catch
         {
-            if (!IsCurrent()) return;
             ApplyDefaultStatusFilterOptions();
             RestoreSelectedStatusFilter();
         }
@@ -708,8 +690,6 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
             _ => UiText.Instance[TextKeys.TicketsFilterStatusAll]
         };
 
-    private bool IsCurrentConnection(RedmineConnection connection) => connection.Id == _appSettingsService.CurrentConnection.Id;
-
     /// <summary>Adds to what is stored instead of storing the list on screen, which may show only a part of it.</summary>
     private void PersistAddedTicket(IssueDto ticket) =>
         _appSettingsService.Update(settings => settings with
@@ -755,36 +735,11 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
         });
     }
 
-    private CancellationTokenSource BeginOperation()
-    {
-        CancelOperation();
-        var operationCts = new CancellationTokenSource();
-        _operationCts = operationCts;
-        return operationCts;
-    }
-
-    private void CompleteOperation(CancellationTokenSource operationCts)
-    {
-        if (_operationCts != operationCts)
-        {
-            return;
-        }
-
-        IsBusy = false;
-        _operationCts = null;
-    }
-
-    private void CancelOperation()
-    {
-        _operationCts?.Cancel();
-        _operationCts?.Dispose();
-        _operationCts = null;
-        IsBusy = false;
-    }
-
     public void Dispose()
     {
-        CancelOperation();
+        _appSettingsService.Connection.Changed -= OnConnectionChanged;
+        _operation.Dispose();
+        _statusLoad.Dispose();
         GC.SuppressFinalize(this);
     }
 }

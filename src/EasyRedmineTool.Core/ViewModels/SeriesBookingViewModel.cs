@@ -9,6 +9,7 @@ using EasyRedmineTool.Core.Diagnostics;
 using EasyRedmineTool.Core.Localization;
 using EasyRedmineTool.Core.Models.TimeEntries;
 using EasyRedmineTool.Core.Models.Tickets;
+using EasyRedmineTool.Core.Services;
 using EasyRedmineTool.Core.Services.Interfaces;
 
 using System.Collections.Generic;
@@ -19,13 +20,9 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
 {
     private readonly IAppSettingsService _appSettingsService;
     private readonly ITimeEntryService _timeEntryService;
-    private CancellationTokenSource? _ticketDetailsCts;
-    private CancellationTokenSource? _ticketFilterCts;
-    private CancellationTokenSource? _previewCts;
-    private string _connectionIdentity;
-    private int _connectionVersion;
-    private string _confirmedConnectionIdentity = string.Empty;
-    private int _confirmedConnectionVersion;
+    private readonly LatestOperation _ticketDetailsLoad;
+    private readonly LatestOperation _ticketFilter;
+    private readonly LatestOperation _previewLoad;
     private int _previewVersion;
     private int _previewLoadVersion;
     private bool _cancelBookingRequested;
@@ -157,7 +154,10 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
     {
         _appSettingsService = appSettingsService;
         _timeEntryService = timeEntryService;
-        _connectionIdentity = CurrentConnectionIdentity();
+        _ticketDetailsLoad = new(appSettingsService.Connection);
+        _ticketFilter = new(appSettingsService.Connection);
+        _previewLoad = new(appSettingsService.Connection, busy => IsLoadingPreview = busy);
+        appSettingsService.Connection.Changed += OnConnectionChanged;
     }
 
     public ObservableCollection<IssueDto> Tickets { get; } = [];
@@ -286,11 +286,6 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
 
     public void PrepareView()
     {
-        if (_connectionIdentity != CurrentConnectionIdentity())
-        {
-            ResetForConnectionChange();
-        }
-
         ReloadTickets();
         SetStatus(LocalizedMessage.None);
 
@@ -300,12 +295,10 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
         }
     }
 
-    public void ResetForConnectionChange()
+    private void OnConnectionChanged(object? sender, EventArgs e)
     {
-        _connectionVersion++;
-        _connectionIdentity = CurrentConnectionIdentity();
-        CancelTicketDetailsLoad();
-        CancelTicketFilterLoad();
+        _ticketDetailsLoad.Cancel();
+        _ticketFilter.Cancel();
         ClearPreview();
         Tickets.Clear();
         SelectedTicket = null;
@@ -318,21 +311,15 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
         _confirmedCustomFields = [];
         _confirmedComments = string.Empty;
         _confirmedHours = 0;
-        _confirmedConnectionIdentity = string.Empty;
         SetConfirmation(null);
         Comments = string.Empty;
         TicketFilterText = string.Empty;
-        CancelTicketFilterLoad();
+        _ticketFilter.Cancel();
         SetScopeSummary(null, 0, false);
         SetStatus(LocalizedMessage.None);
         ClearWarnings();
         OnPropertyChanged(nameof(HasCustomFields));
     }
-
-    private string CurrentConnectionIdentity() => _appSettingsService.CurrentConnection.Id;
-
-    private bool IsCurrentConnection(string identity, int version) =>
-        version == _connectionVersion && identity == _connectionIdentity && identity == CurrentConnectionIdentity();
 
     partial void OnSelectedTicketChanged(IssueDto? value)
     {
@@ -359,21 +346,17 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
 
     private async Task ReloadTicketsDebouncedAsync()
     {
-        _ticketFilterCts?.Cancel();
-        _ticketFilterCts?.Dispose();
-        _ticketFilterCts = new CancellationTokenSource();
-        var token = _ticketFilterCts.Token;
-
+        using var operation = _ticketFilter.Start();
         try
         {
-            await Task.Delay(250, token);
+            await Task.Delay(250, operation.Token);
         }
         catch (OperationCanceledException)
         {
             return;
         }
 
-        if (!token.IsCancellationRequested)
+        if (operation.IsCurrent)
         {
             ReloadTickets();
         }
@@ -460,9 +443,7 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
         IReadOnlySet<DateTime>? bookedDates = null,
         HashSet<DateTime>? selectedDates = null)
     {
-        var connectionIdentity = _connectionIdentity;
-        var connectionVersion = _connectionVersion;
-        if (!IsCurrentConnection(connectionIdentity, connectionVersion) || IsLoadingPreview || IsBooking)
+        if (IsLoadingPreview || IsBooking)
         {
             return false;
         }
@@ -529,30 +510,20 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
         }
 
         _previewLoadVersion++;
-        var previewCts = new CancellationTokenSource();
-        _previewCts = previewCts;
-        var previewToken = previewCts.Token;
+        using var operation = _previewLoad.Start();
         try
         {
-            IsLoadingPreview = true;
             SetStatus(LocalizedMessage.FromKey(TextKeys.SeriesStatusChecking));
-            var previewVersion = _previewVersion;
             var ticketId = SelectedTicket.Id;
 
             var loadResult = await _timeEntryService.GetMyTimeEntriesAsync(
                 settings.GetConnection(),
                 FromDate.Value.Date,
                 ToDate.Value.Date,
-                previewToken);
+                operation.Token);
 
-            if (!IsCurrentConnection(connectionIdentity, connectionVersion) || previewToken.IsCancellationRequested)
+            if (!operation.IsCurrent)
             {
-                return false;
-            }
-
-            if (previewVersion != _previewVersion)
-            {
-                SetStatus(LocalizedMessage.FromKey(TextKeys.SeriesStatusInputsChanged));
                 return false;
             }
 
@@ -590,18 +561,9 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
             SetStatus(LocalizedMessage.FromKey(TextKeys.SeriesStatusPreview, PreviewRows.Count, PreviewRows.Count(row => row.HasConflict)));
             return true;
         }
-        catch (OperationCanceledException) when (previewToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (!operation.IsCurrent)
         {
             return false;
-        }
-        finally
-        {
-            if (ReferenceEquals(_previewCts, previewCts))
-            {
-                _previewCts = null;
-                IsLoadingPreview = false;
-            }
-            previewCts.Dispose();
         }
     }
 
@@ -641,7 +603,7 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private void RequestBookSeries()
     {
-        if (!IsCurrentConnection(_connectionIdentity, _connectionVersion) || !CanBook || SelectedTicket is null || SelectedActivity is null)
+        if (!CanBook || SelectedTicket is null || SelectedActivity is null)
         {
             return;
         }
@@ -667,8 +629,6 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        _confirmedConnectionIdentity = _connectionIdentity;
-        _confirmedConnectionVersion = _connectionVersion;
         _confirmedDates = selectedRows.Select(row => row.Date).ToList();
         _confirmedTicket = SelectedTicket;
         _confirmedActivity = SelectedActivity;
@@ -704,8 +664,7 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private async Task ConfirmBookSeriesAsync()
     {
-        if (!IsCurrentConnection(_confirmedConnectionIdentity, _confirmedConnectionVersion) ||
-            !ShowBookingConfirmation || IsBooking || _confirmedTicket is null || _confirmedActivity is null)
+        if (!ShowBookingConfirmation || IsBooking || _confirmedTicket is null || _confirmedActivity is null)
         {
             return;
         }
@@ -739,13 +698,12 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        var bookingIdentity = _confirmedConnectionIdentity;
-        var bookingVersion = _confirmedConnectionVersion;
+        var connection = _appSettingsService.Connection.Token;
         var bookingPreviewVersion = _previewVersion;
         var bookingPreviewLoadVersion = _previewLoadVersion;
 
         bool IsBookingPreviewCurrent() =>
-            IsCurrentConnection(bookingIdentity, bookingVersion) &&
+            !connection.IsCancellationRequested &&
             bookingPreviewVersion == _previewVersion && bookingPreviewLoadVersion == _previewLoadVersion;
 
         var bookingTicket = _confirmedTicket;
@@ -768,7 +726,7 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
 
             for (var index = 0; index < selectedRows.Count; index++)
             {
-                if (!IsCurrentConnection(bookingIdentity, bookingVersion))
+                if (connection.IsCancellationRequested)
                 {
                     return;
                 }
@@ -793,7 +751,7 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
                         CustomFields = customFieldValues.ToList()
                     });
 
-                if (!IsCurrentConnection(bookingIdentity, bookingVersion))
+                if (connection.IsCancellationRequested)
                 {
                     return;
                 }
@@ -1033,7 +991,7 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
     private async Task LoadTicketDetailsAsync()
     {
         var ticket = SelectedTicket;
-        CancelTicketDetailsLoad();
+        _ticketDetailsLoad.Cancel();
 
         Activities.Clear();
         CustomFields.Clear();
@@ -1051,26 +1009,23 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        var loadToken = BeginTicketDetailsLoad();
-        var ticketId = ticket.Id;
-        var connectionIdentity = _connectionIdentity;
-        var connectionVersion = _connectionVersion;
-
         var settings = _appSettingsService.Load();
-        if (!IsCurrentConnection(connectionIdentity, connectionVersion) || string.IsNullOrWhiteSpace(settings.ApiKey))
+        if (string.IsNullOrWhiteSpace(settings.ApiKey))
         {
             return;
         }
 
+        using var operation = _ticketDetailsLoad.Start();
+        var ticketId = ticket.Id;
         try
         {
             var loadedActivities = await _timeEntryService.GetActivitiesAsync(
                 settings.GetConnection(),
                 ticketId,
                 ticket.Project?.Id,
-                loadToken);
+                operation.Token);
 
-            if (ShouldIgnoreTicketDetailsResult(ticketId, connectionIdentity, connectionVersion, loadToken))
+            if (!operation.IsCurrent)
             {
                 return;
             }
@@ -1087,9 +1042,9 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
                 settings.GetConnection(),
                 ticketId,
                 ticket.Project?.Id,
-                loadToken);
+                operation.Token);
 
-            if (ShouldIgnoreTicketDetailsResult(ticketId, connectionIdentity, connectionVersion, loadToken))
+            if (!operation.IsCurrent)
             {
                 return;
             }
@@ -1103,47 +1058,23 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
             OnPropertyChanged(nameof(HasCustomFields));
             InvalidateBookingConfirmation();
         }
-        catch (OperationCanceledException) when (loadToken.IsCancellationRequested)
+        catch (Exception) when (!operation.IsCurrent)
         {
+            // Another ticket or connection was chosen.
         }
         catch (Exception ex)
         {
-            if (!ShouldIgnoreTicketDetailsResult(ticketId, connectionIdentity, connectionVersion, loadToken))
-            {
-                HasFormLoadError = true;
-                SetStatus(LocalizedMessage.FromKey(TextKeys.SeriesStatusFormLoadFailed, ex));
-            }
+            HasFormLoadError = true;
+            SetStatus(LocalizedMessage.FromKey(TextKeys.SeriesStatusFormLoadFailed, ex));
         }
-    }
-
-    private bool ShouldIgnoreTicketDetailsResult(int ticketId, string connectionIdentity, int connectionVersion, CancellationToken loadToken) =>
-        loadToken.IsCancellationRequested || SelectedTicket?.Id != ticketId || !IsCurrentConnection(connectionIdentity, connectionVersion);
-
-    private void CancelTicketDetailsLoad()
-    {
-        _ticketDetailsCts?.Cancel();
-        _ticketDetailsCts?.Dispose();
-        _ticketDetailsCts = null;
-    }
-
-    private void CancelTicketFilterLoad()
-    {
-        _ticketFilterCts?.Cancel();
-        _ticketFilterCts?.Dispose();
-        _ticketFilterCts = null;
-    }
-
-    private CancellationToken BeginTicketDetailsLoad()
-    {
-        _ticketDetailsCts = new CancellationTokenSource();
-        return _ticketDetailsCts.Token;
     }
 
     public void Dispose()
     {
-        CancelTicketDetailsLoad();
-        CancelTicketFilterLoad();
-        CancelPreviewLoad();
+        _appSettingsService.Connection.Changed -= OnConnectionChanged;
+        _ticketDetailsLoad.Dispose();
+        _ticketFilter.Dispose();
+        _previewLoad.Dispose();
         GC.SuppressFinalize(this);
     }
 
@@ -1157,18 +1088,9 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
             IncludeSaturday,
             IncludeSunday);
 
-    private void CancelPreviewLoad()
-    {
-        var pending = _previewCts;
-        _previewCts = null;
-        pending?.Cancel();
-        pending?.Dispose();
-        IsLoadingPreview = false;
-    }
-
     private void ClearPreview()
     {
-        CancelPreviewLoad();
+        _previewLoad.Cancel();
         _previewVersion++;
         HasPreview = false;
         PreviewRows.Clear();

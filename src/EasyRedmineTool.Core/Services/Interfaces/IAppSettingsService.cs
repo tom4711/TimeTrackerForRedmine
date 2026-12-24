@@ -11,8 +11,8 @@ public interface IAppSettingsService
 
     string? LastPersistenceError { get; }
 
-    /// <summary>Server and key in use right now.</summary>
-    RedmineConnection CurrentConnection { get; }
+    /// <summary>Server and key in use right now, and the news when they change.</summary>
+    ConnectionContext Connection { get; }
 
     event EventHandler<PersistenceFailedEventArgs>? PersistenceFailed;
     event EventHandler? PersistenceSucceeded;

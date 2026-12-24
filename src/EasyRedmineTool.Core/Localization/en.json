@@ -296,7 +296,6 @@
   "series.status.noWeekday": "Please select at least one weekday.",
   "series.status.noMatchingDays": "There are no matching days in the selected period.",
   "series.status.checking": "Checking existing entries …",
-  "series.status.inputsChanged": "Inputs changed. Please refresh the preview.",
   "series.status.preview": "Preview: {0} days, {1} conflict(s).",
   "series.status.preset": "Period: last {0} days. Refresh the preview.",
   "series.status.noDaysToBook": "No days selected to book.",

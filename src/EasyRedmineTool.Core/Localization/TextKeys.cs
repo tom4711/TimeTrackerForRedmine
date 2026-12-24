@@ -320,7 +320,6 @@ public static class TextKeys
     public const string SeriesStatusNoWeekday = "series.status.noWeekday";
     public const string SeriesStatusNoMatchingDays = "series.status.noMatchingDays";
     public const string SeriesStatusChecking = "series.status.checking";
-    public const string SeriesStatusInputsChanged = "series.status.inputsChanged";
     public const string SeriesStatusPreview = "series.status.preview";
     public const string SeriesStatusPreset = "series.status.preset";
     public const string SeriesStatusNoDaysToBook = "series.status.noDaysToBook";

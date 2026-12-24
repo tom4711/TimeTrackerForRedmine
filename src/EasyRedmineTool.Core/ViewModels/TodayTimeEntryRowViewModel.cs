@@ -23,9 +23,8 @@ public partial class TodayTimeEntryRowViewModel : ViewModelBase
     private bool _isDeleted;
     private bool _awaitsServerState;
     private long _editSession;
-    private readonly string _connectionIdentity;
-    private readonly int _connectionVersion;
-    private bool IsCurrentConnection => _connectionVersion == _parent.ConnectionVersion && _connectionIdentity == _parent.CurrentConnectionIdentity();
+    private readonly CancellationToken _connection;
+    private bool IsCurrentConnection => !_connection.IsCancellationRequested;
 
     // The warning is kept as state and rendered on read, so it follows the active language.
     private LocalizedMessage _warning;
@@ -69,9 +68,7 @@ public partial class TodayTimeEntryRowViewModel : ViewModelBase
         CachedTicket = cachedTicket;
         _appSettingsService = appSettingsService;
         _timeEntryService = timeEntryService;
-        _connectionVersion = parent.ConnectionVersion;
-        var settings = appSettingsService.Load();
-        _connectionIdentity = settings.GetConnection().Id;
+        _connection = appSettingsService.Connection.Token;
 
         Hours = entry.Hours.ToString("0.##", CultureInfo.InvariantCulture);
         Comments = entry.Comments;
