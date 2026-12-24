@@ -45,19 +45,20 @@ public sealed class DesktopSecretStoreTests
         var apiKey = "plain-" + Guid.NewGuid().ToString("N");
         var account = "RedmineApiKey." + ConnectionIdentity.Get("https://redmine.example", apiKey);
         var logger = NullLogger<AppSettingsService>.Instance;
+        var token = TestContext.Current.CancellationToken;
         try
         {
             var before = new AppSettingsService(path, logger, secretStore: null);
             before.Update(settings => { settings.BaseUrl = "https://redmine.example"; settings.ApiKey = apiKey; });
-            await before.FlushAsync();
-            Assert.Contains(apiKey, await File.ReadAllTextAsync(path));
+            await before.FlushAsync(token);
+            Assert.Contains(apiKey, await File.ReadAllTextAsync(path, token));
 
             var after = new AppSettingsService(path, logger, store);
-            await after.InitializeAsync();
-            await after.FlushAsync();
+            await after.InitializeAsync(token);
+            await after.FlushAsync(token);
 
             Assert.Equal(apiKey, after.Load().ApiKey);
-            Assert.DoesNotContain(apiKey, await File.ReadAllTextAsync(path));
+            Assert.DoesNotContain(apiKey, await File.ReadAllTextAsync(path, token));
             Assert.Equal(apiKey, store.Get(account));
         }
         finally

@@ -73,10 +73,10 @@ internal static class MacOsDockIcon
     }
 
     [DllImport(LibObjc)]
-    private static extern IntPtr objc_getClass(string name);
+    private static extern IntPtr objc_getClass([MarshalAs(UnmanagedType.LPUTF8Str)] string name);
 
     [DllImport(LibObjc)]
-    private static extern IntPtr sel_registerName(string name);
+    private static extern IntPtr sel_registerName([MarshalAs(UnmanagedType.LPUTF8Str)] string name);
 
     [DllImport(LibObjc, EntryPoint = "objc_msgSend")]
     private static extern IntPtr objc_msgSend(IntPtr receiver, IntPtr selector);

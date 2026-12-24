@@ -17,6 +17,6 @@ public static class DefaultActivitySelector
             }
         }
 
-        return list.FirstOrDefault();
+        return list.Count > 0 ? list[0] : null;
     }
 }
