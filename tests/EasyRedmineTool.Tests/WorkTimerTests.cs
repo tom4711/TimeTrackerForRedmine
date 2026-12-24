@@ -25,9 +25,8 @@ public class WorkTimerTests
     public void Starting_a_second_timer_pauses_the_first()
     {
         var now = new DateTime(2026, 12, 22, 9, 0, 0, DateTimeKind.Utc);
-        List<WorkTimerState> timers = [];
-        WorkTimers.Start(timers, new IssueDto { Id = 1 }, now);
-        WorkTimers.Start(timers, new IssueDto { Id = 2 }, now.AddMinutes(30));
+        var timers = WorkTimers.Start([], new IssueDto { Id = 1 }, now);
+        timers = WorkTimers.Start(timers, new IssueDto { Id = 2 }, now.AddMinutes(30));
 
         Assert.Null(timers[0].RunningSinceUtc);
         Assert.Equal(TimeSpan.FromMinutes(30), WorkTimers.Elapsed(timers[0], now.AddHours(5)));
@@ -123,8 +122,8 @@ public class WorkTimerTests
         var (vm, settings, _, _) = Create();
         using var _vm = vm;
         vm.FavoriteRows[0].StartTimerCommand.Execute(null);
-        settings.Value.CachedTickets = [];
-        settings.Value.FavoriteTicketIds = [];
+        settings.Value = settings.Value with { CachedTickets = [] };
+        settings.Value = settings.Value with { FavoriteTicketIds = [] };
 
         vm.SelectTimerTicket(42);
 
@@ -214,8 +213,8 @@ public class WorkTimerTests
         try
         {
             var first = new AppSettingsService(path, logger, secretStore: null);
-            first.Update(s => { s.BaseUrl = "https://redmine.example"; s.ApiKey = "one"; });
-            first.Update(s => WorkTimers.Start(s.WorkTimers, new IssueDto { Id = 7, Subject = "Kept" }, started));
+            first.Update(s => s with { BaseUrl = "https://redmine.example", ApiKey = "one" });
+            first.Update(s => s with { WorkTimers = WorkTimers.Start(s.WorkTimers, new IssueDto { Id = 7, Subject = "Kept" }, started) });
             await first.FlushAsync();
 
             var second = new AppSettingsService(path, logger, secretStore: null);
@@ -223,7 +222,7 @@ public class WorkTimerTests
             var timer = Assert.Single(second.Load().WorkTimers);
             Assert.Equal(TimeSpan.FromHours(2), WorkTimers.Elapsed(timer, started.AddHours(2)));
 
-            second.Update(s => s.ApiKey = "two");
+            second.Update(s => s with { ApiKey = "two" });
             Assert.Empty(second.Load().WorkTimers);
             await second.FlushAsync();
         }

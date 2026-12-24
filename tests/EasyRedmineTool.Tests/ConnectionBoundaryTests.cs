@@ -17,8 +17,7 @@ public class ConnectionBoundaryTests
         var service = new PendingTickets();
         using var vm = new TicketListViewModel(service, settings);
         var load = vm.LoadTicketsCommand.ExecuteAsync(null);
-        settings.Value.BaseUrl = "https://other.example/";
-        settings.Value.CachedTickets.Clear();
+        settings.Value = settings.Value with { BaseUrl = "https://other.example/", CachedTickets = [] };
         service.Result.SetResult(new() { Tickets = [new() { Id = 99, Subject = "old server" }] });
         await load;
         Assert.Empty(vm.Tickets);
@@ -32,8 +31,7 @@ public class ConnectionBoundaryTests
         var service = new PendingTickets();
         using var vm = new TicketListViewModel(service, settings);
         var load = vm.LoadTicketsCommand.ExecuteAsync(null);
-        settings.Value.BaseUrl = "https://other.example/";
-        settings.Value.CachedTickets.Clear();
+        settings.Value = settings.Value with { BaseUrl = "https://other.example/", CachedTickets = [] };
         vm.ReloadSettings();
         Assert.False(vm.IsBusy);
         service.Result.SetResult(new() { Tickets = [new() { Id = 99 }] });
@@ -48,7 +46,7 @@ public class ConnectionBoundaryTests
         var service = new BookingLifecycleTests.ControlledTimeService { PendingEntries = new() };
         using var vm = new WeeklySummaryViewModel(settings, service);
         var load = vm.ReloadWeeklySummaryAsync();
-        settings.Value.ApiKey = "different-account";
+        settings.Value = settings.Value with { ApiKey = "different-account" };
         service.PendingEntries.SetResult(new() { Success = true, Entries = [new() { Id = 1, Hours = 7, Spent_On = RedmineDates.TodayKey() }] });
         await load;
         Assert.False(vm.HasLoadedData);
@@ -65,8 +63,8 @@ public class ConnectionBoundaryTests
         var old = Assert.Single(vm.FavoriteRows);
         old.SelectedActivity = new() { Id = 1 };
         var create = old.CreateTimeEntryCommand.ExecuteAsync(null);
-        settings.Value.ApiKey = "different-account";
-        settings.Value.CachedTickets = [new() { Id = 42, Subject = "new account" }];
+        settings.Value = settings.Value with { ApiKey = "different-account" };
+        settings.Value = settings.Value with { CachedTickets = [new() { Id = 42, Subject = "new account" }] };
         vm.ReloadFavorites();
         var callsAfterSwitch = service.EntryCalls;
         service.PendingCreate.SetResult(new() { Success = true });
@@ -83,7 +81,7 @@ public class ConnectionBoundaryTests
         var service = new BookingLifecycleTests.ControlledTimeService();
         using var vm = new TimeEntriesViewModel(settings, service);
         var row = new TodayTimeEntryRowViewModel(vm, new() { Id = 99 }, null, settings, service);
-        settings.Value.BaseUrl = "https://other.example/";
+        settings.Value = settings.Value with { BaseUrl = "https://other.example/" };
         await row.ConfirmDeleteCommand.ExecuteAsync(null);
         Assert.Equal(0, service.DeleteCalls);
     }
@@ -98,10 +96,10 @@ public class ConnectionBoundaryTests
         var old = Assert.Single(vm.FavoriteRows);
         old.SelectedActivity = new() { Id = 1 };
         var create = old.CreateTimeEntryCommand.ExecuteAsync(null);
-        settings.Value.ApiKey = "other";
+        settings.Value = settings.Value with { ApiKey = "other" };
         vm.ReloadFavorites();
-        settings.Value.ApiKey = "key";
-        settings.Value.CachedTickets = [new() { Id = 42 }];
+        settings.Value = settings.Value with { ApiKey = "key" };
+        settings.Value = settings.Value with { CachedTickets = [new() { Id = 42 }] };
         vm.ReloadFavorites();
         var callsAfterSwitch = service.EntryCalls;
         service.PendingCreate.SetResult(new() { Success = true });
@@ -120,7 +118,7 @@ public class ConnectionBoundaryTests
         using var vm = new TicketListViewModel(service, settings);
         service.PendingStatus = new();
         var old = vm.ReloadStatusFilterOptionsAsync();
-        settings.Value.BaseUrl = "https://other.example/";
+        settings.Value = settings.Value with { BaseUrl = "https://other.example/" };
         vm.ReloadSettings();
         Assert.Contains(vm.StatusFilterOptions, option => option.Value.StatusId == 7);
         service.PendingStatus.SetException(apiError
@@ -142,7 +140,7 @@ public class ConnectionBoundaryTests
         using var vm = new TimeEntriesViewModel(settings, service);
         await vm.ReloadTodayBookedHoursAsync();
         var original = Assert.Single(vm.TodayTimeEntries);
-        settings.Value.ApiKey = "other";
+        settings.Value = settings.Value with { ApiKey = "other" };
         await vm.ReloadTodayBookedHoursAsync();
         Assert.NotSame(original, Assert.Single(vm.TodayTimeEntries));
     }

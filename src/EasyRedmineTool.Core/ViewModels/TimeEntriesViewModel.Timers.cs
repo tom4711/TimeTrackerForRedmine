@@ -7,7 +7,7 @@ using System.Collections.ObjectModel;
 
 public partial class TimeEntriesViewModel
 {
-    private List<WorkTimerState> _timers = [];
+    private IReadOnlyList<WorkTimerState> _timers = [];
     private TimeProvider _clock = TimeProvider.System;
 
     internal TimeProvider Clock
@@ -62,10 +62,10 @@ public partial class TimeEntriesViewModel
         }
     }
 
-    internal void ChangeTimers(Action<List<WorkTimerState>, DateTime> change)
+    internal void ChangeTimers(Func<IReadOnlyList<WorkTimerState>, DateTime, IReadOnlyList<WorkTimerState>> change)
     {
         var now = UtcNow;
-        _appSettingsService.Update(settings => change(settings.WorkTimers, now));
+        _appSettingsService.Update(settings => settings with { WorkTimers = change(settings.WorkTimers, now) });
         RefreshTimers();
     }
 

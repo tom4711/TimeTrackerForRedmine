@@ -23,7 +23,7 @@ public sealed class UiLanguagePersistenceTests : IDisposable
         var service = Create();
         await service.InitializeAsync();
         Assert.Equal("", service.Load().UiLanguage);
-        service.Update(settings => settings.UiLanguage = "en");
+        service.Update(settings => settings with { UiLanguage = "en" });
         await service.FlushAsync();
 
         var restarted = Create();
@@ -55,7 +55,7 @@ public sealed class UiLanguagePersistenceTests : IDisposable
     [Fact]
     public void Normalize_converts_null_ui_language_to_empty_string()
     {
-        var normalized = AppSettingsService.Normalize(new AppSettings { UiLanguage = null! });
+        var normalized = new AppSettings { UiLanguage = null! };
 
         Assert.Equal("", normalized.UiLanguage);
     }

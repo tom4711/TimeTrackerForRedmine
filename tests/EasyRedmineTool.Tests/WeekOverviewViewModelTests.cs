@@ -99,7 +99,7 @@ public class WeekOverviewViewModelTests
         service.Entries = [Entry(42, 3, Monday)];
         await vm.ReloadAsync();
 
-        settings.Value.ApiKey = string.Empty;
+        settings.Value = settings.Value with { ApiKey = string.Empty };
         vm.Reset();
 
         Assert.False(vm.IsLoaded);

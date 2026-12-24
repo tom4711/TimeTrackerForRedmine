@@ -5,15 +5,26 @@ using EasyRedmineTool.Core.Configuration;
 public interface IAppSettingsService
 {
     string SettingsFilePath { get; }
-    /// <summary>True when the API key is kept in a platform secret store instead of the settings file.</summary>
-    bool IsApiKeyStoredSecurely => false;
-    string? LastPersistenceError => null;
-    event EventHandler<PersistenceFailedEventArgs>? PersistenceFailed { add { } remove { } }
-    event EventHandler? PersistenceSucceeded { add { } remove { } }
 
-    Task InitializeAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
-    Task FlushAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    /// <summary>True when the API key is kept in a platform secret store instead of the settings file.</summary>
+    bool IsApiKeyStoredSecurely { get; }
+
+    string? LastPersistenceError { get; }
+
+    /// <summary>Server and key in use right now.</summary>
+    RedmineConnection CurrentConnection { get; }
+
+    event EventHandler<PersistenceFailedEventArgs>? PersistenceFailed;
+    event EventHandler? PersistenceSucceeded;
+
+    Task InitializeAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Waits until every change so far is written; throws when the last write failed.</summary>
+    Task FlushAsync(CancellationToken cancellationToken = default);
+
     AppSettings Load();
     void Save(AppSettings settings);
-    void Update(Action<AppSettings> configure);
+
+    /// <summary>Replaces the settings with a changed copy. No other change can come in between.</summary>
+    void Update(Func<AppSettings, AppSettings> change);
 }

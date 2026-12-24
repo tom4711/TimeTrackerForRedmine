@@ -73,7 +73,7 @@ public static class UiLanguages
 
         ArgumentNullException.ThrowIfNull(settings);
         var id = Current.Id;
-        settings.Update(value => value.UiLanguage = id);
+        settings.Update(value => value with { UiLanguage = id });
     }
 
     internal static UiLanguage ForId(string? languageId) =>

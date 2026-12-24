@@ -78,15 +78,10 @@ public class TicketService(IEasyRedmineApiClient apiClient) : ITicketService
 
         var lastTimeEntryByIssue = BuildLastTimeEntryLookup(timeEntries);
 
-        tickets = tickets.OrderBy(ticket => ticket.Id).ToList();
-
-        foreach (var ticket in tickets)
-        {
-            if (lastTimeEntryByIssue.TryGetValue(ticket.Id, out var lastEntryDate))
-            {
-                ticket.LastTimeEntryOn = lastEntryDate;
-            }
-        }
+        tickets = tickets
+            .OrderBy(ticket => ticket.Id)
+            .Select(ticket => lastTimeEntryByIssue.TryGetValue(ticket.Id, out var lastEntry) ? ticket with { LastTimeEntryOn = lastEntry } : ticket)
+            .ToList();
 
         return new TicketListLoadResult
         {

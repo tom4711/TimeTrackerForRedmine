@@ -147,7 +147,7 @@ public class SettingsViewModelTests
         Assert.Equal(1, started);
         Assert.True(viewModel.IsDemoActive);
         Assert.True(viewModel.CanRestorePreviousConnection);
-        Assert.Equal("saved-key", context.SettingsService.Load().SuspendedApiKey);
+        Assert.Equal("saved-key", context.SettingsService.Load().ParkedConnection!.ApiKey);
         Assert.Equal(DemoMode.BaseUrl, context.SettingsService.Load().BaseUrl);
     }
 

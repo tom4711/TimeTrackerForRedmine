@@ -1,10 +1,13 @@
 namespace EasyRedmineTool.Tests;
 
 using System.Diagnostics;
+using System.Reflection;
 using System.Text.Json;
+using EasyRedmineTool.Core.Api;
 using EasyRedmineTool.Core.Configuration;
 using EasyRedmineTool.Core.Models.Tickets;
 using EasyRedmineTool.Core.Services;
+using EasyRedmineTool.Core.Services.Persistence;
 using Microsoft.Extensions.Logging.Abstractions;
 
 public sealed class AppSettingsPersistenceTests : IDisposable
@@ -21,6 +24,112 @@ public sealed class AppSettingsPersistenceTests : IDisposable
     }
     public void Dispose() => Directory.Delete(_directory, true);
 
+    private static StoredSettings Stored(AppSettings settings)
+    {
+        var stored = StoredSettings.From(settings);
+        stored.CachedTickets = [.. settings.CachedTickets];
+        return stored;
+    }
+
+    [Fact]
+    public async Task Reading_the_settings_or_the_connection_copies_nothing()
+    {
+        var service = Create();
+        service.Save(new AppSettings { BaseUrl = "https://a.example", ApiKey = "secret", CachedTickets = [new() { Id = 42 }] });
+
+        Assert.Same(service.Load(), service.Load());
+        var connection = service.CurrentConnection;
+        Assert.Equal(service.Load().GetConnection().Id, connection.Id);
+
+        service.Update(s => s with { IsDarkMode = true });
+        Assert.Same(connection, service.CurrentConnection);
+        service.Update(s => s with { ApiKey = "rotated" });
+        Assert.NotEqual(connection.Id, service.CurrentConnection.Id);
+        await service.FlushAsync();
+    }
+
+    /// <summary>Fails when a new settings property is missing in <see cref="StoredSettings"/>.</summary>
+    [Fact]
+    public async Task Every_setting_survives_a_restart()
+    {
+        var settings = (AppSettings)Fill(typeof(AppSettings), "s");
+        var service = Create();
+        await service.InitializeAsync();
+        service.Save(settings);
+        await service.FlushAsync();
+
+        var restarted = Create();
+        await restarted.InitializeAsync();
+
+        Assert.Equal(JsonSerializer.Serialize(settings), JsonSerializer.Serialize(restarted.Load()));
+    }
+
+    private int _filledNumber;
+
+    /// <summary>An object whose properties all differ from their defaults and, where possible, from each other.</summary>
+    private object Fill(Type type, string name)
+    {
+        type = Nullable.GetUnderlyingType(type) ?? type;
+        if (type == typeof(string)) return name;
+        if (type == typeof(bool)) return true;
+        if (type == typeof(int)) return name.EndsWith(nameof(AppSettings.TicketLoadTimeEntryLookbackMonths), StringComparison.Ordinal) ? 6 : ++_filledNumber;
+        if (type == typeof(double)) return 12.5;
+        if (type == typeof(DateTime)) return new DateTime(2026, 12, 24, 10, 30, 0, DateTimeKind.Utc);
+        if (type.IsEnum) return Enum.GetValues(type).GetValue(Enum.GetValues(type).Length - 1)!;
+        if (type.IsGenericType)
+        {
+            var items = Array.CreateInstance(type.GetGenericArguments()[0], 1);
+            items.SetValue(Fill(type.GetGenericArguments()[0], name), 0);
+            return items;
+        }
+
+        var filled = Activator.CreateInstance(type)!;
+        var untouched = JsonSerializer.Serialize(filled);
+        foreach (var property in type.GetProperties().Where(property => property.CanWrite && !IsShortcut(property)))
+        {
+            property.SetValue(filled, Fill(property.PropertyType, name + "." + property.Name));
+            Assert.NotEqual(untouched, JsonSerializer.Serialize(filled));
+            untouched = JsonSerializer.Serialize(filled);
+        }
+
+        return filled;
+    }
+
+    private static bool IsShortcut(PropertyInfo property) =>
+        property.DeclaringType == typeof(AppSettings) && typeof(ConnectionProfile).GetProperty(property.Name) is not null;
+
+    [Fact]
+    public async Task Files_of_earlier_versions_with_a_parked_connection_stay_readable()
+    {
+        var identity = ConnectionIdentity.Get(DemoMode.BaseUrl, DemoMode.ApiKey);
+        await File.WriteAllTextAsync($"{SettingsPath}.tickets.{identity}.json", $$$"""
+            {"ConnectionIdentity":"{{{identity}}}","CachedTickets":[{"Id":5,"assigned_to":{"Id":3},"Status":{"Id":1,"Name":"Neu","is_closed":true}}]}
+            """);
+        await File.WriteAllTextAsync(SettingsPath, $$$"""
+            {"SchemaVersion":2,"ConnectionIdentity":"{{{identity}}}","AppSettings":{
+              "BaseUrl":"{{{DemoMode.BaseUrl}}}","ApiKey":"{{{DemoMode.ApiKey}}}",
+              "SuspendedBaseUrl":"https://a.example","SuspendedApiKey":"secret","SuspendedFavoriteTicketIds":[7],
+              "SuspendedLastLoadedTicketIds":[8],"SuspendedTimeEntryCustomFieldDefaults":[{"Id":1,"Name":"Ort","Value":"Büro"}],
+              "SuspendedWorkTimers":[{"IssueId":7,"AccumulatedSeconds":60}],"WeeklyTargetHours":30}}
+            """);
+
+        var service = Create();
+        await service.InitializeAsync();
+        await service.FlushAsync();
+        var settings = service.Load();
+
+        Assert.Equal(30, settings.WeeklyTargetHours);
+        Assert.Equal(TicketLoadFilterDefaults.DefaultTimeEntryLookbackMonths, settings.TicketLoadTimeEntryLookbackMonths);
+        var ticket = Assert.Single(settings.CachedTickets);
+        Assert.Equal((string.Empty, 3, string.Empty, true), (ticket.Subject, ticket.Assigned_To!.Id, ticket.Assigned_To.Name, ticket.Status!.Is_Closed));
+        var parked = settings.ParkedConnection!;
+        Assert.Equal(("https://a.example", "secret"), (parked.BaseUrl, parked.ApiKey));
+        Assert.Equal([7], parked.FavoriteTicketIds);
+        Assert.Equal([8], parked.LastLoadedTicketIds);
+        Assert.Equal("Büro", Assert.Single(parked.TimeEntryCustomFieldDefaults).Value);
+        Assert.Equal((7, string.Empty), (Assert.Single(parked.WorkTimers).IssueId, parked.WorkTimers[0].Subject));
+    }
+
     [Theory]
     [InlineData("broken json")]
     [InlineData("{}")]
@@ -33,7 +142,7 @@ public sealed class AppSettingsPersistenceTests : IDisposable
         var service = Create();
         await service.InitializeAsync();
         Assert.NotNull(service.LastPersistenceError);
-        service.Update(s => s.IsDarkMode = true);
+        service.Update(s => s with { IsDarkMode = true });
         service.Save(new AppSettings { ApiKey = "replacement" });
         await Assert.ThrowsAsync<IOException>(() => service.FlushAsync());
         Assert.Equal(source, await File.ReadAllTextAsync(SettingsPath));
@@ -46,7 +155,7 @@ public sealed class AppSettingsPersistenceTests : IDisposable
         var service = Create();
         await service.InitializeAsync();
         Assert.NotNull(service.LastPersistenceError);
-        service.Update(s => s.IsDarkMode = true);
+        service.Update(s => s with { IsDarkMode = true });
         await Assert.ThrowsAsync<IOException>(() => service.FlushAsync());
         Assert.True(Directory.Exists(SettingsPath));
     }
@@ -55,7 +164,7 @@ public sealed class AppSettingsPersistenceTests : IDisposable
     public async Task Legacy_settings_migrate_to_separate_cache_and_survive_restart()
     {
         var legacy = new AppSettings { BaseUrl = "https://a.example", ApiKey = "secret", CachedTickets = [new() { Id = 42, Subject = "old" }], FavoriteTicketIds = [42], LastLoadedTicketIds = [42], TimeEntryCustomFieldDefaults = [new() { Id = 2, Value = "value" }] };
-        await File.WriteAllTextAsync(SettingsPath, JsonSerializer.Serialize(new { AppSettings = legacy }));
+        await File.WriteAllTextAsync(SettingsPath, JsonSerializer.Serialize(new { AppSettings = Stored(legacy) }));
         var service = Create();
         await service.InitializeAsync();
         await service.FlushAsync();
@@ -71,20 +180,15 @@ public sealed class AppSettingsPersistenceTests : IDisposable
     }
 
     [Fact]
-    public async Task Load_and_retained_update_references_cannot_mutate_saved_snapshot()
+    public async Task Lists_the_caller_keeps_cannot_change_the_settings()
     {
         var service = Create();
         await service.InitializeAsync();
-        var supplied = new AppSettings { BaseUrl = "https://a.example", ApiKey = "secret", CachedTickets = [new() { Id = 42, Project = new() { Name = "original" } }] };
-        service.Save(supplied);
-        supplied.CachedTickets[0].Project!.Name = "changed outside";
-        AppSettings? retained = null;
-        service.Update(s => retained = s);
-        retained!.CachedTickets[0].Subject = "changed later";
-        service.Load().CachedTickets.Clear();
+        var tickets = new List<IssueDto> { new() { Id = 42, Subject = "original" } };
+        service.Save(new AppSettings { BaseUrl = "https://a.example", ApiKey = "secret", CachedTickets = tickets });
+        tickets.Clear();
         await service.FlushAsync();
-        Assert.Equal("original", Assert.Single(service.Load().CachedTickets).Project!.Name);
-        Assert.Equal("", Assert.Single(service.Load().CachedTickets).Subject);
+        Assert.Equal("original", Assert.Single(service.Load().CachedTickets).Subject);
         await File.WriteAllTextAsync(SettingsPath, "broken after initialization");
         Assert.Equal("secret", service.Load().ApiKey);
     }
@@ -100,7 +204,7 @@ public sealed class AppSettingsPersistenceTests : IDisposable
         var timestamp = new DateTime(2001, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         File.SetLastWriteTimeUtc(cachePath, timestamp);
         var stopwatch = Stopwatch.StartNew();
-        service.Update(s => { s.IsDarkMode = true; s.FavoriteTicketIds.Add(42); });
+        service.Update(s => s with { IsDarkMode = true, FavoriteTicketIds = [.. s.FavoriteTicketIds, 42] });
         stopwatch.Stop();
         _output.WriteLine($"3000 tickets: synchronous Update returned in {stopwatch.Elapsed.TotalMilliseconds:F3} ms; ticket cache rewrites for the small update: 0 (timestamp assertion). This measures service return latency, not a UI frame-time guarantee.");
         await service.FlushAsync();
@@ -114,7 +218,7 @@ public sealed class AppSettingsPersistenceTests : IDisposable
     {
         var service = Create();
         await service.InitializeAsync();
-        await Task.WhenAll(Enumerable.Range(1, 80).Select(id => Task.Run(() => service.Update(s => s.FavoriteTicketIds.Add(id)))));
+        await Task.WhenAll(Enumerable.Range(1, 80).Select(id => Task.Run(() => service.Update(s => s with { FavoriteTicketIds = [.. s.FavoriteTicketIds, id] }))));
         await service.FlushAsync();
         Assert.Equal(80, service.Load().FavoriteTicketIds.Count);
         var restarted = Create();
@@ -130,7 +234,7 @@ public sealed class AppSettingsPersistenceTests : IDisposable
         Directory.CreateDirectory(SettingsPath);
         var failed = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         service.PersistenceFailed += (_, args) => failed.TrySetResult(args.Message);
-        service.Update(s => s.ApiKey = "never include this secret");
+        service.Update(s => s with { ApiKey = "never include this secret" });
         await Assert.ThrowsAsync<IOException>(() => service.FlushAsync());
         var error = await failed.Task.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.DoesNotContain("never include", error);
@@ -145,12 +249,12 @@ public sealed class AppSettingsPersistenceTests : IDisposable
         await service.InitializeAsync();
         service.Save(new AppSettings { BaseUrl = "https://a.example", ApiKey = "key", CachedTickets = [new() { Id = 42, Subject = "A" }], FavoriteTicketIds = [42], LastLoadedTicketIds = [42], TimeEntryCustomFieldDefaults = [new() { Id = 1, Value = "A" }] });
         await service.FlushAsync();
-        service.Update(s => s.BaseUrl = "https://b.example");
+        service.Update(s => s with { BaseUrl = "https://b.example" });
         Assert.Empty(service.Load().CachedTickets);
         Assert.Empty(service.Load().FavoriteTicketIds);
         Assert.Empty(service.Load().LastLoadedTicketIds);
         Assert.Empty(service.Load().TimeEntryCustomFieldDefaults);
-        service.Update(s => s.CachedTickets.Add(new() { Id = 42, Subject = "B" }));
+        service.Update(s => s with { CachedTickets = [new() { Id = 42, Subject = "B" }] });
         await service.FlushAsync();
         var aProfile = Assert.Single(Directory.GetFiles(_directory, "settings.json.tickets." + ConnectionIdentity.Get("https://a.example", "key") + ".*.json"));
         Assert.Contains("A", await File.ReadAllTextAsync(aProfile));
@@ -158,7 +262,7 @@ public sealed class AppSettingsPersistenceTests : IDisposable
         var restarted = Create();
         await restarted.InitializeAsync();
         Assert.Equal("B", Assert.Single(restarted.Load().CachedTickets).Subject);
-        restarted.Update(s => s.ApiKey = "rotated");
+        restarted.Update(s => s with { ApiKey = "rotated" });
         Assert.Empty(restarted.Load().CachedTickets);
         await restarted.FlushAsync();
     }
@@ -168,8 +272,8 @@ public sealed class AppSettingsPersistenceTests : IDisposable
     {
         var service = Create();
         await service.InitializeAsync();
-        service.Update(s => s.FavoriteTicketIds.Add(42));
-        service.Update(s => s.ApiKey = "first-key");
+        service.Update(s => s with { FavoriteTicketIds = [.. s.FavoriteTicketIds, 42] });
+        service.Update(s => s with { ApiKey = "first-key" });
         Assert.Empty(service.Load().FavoriteTicketIds);
         await service.FlushAsync();
     }
@@ -182,7 +286,7 @@ public sealed class AppSettingsPersistenceTests : IDisposable
         var service = Create();
         await service.InitializeAsync();
         Assert.NotNull(service.LastPersistenceError);
-        service.Update(s => s.IsDarkMode = true);
+        service.Update(s => s with { IsDarkMode = true });
         await Assert.ThrowsAsync<IOException>(() => service.FlushAsync());
         Assert.Equal(source, await File.ReadAllTextAsync(SettingsPath));
     }
@@ -200,7 +304,7 @@ public sealed class AppSettingsPersistenceTests : IDisposable
         var restarted = Create();
         await restarted.InitializeAsync();
         Assert.NotNull(restarted.LastPersistenceError);
-        restarted.Update(s => s.IsDarkMode = true);
+        restarted.Update(s => s with { IsDarkMode = true });
         await Assert.ThrowsAsync<IOException>(() => restarted.FlushAsync());
         Assert.Equal(settingsSource, await File.ReadAllTextAsync(SettingsPath));
         Assert.Equal("broken-cache", await File.ReadAllTextAsync(cachePath));
@@ -210,9 +314,9 @@ public sealed class AppSettingsPersistenceTests : IDisposable
     public async Task Initial_save_before_initialization_is_durable_and_defensive()
     {
         var service = Create();
-        var supplied = new AppSettings { ApiKey = "initial", FavoriteTicketIds = [42] };
-        service.Save(supplied);
-        supplied.FavoriteTicketIds.Clear();
+        var favorites = new List<int> { 42 };
+        service.Save(new AppSettings { ApiKey = "initial", FavoriteTicketIds = favorites });
+        favorites.Clear();
         Assert.Equal([42], service.Load().FavoriteTicketIds);
         await service.FlushAsync();
         var restarted = Create();
@@ -246,11 +350,11 @@ public sealed class AppSettingsPersistenceTests : IDisposable
         try
         {
             // The cache directory remains writable; only the second atomic replacement must fail.
-            service.Update(s =>
+            service.Update(s => s with
             {
-                s.CachedTickets = [new() { Id = 99, Subject = "replacement" }];
-                s.FavoriteTicketIds = [99];
-                s.LastLoadedTicketIds = [99];
+                CachedTickets = [new() { Id = 99, Subject = "replacement" }],
+                FavoriteTicketIds = [99],
+                LastLoadedTicketIds = [99]
             });
             await Assert.ThrowsAsync<IOException>(() => service.FlushAsync());
         }
@@ -268,7 +372,7 @@ public sealed class AppSettingsPersistenceTests : IDisposable
         Assert.Equal([42], restarted.Load().LastLoadedTicketIds);
         Assert.Equal(previousBytes, await File.ReadAllBytesAsync(previousCache));
 
-        service.Update(s => s.IsDarkMode = true);
+        service.Update(s => s with { IsDarkMode = true });
         await service.FlushAsync();
         Assert.Null(service.LastPersistenceError);
         var retried = Create();
@@ -287,7 +391,7 @@ public sealed class AppSettingsPersistenceTests : IDisposable
         var identity = ConnectionIdentity.Get(settings.BaseUrl, settings.ApiKey);
         var cachePath = SettingsPath + ".tickets." + identity + ".json";
         await File.WriteAllTextAsync(cachePath, JsonSerializer.Serialize(new { ConnectionIdentity = identity, CachedTickets = new[] { new IssueDto { Id = 42, Subject = "schema2" } } }));
-        await File.WriteAllTextAsync(SettingsPath, JsonSerializer.Serialize(new { SchemaVersion = 2, ConnectionIdentity = identity, AppSettings = settings }));
+        await File.WriteAllTextAsync(SettingsPath, JsonSerializer.Serialize(new { SchemaVersion = 2, ConnectionIdentity = identity, AppSettings = Stored(settings) }));
         var cacheBytes = await File.ReadAllBytesAsync(cachePath);
         var service = Create();
         await service.InitializeAsync();
@@ -315,7 +419,7 @@ public sealed class AppSettingsPersistenceTests : IDisposable
         var restarted = Create();
         await restarted.InitializeAsync();
         Assert.NotNull(restarted.LastPersistenceError);
-        restarted.Update(s => s.IsDarkMode = true);
+        restarted.Update(s => s with { IsDarkMode = true });
         await Assert.ThrowsAsync<IOException>(() => restarted.FlushAsync());
         Assert.Equal(previousSettings, await File.ReadAllBytesAsync(SettingsPath));
         Assert.False(File.Exists(cachePath));
@@ -328,18 +432,18 @@ public sealed class AppSettingsPersistenceTests : IDisposable
         await service.InitializeAsync();
         service.Save(new AppSettings { ApiKey = "same-key", CachedTickets = [new() { Id = 1 }] });
         await service.FlushAsync();
-        service.Update(s => s.CachedTickets = [new() { Id = 2 }]);
+        service.Update(s => s with { CachedTickets = [new() { Id = 2 }] });
         await service.FlushAsync();
-        service.Update(s => s.CachedTickets = [new() { Id = 3 }]);
+        service.Update(s => s with { CachedTickets = [new() { Id = 3 }] });
         await service.FlushAsync();
         Assert.Equal(2, Directory.GetFiles(_directory, "*.tickets.*.json").Length);
 
         var restarted = Create();
         await restarted.InitializeAsync();
-        restarted.Update(s => s.IsDarkMode = true);
+        restarted.Update(s => s with { IsDarkMode = true });
         await restarted.FlushAsync();
         Assert.Equal(2, Directory.GetFiles(_directory, "*.tickets.*.json").Length);
-        restarted.Update(s => s.CachedTickets = [new() { Id = 4 }]);
+        restarted.Update(s => s with { CachedTickets = [new() { Id = 4 }] });
         await restarted.FlushAsync();
         var retained = Directory.GetFiles(_directory, "*.tickets.*.json");
         Assert.Equal(2, retained.Length);
@@ -374,7 +478,7 @@ public sealed class AppSettingsPersistenceTests : IDisposable
         for (var id = 2; id <= 4; id++)
         {
             var nextId = id;
-            service.Update(s => s.CachedTickets = [new() { Id = nextId }]);
+            service.Update(s => s with { CachedTickets = [new() { Id = nextId }] });
             await service.FlushAsync();
         }
         Assert.Equal(otherSource, await File.ReadAllTextAsync(otherPath));
@@ -391,7 +495,7 @@ public sealed class AppSettingsPersistenceTests : IDisposable
         await service.InitializeAsync();
         service.Save(new AppSettings { ApiKey = "same-key", CachedTickets = [new() { Id = 1 }], FavoriteTicketIds = [1] });
         await service.FlushAsync();
-        service.Update(s => { s.CachedTickets = [new() { Id = 2 }]; s.FavoriteTicketIds = [2]; });
+        service.Update(s => s with { CachedTickets = [new() { Id = 2 }], FavoriteTicketIds = [2] });
         await service.FlushAsync();
         var committed = Directory.GetFiles(_directory, "*.tickets.*.json");
         Assert.Equal(2, committed.Length);
@@ -404,7 +508,7 @@ public sealed class AppSettingsPersistenceTests : IDisposable
             for (var id = 3; id <= 4; id++)
             {
                 var nextId = id;
-                service.Update(s => { s.CachedTickets = [new() { Id = nextId }]; s.FavoriteTicketIds = [nextId]; });
+                service.Update(s => s with { CachedTickets = [new() { Id = nextId }], FavoriteTicketIds = [nextId] });
                 await Assert.ThrowsAsync<IOException>(() => service.FlushAsync());
             }
             foreach (var source in committedSources) Assert.Equal(source.Value, await File.ReadAllTextAsync(source.Key));
@@ -418,7 +522,7 @@ public sealed class AppSettingsPersistenceTests : IDisposable
         await restarted.InitializeAsync();
         Assert.Equal(2, Assert.Single(restarted.Load().CachedTickets).Id);
         Assert.Equal([2], restarted.Load().FavoriteTicketIds);
-        service.Update(s => s.IsDarkMode = true);
+        service.Update(s => s with { IsDarkMode = true });
         await service.FlushAsync();
         Assert.Equal(2, Directory.GetFiles(_directory, "*.tickets.*.json").Length);
         var retried = Create();
@@ -436,11 +540,11 @@ public sealed class AppSettingsPersistenceTests : IDisposable
         await first.FlushAsync();
         var second = Create();
         await second.InitializeAsync();
-        first.Update(s => { s.CachedTickets = [new() { Id = 2 }]; s.FavoriteTicketIds = [2]; });
+        first.Update(s => s with { CachedTickets = [new() { Id = 2 }], FavoriteTicketIds = [2] });
         await first.FlushAsync();
-        second.Update(s => { s.CachedTickets = [new() { Id = 3 }]; s.FavoriteTicketIds = [3]; });
+        second.Update(s => s with { CachedTickets = [new() { Id = 3 }], FavoriteTicketIds = [3] });
         await second.FlushAsync();
-        first.Update(s => s.IsDarkMode = true);
+        first.Update(s => s with { IsDarkMode = true });
         await first.FlushAsync();
         var restarted = Create();
         await restarted.InitializeAsync();

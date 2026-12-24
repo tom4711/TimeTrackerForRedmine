@@ -13,8 +13,11 @@ public class DayChangeTests
     private static (TimeEntriesViewModel, BookingLifecycleTests.ControlledTimeService, ManualClock) Create()
     {
         var settings = BookingLifecycleTests.CreateSettings();
-        settings.Value.FavoriteTicketIds = [42, 43];
-        settings.Value.CachedTickets.Add(new IssueDto { Id = 43, Subject = "Other" });
+        settings.Value = settings.Value with
+        {
+            FavoriteTicketIds = [42, 43],
+            CachedTickets = [.. settings.Value.CachedTickets, new IssueDto { Id = 43, Subject = "Other" }]
+        };
         var service = new BookingLifecycleTests.ControlledTimeService
         {
             Entries =

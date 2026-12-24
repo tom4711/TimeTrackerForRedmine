@@ -86,7 +86,7 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
         {
             if (!IsDemoActive) return false;
             var parked = _appSettingsService.Load();
-            return !string.IsNullOrWhiteSpace(parked.SuspendedBaseUrl) || !string.IsNullOrEmpty(parked.SuspendedApiKey);
+            return parked.ParkedConnection is not null;
         }
     }
 
@@ -251,7 +251,7 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        _appSettingsService.Update(settings => settings.WeeklyTargetHours = normalized);
+        _appSettingsService.Update(settings => settings with { WeeklyTargetHours = normalized });
         WorkPreferencesChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -263,7 +263,7 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
         }
 
         var stored = value == FirstAvailableActivityOption ? null : value;
-        _appSettingsService.Update(settings => settings.DefaultActivityName = stored);
+        _appSettingsService.Update(settings => settings with { DefaultActivityName = stored });
         WorkPreferencesChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -410,10 +410,10 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
         var savedKey = ApiKey;
         try
         {
-            _appSettingsService.Update(settings =>
+            _appSettingsService.Update(settings => settings with
             {
-                settings.BaseUrl = savedUrl;
-                settings.ApiKey = savedKey;
+                BaseUrl = savedUrl,
+                ApiKey = savedKey
             });
             // The active in-memory identity changes immediately, even if disk persistence later fails.
             SettingsSaved?.Invoke(this, EventArgs.Empty);
@@ -453,14 +453,10 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private async Task RestorePreviousConnectionAsync()
     {
-        var parked = _appSettingsService.Load();
-        if (string.IsNullOrWhiteSpace(parked.SuspendedBaseUrl) && string.IsNullOrEmpty(parked.SuspendedApiKey))
-        {
-            return;
-        }
+        if (_appSettingsService.Load().ParkedConnection is not { } parked) return;
 
-        BaseUrl = parked.SuspendedBaseUrl;
-        ApiKey = parked.SuspendedApiKey;
+        BaseUrl = parked.BaseUrl;
+        ApiKey = parked.ApiKey;
         if (!await PersistConnectionAsync()) return;
         await TestConnectionAsync();
     }

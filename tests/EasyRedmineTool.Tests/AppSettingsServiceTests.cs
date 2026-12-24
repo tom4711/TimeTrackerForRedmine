@@ -33,7 +33,7 @@ public class AppSettingsServiceTests
         {
             await service.InitializeAsync();
             service.Save(new AppSettings { BaseUrl = "https://a.example", ApiKey = "key", CachedTickets = [new IssueDto { Id = 42 }], FavoriteTicketIds = [42], LastLoadedTicketIds = [42], TimeEntryCustomFieldDefaults = [new() { Id = 1, Value = "A" }] });
-            service.Update(s => s.ApiKey = "rotated");
+            service.Update(s => s with { ApiKey = "rotated" });
             await service.FlushAsync();
             var current = service.Load();
             Assert.Empty(current.CachedTickets);
@@ -45,15 +45,13 @@ public class AppSettingsServiceTests
     }
 
     [Fact]
-    public void Normalize_applies_defaults_for_missing_values()
+    public void Settings_apply_defaults_for_missing_values()
     {
-        var settings = new AppSettings
+        var normalized = new AppSettings
         {
             BaseUrl = "",
             ApiKey = null!,
         };
-
-        var normalized = AppSettingsService.Normalize(settings);
 
         Assert.Equal(string.Empty, normalized.BaseUrl);
         Assert.Equal(string.Empty, normalized.ApiKey);
@@ -63,9 +61,9 @@ public class AppSettingsServiceTests
     }
 
     [Fact]
-    public void Normalize_preserves_ticket_filters_and_custom_field_defaults()
+    public void Settings_keep_ticket_filters_and_custom_field_defaults()
     {
-        var settings = new AppSettings
+        var normalized = new AppSettings
         {
             BaseUrl = "https://redmine.example/",
             ApiKey = "secret",
@@ -80,8 +78,6 @@ public class AppSettingsServiceTests
                 new TimeEntryCustomFieldDefault { Id = 3, Name = "Produktdaten Hierarchie", Value = "A > B" }
             ]
         };
-
-        var normalized = AppSettingsService.Normalize(settings);
 
         Assert.Equal(TicketAssigneeFilter.Unassigned, normalized.TicketLoadAssigneeFilter);
         Assert.Equal(TicketStatusFilterKind.Specific, normalized.TicketLoadStatusFilterKind);
@@ -109,7 +105,7 @@ public class AppSettingsServiceTests
                 FavoriteTicketIds = [42],
             });
 
-            service.Update(settings => settings.BaseUrl = "https://new.example/");
+            service.Update(settings => settings with { BaseUrl = "https://new.example/" });
 
             await service.FlushAsync();
             var loaded = service.Load();
@@ -146,7 +142,7 @@ public class AppSettingsServiceTests
                 ]
             });
 
-            service.Update(settings => settings.IsDarkMode = true);
+            service.Update(settings => settings with { IsDarkMode = true });
 
             await service.FlushAsync();
             var loaded = service.Load();

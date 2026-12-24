@@ -102,7 +102,7 @@ public sealed class DiagnosticsTests : IDisposable
     {
         RedmineLinks.UrlOpener = _ => throw new System.ComponentModel.Win32Exception();
         var settings = BookingLifecycleTests.CreateSettings();
-        settings.Value.LastLoadedTicketIds = [42];
+        settings.Value = settings.Value with { LastLoadedTicketIds = [42] };
 
         using var times = new TimeEntriesViewModel(settings, new BookingLifecycleTests.ControlledTimeService());
         times.ReloadFavorites();
