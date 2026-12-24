@@ -7,6 +7,7 @@ using EasyRedmineTool.Core.Services.Interfaces;
 
 using Microsoft.Extensions.Logging;
 
+using System.Net;
 using System.Text.Json;
 
 public class TimeEntryService(
@@ -90,7 +91,9 @@ public class TimeEntryService(
             () => _apiClient.CreateTimeEntryAsync(baseUrl, apiKey, request, cancellationToken),
             request.IssueId,
             TextKeys.TimeEntriesCreated,
-            TextKeys.TimeEntriesCreateFailed);
+            TextKeys.TimeEntriesCreateFailed,
+            // A login or proxy page also answers 200; only 201 says that the entry exists.
+            isConfirmed: response => response.StatusCode == HttpStatusCode.Created);
 
     public Task<TimeEntryOperationResult> UpdateTimeEntryAsync(
         string baseUrl,
@@ -119,13 +122,14 @@ public class TimeEntryService(
         Func<Task<HttpResponseMessage>> sendRequest,
         int? issueId,
         string successKey,
-        string failureKey)
+        string failureKey,
+        Func<HttpResponseMessage, bool>? isConfirmed = null)
     {
         try
         {
             using var response = await sendRequest();
 
-            if (response.IsSuccessStatusCode)
+            if (isConfirmed?.Invoke(response) ?? response.IsSuccessStatusCode)
             {
                 _ticketService.InvalidateTimeEntryCache();
                 _formDataCache.Invalidate();

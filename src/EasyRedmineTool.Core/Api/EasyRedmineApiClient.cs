@@ -17,6 +17,7 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
 {
     private const int PageLimit = 100;
     private const int MaxPaginationPages = 100;
+    private static readonly HttpRequestOptionsKey<string> ApiPathOption = new("RedmineApiPath");
 
     private readonly HttpClient _httpClient = httpClient;
     private readonly ILogger<EasyRedmineApiClient> _logger = logger ?? NullLogger<EasyRedmineApiClient>.Instance;
@@ -24,7 +25,7 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
     public async Task<HttpResponseMessage> GetCurrentUserAsync(string baseUrl, string apiKey, CancellationToken cancellationToken = default)
     {
         using var request = CreateRequest(HttpMethod.Get, baseUrl, apiKey, "users/current.json");
-        return await _httpClient.SendAsync(request, cancellationToken);
+        return await SendAsync(request, cancellationToken);
     }
 
     public async Task<int?> GetCurrentUserIdAsync(string baseUrl, string apiKey, CancellationToken cancellationToken = default)
@@ -50,7 +51,7 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
     {
         const string endpoint = "issue_statuses.json";
         using var request = CreateRequest(HttpMethod.Get, baseUrl, apiKey, endpoint);
-        using var response = await _httpClient.SendAsync(request, cancellationToken);
+        using var response = await SendAsync(request, cancellationToken);
         await EnsureSuccessAsync(response, endpoint, cancellationToken);
 
         var result = await response.Content.ReadFromJsonAsync(RedmineJson.Context.IssueStatusListResponse, cancellationToken);
@@ -84,7 +85,7 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
     {
         var query = BuildIssuesQuery(assigneeFilter, statusKind, statusId, limit, offset);
         using var request = CreateRequest(HttpMethod.Get, baseUrl, apiKey, query);
-        using var response = await _httpClient.SendAsync(request, cancellationToken);
+        using var response = await SendAsync(request, cancellationToken);
 
         await EnsureSuccessAsync(response, query, cancellationToken);
         return await response.Content.ReadFromJsonAsync(RedmineJson.Context.IssueListResponse, cancellationToken);
@@ -128,7 +129,7 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
     {
         var endpoint = $"issues/{issueId}.json";
         using var request = CreateRequest(HttpMethod.Get, baseUrl, apiKey, endpoint);
-        using var response = await _httpClient.SendAsync(request, cancellationToken);
+        using var response = await SendAsync(request, cancellationToken);
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
             return null;
@@ -173,7 +174,7 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
             var idsParam = string.Join(',', batch);
             var endpoint = $"issues.json?issue_id={idsParam}&status_id=*&limit={batchSize}";
             using var request = CreateRequest(HttpMethod.Get, baseUrl, apiKey, endpoint);
-            using var response = await _httpClient.SendAsync(request, cancellationToken);
+            using var response = await SendAsync(request, cancellationToken);
 
             if (!response.IsSuccessStatusCode)
             {
@@ -239,7 +240,7 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
     {
         var endpoint = $"time_entries.json?user_id=me&from={RedmineDates.FormatSpentOn(from)}&to={RedmineDates.FormatSpentOn(to)}&limit={limit}&offset={offset}&include=issue";
         using var request = CreateRequest(HttpMethod.Get, baseUrl, apiKey, endpoint);
-        using var response = await _httpClient.SendAsync(request, cancellationToken);
+        using var response = await SendAsync(request, cancellationToken);
 
         await EnsureSuccessAsync(response, endpoint, cancellationToken);
         return await response.Content.ReadFromJsonAsync(RedmineJson.Context.TimeEntriesListResponse, cancellationToken);
@@ -269,7 +270,7 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
         foreach (var endpoint in endpoints)
         {
             using var request = CreateRequest(HttpMethod.Get, baseUrl, apiKey, endpoint);
-            using var response = await _httpClient.SendAsync(request, cancellationToken);
+            using var response = await SendAsync(request, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 lastFailure = await CreateApiExceptionAsync(response, endpoint, cancellationToken);
@@ -320,7 +321,7 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
         foreach (var endpoint in endpoints)
         {
             using var request = CreateRequest(HttpMethod.Get, baseUrl, apiKey, endpoint);
-            using var response = await _httpClient.SendAsync(request, cancellationToken);
+            using var response = await SendAsync(request, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 lastFailure = await CreateApiExceptionAsync(response, endpoint, cancellationToken);
@@ -353,7 +354,7 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
         using var message = CreateRequest(HttpMethod.Post, baseUrl, apiKey, "time_entries.json");
         message.Content = JsonContent.Create(CreateTimeEntryPayload(request), RedmineJson.Context.TimeEntryPayload);
 
-        return await _httpClient.SendAsync(message, cancellationToken);
+        return await SendAsync(message, cancellationToken);
     }
 
     public async Task<HttpResponseMessage> UpdateTimeEntryAsync(
@@ -366,7 +367,7 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
         using var message = CreateRequest(HttpMethod.Put, baseUrl, apiKey, $"time_entries/{timeEntryId}.json");
         message.Content = JsonContent.Create(CreateTimeEntryPayload(request), RedmineJson.Context.TimeEntryPayload);
 
-        return await _httpClient.SendAsync(message, cancellationToken);
+        return await SendAsync(message, cancellationToken);
     }
 
     public async Task<HttpResponseMessage> DeleteTimeEntryAsync(
@@ -376,7 +377,7 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
         CancellationToken cancellationToken = default)
     {
         using var message = CreateRequest(HttpMethod.Delete, baseUrl, apiKey, $"time_entries/{timeEntryId}.json");
-        return await _httpClient.SendAsync(message, cancellationToken);
+        return await SendAsync(message, cancellationToken);
     }
 
     private static TimeEntryPayload CreateTimeEntryPayload(TimeEntryCreateRequest request) =>
@@ -418,6 +419,43 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
         }
     };
 
+    /// <summary>Sends every request; a redirect is an error that names the address to configure instead.</summary>
+    private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var response = await _httpClient.SendAsync(request, cancellationToken);
+        if ((int)response.StatusCode is < 300 or > 399 || response.Headers.Location is not { } location)
+        {
+            return response;
+        }
+
+        using (response)
+        {
+            var requested = request.RequestUri!;
+            _logger.LogWarning(
+                "Redmine API request was redirected: {Endpoint} {StatusCode}",
+                requested.AbsolutePath,
+                (int)response.StatusCode);
+            throw new RedmineApiException(
+                requested.AbsolutePath,
+                (int)response.StatusCode,
+                response.ReasonPhrase,
+                reasonKey: null,
+                responseBody: null,
+                TextKeys.ApiRedirected,
+                [GetRedirectBaseAddress(request, new Uri(requested, location))]);
+        }
+    }
+
+    /// <summary>The redirect target without the API path, which is what belongs in the settings.</summary>
+    private static string GetRedirectBaseAddress(HttpRequestMessage request, Uri target)
+    {
+        var address = target.GetLeftPart(UriPartial.Path);
+        return request.Options.TryGetValue(ApiPathOption, out var apiPath)
+            && address.EndsWith("/" + apiPath, StringComparison.OrdinalIgnoreCase)
+                ? address[..^apiPath.Length]
+                : address;
+    }
+
     private async Task EnsureSuccessAsync(
         HttpResponseMessage response,
         string endpoint,
@@ -452,6 +490,7 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
         var targetUri = new Uri(baseUri, relativeOrAbsolutePath);
 
         var request = new HttpRequestMessage(method, targetUri);
+        request.Options.Set(ApiPathOption, relativeOrAbsolutePath.Split('?')[0]);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         request.Headers.TryAddWithoutValidation("X-Redmine-API-Key", apiKey);
 
