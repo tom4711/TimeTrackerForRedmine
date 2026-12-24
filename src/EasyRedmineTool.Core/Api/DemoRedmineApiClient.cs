@@ -2,6 +2,7 @@ namespace EasyRedmineTool.Core.Api;
 
 using EasyRedmineTool.Core.Configuration;
 using EasyRedmineTool.Core.Localization;
+using EasyRedmineTool.Core.Models.Projects;
 using EasyRedmineTool.Core.Models.TimeEntries;
 using EasyRedmineTool.Core.Models.Tickets;
 
@@ -22,6 +23,13 @@ public sealed class DemoRedmineApiClient : IEasyRedmineApiClient
     private static readonly NamedEntityDto Website = new() { Id = 1, Name = "Website-Relaunch" };
     private static readonly NamedEntityDto MobileApp = new() { Id = 2, Name = "Mobile App" };
     private static readonly NamedEntityDto Internal = new() { Id = 3, Name = "Interne Organisation" };
+
+    private static readonly IReadOnlyList<ProjectDto> Projects =
+    [
+        Project(Website, "website", isPublic: true, "Marketing"),
+        Project(MobileApp, "mobile-app", isPublic: true, "Produkt"),
+        Project(Internal, "intern", isPublic: false, "Produkt"),
+    ];
 
     private static readonly NamedEntityDto Feature = new() { Id = 2, Name = "Feature" };
     private static readonly NamedEntityDto Bug = new() { Id = 1, Name = "Fehler" };
@@ -49,6 +57,7 @@ public sealed class DemoRedmineApiClient : IEasyRedmineApiClient
     private readonly Lock _lock = new();
     private readonly List<IssueDto> _issues;
     private readonly List<TimeEntryDto> _timeEntries;
+    private readonly DateTimeOffset _createdOn;
     private int _nextTimeEntryId = 1;
 
     public DemoRedmineApiClient(TimeProvider clock)
@@ -59,6 +68,7 @@ public sealed class DemoRedmineApiClient : IEasyRedmineApiClient
     /// <summary>Sample time entries are placed on the working days before <paramref name="today"/>.</summary>
     public DemoRedmineApiClient(DateTime today)
     {
+        _createdOn = new DateTimeOffset(today.Date.AddDays(-14), TimeSpan.Zero).AddHours(9);
         var dueSoon = RedmineDates.FormatSpentOn(today.AddDays(7));
         _issues =
         [
@@ -82,6 +92,21 @@ public sealed class DemoRedmineApiClient : IEasyRedmineApiClient
 
     public Task<IReadOnlyList<StatusDto>> GetIssueStatusesAsync(RedmineConnection connection, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<StatusDto>>(Statuses.Select(CloneStatus).ToList());
+
+    public Task<IReadOnlyList<ProjectDto>> GetProjectsAsync(RedmineConnection connection, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Projects);
+
+    public Task<IReadOnlyList<IssueDto>> GetProjectIssuesAsync(
+        RedmineConnection connection,
+        int projectId,
+        CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            IReadOnlyList<IssueDto> result = _issues.Where(issue => issue.Project?.Id == projectId).Select(CloneIssue).ToList();
+            return Task.FromResult(result);
+        }
+    }
 
     public Task<IReadOnlyList<IssueDto>> GetIssuesAsync(
         RedmineConnection connection,
@@ -118,6 +143,28 @@ public sealed class DemoRedmineApiClient : IEasyRedmineApiClient
         {
             var issue = _issues.FirstOrDefault(i => i.Id == issueId);
             return Task.FromResult(issue is null ? null : new IssueResponse { Issue = CloneIssue(issue) });
+        }
+    }
+
+    public Task<IssueDetailsDto?> GetIssueDetailsAsync(RedmineConnection connection, int issueId, CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            return Task.FromResult(_issues.FirstOrDefault(i => i.Id == issueId) is not { } issue ? null : new IssueDetailsDto
+            {
+                Id = issue.Id,
+                Subject = issue.Subject,
+                Project = issue.Project,
+                Tracker = issue.Tracker,
+                Status = issue.Status,
+                Priority = issue.Priority,
+                AssignedTo = issue.AssignedTo,
+                DueDate = issue.DueDate,
+                Author = Colleague,
+                Description = "Beispieltext der Demo. In Redmine steht hier die Beschreibung des Tickets.",
+                CreatedOn = _createdOn,
+                UpdatedOn = _createdOn.AddDays(3),
+            });
         }
     }
 
@@ -330,6 +377,16 @@ public sealed class DemoRedmineApiClient : IEasyRedmineApiClient
             AssignedTo = assignee,
             DueDate = dueDate,
         };
+
+    private static ProjectDto Project(NamedEntityDto project, string identifier, bool isPublic, string department) => new()
+    {
+        Id = project.Id,
+        Name = project.Name,
+        Identifier = identifier,
+        Status = ProjectDto.StatusActive,
+        IsPublic = isPublic,
+        CustomFields = [new() { Id = 1, Name = "Bereich", Values = [department] }],
+    };
 
     private static NamedEntityDto? CloneNamed(NamedEntityDto? value) =>
         value is null ? null : new NamedEntityDto { Id = value.Id, Name = value.Name };

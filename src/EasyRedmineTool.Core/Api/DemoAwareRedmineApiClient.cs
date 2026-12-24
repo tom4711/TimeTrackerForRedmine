@@ -1,6 +1,7 @@
 namespace EasyRedmineTool.Core.Api;
 
 using EasyRedmineTool.Core.Configuration;
+using EasyRedmineTool.Core.Models.Projects;
 using EasyRedmineTool.Core.Models.TimeEntries;
 using EasyRedmineTool.Core.Models.Tickets;
 
@@ -18,6 +19,15 @@ public sealed class DemoAwareRedmineApiClient(IEasyRedmineApiClient server, IEas
     public Task<IReadOnlyList<StatusDto>> GetIssueStatusesAsync(RedmineConnection connection, CancellationToken cancellationToken = default) =>
         For(connection).GetIssueStatusesAsync(connection, cancellationToken);
 
+    public Task<IReadOnlyList<ProjectDto>> GetProjectsAsync(RedmineConnection connection, CancellationToken cancellationToken = default) =>
+        For(connection).GetProjectsAsync(connection, cancellationToken);
+
+    public Task<IReadOnlyList<IssueDto>> GetProjectIssuesAsync(
+        RedmineConnection connection,
+        int projectId,
+        CancellationToken cancellationToken = default) =>
+        For(connection).GetProjectIssuesAsync(connection, projectId, cancellationToken);
+
     public Task<IReadOnlyList<IssueDto>> GetIssuesAsync(
         RedmineConnection connection,
         TicketAssigneeFilter assigneeFilter,
@@ -28,6 +38,9 @@ public sealed class DemoAwareRedmineApiClient(IEasyRedmineApiClient server, IEas
 
     public Task<IssueResponse?> GetIssueByIdAsync(RedmineConnection connection, int issueId, CancellationToken cancellationToken = default) =>
         For(connection).GetIssueByIdAsync(connection, issueId, cancellationToken);
+
+    public Task<IssueDetailsDto?> GetIssueDetailsAsync(RedmineConnection connection, int issueId, CancellationToken cancellationToken = default) =>
+        For(connection).GetIssueDetailsAsync(connection, issueId, cancellationToken);
 
     public Task<IReadOnlyList<TimeEntryDto>> GetAllMyTimeEntriesAsync(
         RedmineConnection connection,

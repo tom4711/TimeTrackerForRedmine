@@ -20,6 +20,7 @@ public sealed record AppSettings
     public IReadOnlyList<int> LastLoadedTicketIds { get => Connection.LastLoadedTicketIds; init => Connection = Connection with { LastLoadedTicketIds = value }; }
     public IReadOnlyList<TimeEntryCustomFieldDefault> TimeEntryCustomFieldDefaults { get => Connection.TimeEntryCustomFieldDefaults; init => Connection = Connection with { TimeEntryCustomFieldDefaults = value }; }
     public IReadOnlyList<WorkTimerState> WorkTimers { get => Connection.WorkTimers; init => Connection = Connection with { WorkTimers = value }; }
+    public TeamBoardSelection TeamBoard { get => Connection.TeamBoard; init => Connection = Connection with { TeamBoard = value }; }
 
     /// <summary>Tickets of the active connection.</summary>
     public IReadOnlyList<IssueDto> CachedTickets { get; init => field = [.. value ?? []]; } = [];

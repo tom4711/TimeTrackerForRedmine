@@ -1,5 +1,6 @@
 namespace EasyRedmineTool.Core.Api;
 
+using EasyRedmineTool.Core.Models.Projects;
 using EasyRedmineTool.Core.Models.Tickets;
 using EasyRedmineTool.Core.Models.TimeEntries;
 using EasyRedmineTool.Core.Models.Users;
@@ -18,6 +19,8 @@ internal static class RedmineJson
 [JsonSerializable(typeof(IssueStatusListResponse))]
 [JsonSerializable(typeof(IssueListResponse))]
 [JsonSerializable(typeof(IssueResponse))]
+[JsonSerializable(typeof(IssueDetailsResponse))]
+[JsonSerializable(typeof(ProjectListResponse))]
 [JsonSerializable(typeof(TimeEntriesListResponse))]
 [JsonSerializable(typeof(TimeEntryPayload))]
 internal sealed partial class RedmineJsonContext : JsonSerializerContext;

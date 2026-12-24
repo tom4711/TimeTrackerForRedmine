@@ -1,6 +1,7 @@
 namespace EasyRedmineTool.Core.Api;
 
 using EasyRedmineTool.Core.Configuration;
+using EasyRedmineTool.Core.Models.Projects;
 using EasyRedmineTool.Core.Models.TimeEntries;
 using EasyRedmineTool.Core.Models.Tickets;
 
@@ -15,6 +16,17 @@ public interface IEasyRedmineApiClient
         RedmineConnection connection,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Projects that are in use or closed; archived ones are left out.</summary>
+    Task<IReadOnlyList<ProjectDto>> GetProjectsAsync(
+        RedmineConnection connection,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Tickets of one project in every status, without those of its subprojects.</summary>
+    Task<IReadOnlyList<IssueDto>> GetProjectIssuesAsync(
+        RedmineConnection connection,
+        int projectId,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<IssueDto>> GetIssuesAsync(
         RedmineConnection connection,
         TicketAssigneeFilter assigneeFilter,
@@ -23,6 +35,12 @@ public interface IEasyRedmineApiClient
         CancellationToken cancellationToken = default);
 
     Task<IssueResponse?> GetIssueByIdAsync(
+        RedmineConnection connection,
+        int issueId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Null when the ticket does not exist.</summary>
+    Task<IssueDetailsDto?> GetIssueDetailsAsync(
         RedmineConnection connection,
         int issueId,
         CancellationToken cancellationToken = default);

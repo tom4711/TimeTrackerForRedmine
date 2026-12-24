@@ -2,6 +2,7 @@ namespace EasyRedmineTool.Testing;
 
 using EasyRedmineTool.Core.Api;
 using EasyRedmineTool.Core.Configuration;
+using EasyRedmineTool.Core.Models.Projects;
 using EasyRedmineTool.Core.Models.Tickets;
 using EasyRedmineTool.Core.Models.TimeEntries;
 
@@ -18,6 +19,17 @@ public class ApiClientStub : IEasyRedmineApiClient
         CancellationToken cancellationToken = default) =>
         throw new NotSupportedException("This test does not expect the request.");
 
+    public virtual Task<IReadOnlyList<ProjectDto>> GetProjectsAsync(
+        RedmineConnection connection,
+        CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("This test does not expect the request.");
+
+    public virtual Task<IReadOnlyList<IssueDto>> GetProjectIssuesAsync(
+        RedmineConnection connection,
+        int projectId,
+        CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("This test does not expect the request.");
+
     public virtual Task<IReadOnlyList<IssueDto>> GetIssuesAsync(
         RedmineConnection connection,
         TicketAssigneeFilter assigneeFilter,
@@ -27,6 +39,12 @@ public class ApiClientStub : IEasyRedmineApiClient
         throw new NotSupportedException("This test does not expect the request.");
 
     public virtual Task<IssueResponse?> GetIssueByIdAsync(
+        RedmineConnection connection,
+        int issueId,
+        CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("This test does not expect the request.");
+
+    public virtual Task<IssueDetailsDto?> GetIssueDetailsAsync(
         RedmineConnection connection,
         int issueId,
         CancellationToken cancellationToken = default) =>
