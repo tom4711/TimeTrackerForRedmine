@@ -11,6 +11,7 @@ using EasyRedmineTool.Core;
 using EasyRedmineTool.Core.Configuration;
 using EasyRedmineTool.Core.Diagnostics;
 using EasyRedmineTool.Core.Localization;
+using EasyRedmineTool.Core.Services;
 using EasyRedmineTool.Core.Services.Interfaces;
 using EasyRedmineTool.Core.ViewModels;
 
@@ -23,10 +24,9 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
 {
     private readonly IAppSettingsService _appSettingsService;
     private readonly IUpdateCheckService _updateCheckService;
-    private CancellationTokenSource? _updateCheckCts;
+    private readonly LatestOperation _updateCheck = new();
     private bool _isApplyingThemeFromSettings;
     private bool _disposed;
-    private string _connectionIdentity = string.Empty;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasPersistenceWarning))]
@@ -93,8 +93,6 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         AboutViewModel = aboutViewModel;
         _appSettingsService = appSettingsService;
         _updateCheckService = updateCheckService;
-        var settings = _appSettingsService.Load();
-        _connectionIdentity = settings.GetConnection().Id;
         PersistenceWarning = _appSettingsService.LastPersistenceError ?? string.Empty;
         _appSettingsService.PersistenceFailed += OnPersistenceFailed;
         _appSettingsService.PersistenceSucceeded += OnPersistenceSucceeded;
@@ -292,14 +290,11 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
 
     private async Task CheckForUpdatesOnStartupAsync()
     {
-        CancelUpdateCheck();
-        var updateCheckCts = new CancellationTokenSource();
-        _updateCheckCts = updateCheckCts;
-
+        using var operation = _updateCheck.Start();
         try
         {
-            var result = await _updateCheckService.CheckForUpdateAsync(updateCheckCts.Token);
-            if (updateCheckCts.IsCancellationRequested || !result.IsUpdateAvailable)
+            var result = await _updateCheckService.CheckForUpdateAsync(operation.Token);
+            if (!operation.IsCurrent || !result.IsUpdateAvailable)
             {
                 return;
             }
@@ -311,26 +306,10 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
             OnPropertyChanged(nameof(UpdateAvailableMessage));
             OnPropertyChanged(nameof(UpdateBannerMessage));
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (!operation.IsCurrent)
         {
             // App shutdown or a newer check superseded this request.
         }
-        finally
-        {
-            if (_updateCheckCts == updateCheckCts)
-            {
-                _updateCheckCts = null;
-            }
-
-            updateCheckCts.Dispose();
-        }
-    }
-
-    private void CancelUpdateCheck()
-    {
-        _updateCheckCts?.Cancel();
-        _updateCheckCts?.Dispose();
-        _updateCheckCts = null;
     }
 
     private void OnPersistenceFailed(object? sender, PersistenceFailedEventArgs e)
@@ -357,20 +336,10 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
 
     private void OnSettingsSaved(object? sender, EventArgs e)
     {
-        var settings = _appSettingsService.Load();
-        var identity = settings.GetConnection().Id;
-        if (identity != _connectionIdentity)
-        {
-            _connectionIdentity = identity;
-            WeeklySummaryViewModel.ResetForConnectionChange();
-            SeriesBookingViewModel.ResetForConnectionChange();
-        }
         PersistenceWarning = _appSettingsService.LastPersistenceError ?? string.Empty;
         OnPropertyChanged(nameof(ConnectionLabel));
-        TicketListViewModel.ReloadSettings();
         TimeEntriesViewModel.ClearFocusedIssue();
         TimeEntriesViewModel.ReloadFavorites();
-        TimeEntriesViewModel.ReloadTodayBookedHoursAsync().Forget();
         ShowInitialView();
     }
 
@@ -472,7 +441,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         _disposed = true;
         _appSettingsService.PersistenceFailed -= OnPersistenceFailed;
         _appSettingsService.PersistenceSucceeded -= OnPersistenceSucceeded;
-        CancelUpdateCheck();
+        _updateCheck.Dispose();
         SettingsViewModel.SettingsSaved -= OnSettingsSaved;
         SettingsViewModel.WorkPreferencesChanged -= OnWorkPreferencesChanged;
         WeeklySummaryViewModel.OpenTimeEntryRequested -= OnOpenTimeEntryFromSummary;

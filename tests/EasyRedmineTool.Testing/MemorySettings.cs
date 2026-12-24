@@ -1,12 +1,21 @@
 namespace EasyRedmineTool.Testing;
 
 using EasyRedmineTool.Core.Configuration;
+using EasyRedmineTool.Core.Services;
 using EasyRedmineTool.Core.Services.Interfaces;
 
 /// <summary>Settings without a file; writing and flushing can be made to fail or wait.</summary>
 public sealed class MemorySettings(AppSettings? initial = null) : IAppSettingsService
 {
-    public AppSettings Value { get; set; } = initial ?? new AppSettings();
+    public AppSettings Value
+    {
+        get;
+        set
+        {
+            field = value;
+            Connection.Set(value.GetConnection());
+        }
+    } = initial ?? new AppSettings();
 
     public bool FailUpdate { get; set; }
     public bool FailFlush { get; set; }
@@ -18,7 +27,7 @@ public sealed class MemorySettings(AppSettings? initial = null) : IAppSettingsSe
     public bool IsApiKeyStoredSecurely { get; init; }
 
     public string? LastPersistenceError => null;
-    public RedmineConnection CurrentConnection => Value.GetConnection();
+    public ConnectionContext Connection { get; } = new((initial ?? new AppSettings()).GetConnection());
 
     public event EventHandler<PersistenceFailedEventArgs>? PersistenceFailed { add { } remove { } }
     public event EventHandler? PersistenceSucceeded { add { } remove { } }

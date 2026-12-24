@@ -8,6 +8,7 @@ using EasyRedmineTool.Core.Configuration;
 using EasyRedmineTool.Core.Diagnostics;
 using EasyRedmineTool.Core.Localization;
 using EasyRedmineTool.Core.Models;
+using EasyRedmineTool.Core.Services;
 using EasyRedmineTool.Core.Services.Interfaces;
 
 using System.Collections.ObjectModel;
@@ -17,8 +18,8 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
     private readonly IConnectionTestService _connectionTestService;
     private readonly IAppSettingsService _appSettingsService;
     private readonly ITimeEntryService? _timeEntryService;
-    private CancellationTokenSource? _connectionTestCts;
-    private CancellationTokenSource? _activityOptionsCts;
+    private readonly LatestOperation _connectionTest;
+    private readonly LatestOperation _activityOptions;
     private bool _isApplyingWorkPreferences;
     private string _savedBaseUrl = string.Empty;
     private string _savedApiKey = string.Empty;
@@ -138,6 +139,9 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
         _connectionTestService = connectionTestService;
         _appSettingsService = appSettingsService;
         _timeEntryService = timeEntryService;
+        // The test is about the typed connection, not the one in use.
+        _connectionTest = new(busyChanged: busy => IsBusy = busy);
+        _activityOptions = new(appSettingsService.Connection);
 
         var settings = _appSettingsService.Load();
         _isInitializing = true;
@@ -280,14 +284,11 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        _activityOptionsCts?.Cancel();
-        _activityOptionsCts?.Dispose();
-        var cts = new CancellationTokenSource();
-        _activityOptionsCts = cts;
+        using var operation = _activityOptions.Start();
         try
         {
-            var activities = await _timeEntryService.GetActivitiesAsync(settings.GetConnection(), cancellationToken: cts.Token);
-            if (cts.IsCancellationRequested)
+            var activities = await _timeEntryService.GetActivitiesAsync(settings.GetConnection(), cancellationToken: operation.Token);
+            if (!operation.IsCurrent)
             {
                 return;
             }
@@ -311,7 +312,7 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
                 _isApplyingWorkPreferences = false;
             }
         }
-        catch (OperationCanceledException)
+        catch (Exception) when (!operation.IsCurrent)
         {
             // Superseded by a newer load.
         }
@@ -332,9 +333,9 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
         HasUnsavedChanges = BaseUrl != _savedBaseUrl || ApiKey != _savedApiKey;
         SetSaveStatus(HasUnsavedChanges ? SaveStatusKind.Unsaved : SaveStatusKind.Saved);
 
-        if (_connectionTestCts is not null)
+        if (_connectionTest.IsRunning)
         {
-            CancelConnectionTest();
+            _connectionTest.Cancel();
             SetConnectionStatus(ConnectionStatusKind.InputChangedRetest);
         }
         else if (_lastTestedBaseUrl is not null)
@@ -467,24 +468,22 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private async Task TestConnectionAsync()
     {
-        CancelConnectionTest();
+        _connectionTest.Cancel();
         // The test itself explains an address that cannot be completed.
         TryCompleteAddress();
-        var testCts = BeginConnectionTest();
-        var cancellationToken = testCts.Token;
+        using var operation = _connectionTest.Start();
         var testedBaseUrl = BaseUrl;
         var testedApiKey = ApiKey;
 
         try
         {
-            IsBusy = true;
             SetConnectionStatus(ConnectionStatusKind.Testing);
 
             var result = await _connectionTestService.TestConnectionAsync(
                 new RedmineConnection(BaseUrl, ApiKey),
-                cancellationToken);
+                operation.Token);
 
-            if (cancellationToken.IsCancellationRequested)
+            if (!operation.IsCurrent)
             {
                 return;
             }
@@ -501,52 +500,16 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
             SetConnectionStatus(ConnectionStatusKind.Result);
             ConnectionState = result.Success;
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (!operation.IsCurrent)
         {
             // A newer connection test superseded this request.
         }
-        finally
-        {
-            CompleteConnectionTest(testCts);
-        }
-    }
-
-    private void CancelConnectionTest()
-    {
-        var testCts = _connectionTestCts;
-        _connectionTestCts = null;
-        if (testCts is not null)
-        {
-            IsBusy = false;
-            testCts.Cancel();
-            testCts.Dispose();
-        }
-    }
-
-    private CancellationTokenSource BeginConnectionTest()
-    {
-        var testCts = new CancellationTokenSource();
-        _connectionTestCts = testCts;
-        return testCts;
-    }
-
-    private void CompleteConnectionTest(CancellationTokenSource testCts)
-    {
-        if (_connectionTestCts != testCts)
-        {
-            return;
-        }
-
-        IsBusy = false;
-        _connectionTestCts = null;
     }
 
     public void Dispose()
     {
-        CancelConnectionTest();
-        _activityOptionsCts?.Cancel();
-        _activityOptionsCts?.Dispose();
-        _activityOptionsCts = null;
+        _connectionTest.Dispose();
+        _activityOptions.Dispose();
         IsApiKeyVisible = false;
         GC.SuppressFinalize(this);
     }

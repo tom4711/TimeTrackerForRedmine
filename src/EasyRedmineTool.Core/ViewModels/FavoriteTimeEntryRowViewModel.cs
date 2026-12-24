@@ -20,8 +20,7 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
     private readonly TimeEntriesViewModel _parent;
     private readonly IAppSettingsService _appSettingsService;
     private readonly ITimeEntryService _timeEntryService;
-    private readonly string _connectionIdentity;
-    private readonly int _connectionVersion;
+    private readonly CancellationToken _connection;
     private Task? _formLoadTask;
     private bool _formReady;
 
@@ -55,7 +54,7 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasValidationMessage));
     }
 
-    public bool IsCurrentConnection => _connectionVersion == _parent.ConnectionVersion && _connectionIdentity == _parent.CurrentConnectionIdentity();
+    public bool IsCurrentConnection => !_connection.IsCancellationRequested;
 
     /// <summary>Adds the warning for a catalog key; adding a key that is already shown has no effect.</summary>
     internal void AddWarning(string key)
@@ -124,17 +123,14 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
         TimeEntriesViewModel parent,
         IssueDto ticket,
         IAppSettingsService appSettingsService,
-        ITimeEntryService timeEntryService,
-        string? connectionIdentity = null)
+        ITimeEntryService timeEntryService)
     {
         _parent = parent;
         Ticket = ticket;
         _appSettingsService = appSettingsService;
         _timeEntryService = timeEntryService;
         SpentOn = parent.Today;
-        _connectionVersion = parent.ConnectionVersion;
-        var settings = connectionIdentity is null ? appSettingsService.Load() : null;
-        _connectionIdentity = connectionIdentity ?? settings!.GetConnection().Id;
+        _connection = appSettingsService.Connection.Token;
     }
 
     public IssueDto Ticket { get; private set; }
@@ -147,7 +143,7 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
 
     public async Task EnsureFormLoadedAsync(CancellationToken cancellationToken = default)
     {
-        while (!_formReady && IsCurrentConnection && !cancellationToken.IsCancellationRequested)
+        while (!_formReady && IsCurrentConnection && !_parent.IsClosed && !cancellationToken.IsCancellationRequested)
         {
             var task = _formLoadTask ??= _parent.LoadRowFormAsync(this, cancellationToken);
             try

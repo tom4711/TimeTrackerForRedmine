@@ -38,13 +38,13 @@ public sealed class AppSettingsPersistenceTests : IDisposable
         service.Save(new AppSettings { BaseUrl = "https://a.example", ApiKey = "secret", CachedTickets = [new() { Id = 42 }] });
 
         Assert.Same(service.Load(), service.Load());
-        var connection = service.CurrentConnection;
+        var connection = service.Connection.Current;
         Assert.Equal(service.Load().GetConnection().Id, connection.Id);
 
         service.Update(s => s with { IsDarkMode = true });
-        Assert.Same(connection, service.CurrentConnection);
+        Assert.Same(connection, service.Connection.Current);
         service.Update(s => s with { ApiKey = "rotated" });
-        Assert.NotEqual(connection.Id, service.CurrentConnection.Id);
+        Assert.NotEqual(connection.Id, service.Connection.Current.Id);
         await service.FlushAsync();
     }
 

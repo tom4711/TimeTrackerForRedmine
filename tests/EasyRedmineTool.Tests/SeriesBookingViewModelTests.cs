@@ -454,15 +454,15 @@ public class SeriesBookingViewModelTests
     }
 
     [Fact]
-    public void Old_ticket_cannot_start_detail_requests_using_new_credentials()
+    public void Old_ticket_is_dropped_without_a_request_using_new_credentials()
     {
         using var context = TestContext.Create();
         using var viewModel = CreateReadyViewModel(context);
         var initialRequests = context.TimeEntryService.ActivityRequests;
         context.SettingsService.Save(new AppSettings { BaseUrl = "https://other.example", ApiKey = "other-key" });
 
-        viewModel.SelectedTicket = new IssueDto { Id = 43, Subject = "Old cached ticket" };
-
+        Assert.Null(viewModel.SelectedTicket);
+        Assert.Empty(viewModel.Tickets);
         Assert.Equal(initialRequests, context.TimeEntryService.ActivityRequests);
     }
 
@@ -481,7 +481,6 @@ public class SeriesBookingViewModelTests
         var token = context.TimeEntryService.LastPreviewToken;
         context.SettingsService.Save(new AppSettings { BaseUrl = "https://other.example", ApiKey = "other-key" });
 
-        viewModel.ResetForConnectionChange();
         Assert.True(token.IsCancellationRequested);
         Assert.Empty(viewModel.Tickets);
         Assert.Null(viewModel.SelectedTicket);
@@ -493,7 +492,6 @@ public class SeriesBookingViewModelTests
         Assert.False(viewModel.HasWarningMessage);
         Assert.False(viewModel.IsLoadingPreview);
         context.SettingsService.Save(originalSettings);
-        viewModel.ResetForConnectionChange();
         viewModel.StatusMessage = "New generation";
         pending.SetResult(new TimeEntryLoadResult { Success = true, Entries = [] });
         await preview;

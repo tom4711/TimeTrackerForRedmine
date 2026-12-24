@@ -296,7 +296,6 @@
   "series.status.noWeekday": "Bitte mindestens einen Wochentag auswählen.",
   "series.status.noMatchingDays": "Im gewählten Zeitraum gibt es keine passenden Tage.",
   "series.status.checking": "Bestehende Einträge werden geprüft …",
-  "series.status.inputsChanged": "Eingaben geändert. Bitte Vorschau erneut laden.",
   "series.status.preview": "Vorschau: {0} Tage, {1} Konflikt(e).",
   "series.status.preset": "Zeitraum: letzte {0} Tage. Vorschau aktualisieren.",
   "series.status.noDaysToBook": "Keine Tage zum Buchen ausgewählt.",

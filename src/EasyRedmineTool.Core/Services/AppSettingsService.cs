@@ -14,7 +14,6 @@ public sealed class AppSettingsService : IAppSettingsService
     private readonly ILogger<AppSettingsService> _logger;
     private readonly SettingsFileStore _store;
     private AppSettings _snapshot = new() { BaseUrl = AppConstants.DefaultBaseUrl };
-    private RedmineConnection _connection = new(AppConstants.DefaultBaseUrl, string.Empty);
     private Task? _initialization;
     private Task _writeTail = Task.CompletedTask;
     private bool _pendingChanges;
@@ -62,10 +61,7 @@ public sealed class AppSettingsService : IAppSettingsService
         }
     }
 
-    public RedmineConnection CurrentConnection
-    {
-        get { lock (_sync) return _connection; }
-    }
+    public ConnectionContext Connection { get; } = new(new RedmineConnection(AppConstants.DefaultBaseUrl, string.Empty));
 
     public event EventHandler<PersistenceFailedEventArgs>? PersistenceFailed;
     public event EventHandler? PersistenceSucceeded;
@@ -97,12 +93,14 @@ public sealed class AppSettingsService : IAppSettingsService
         ArgumentNullException.ThrowIfNull(settings);
         // The first settings are a seed, not a change of the connection.
         lock (_sync) Publish(_pristine ? settings : ConnectionSwitch.Apply(_snapshot, settings));
+        AnnounceConnection();
     }
 
     public void Update(Func<AppSettings, AppSettings> change)
     {
         ArgumentNullException.ThrowIfNull(change);
         lock (_sync) Publish(ConnectionSwitch.Apply(_snapshot, change(_snapshot)));
+        AnnounceConnection();
     }
 
     private void Publish(AppSettings settings)
@@ -117,7 +115,14 @@ public sealed class AppSettingsService : IAppSettingsService
     {
         _snapshot = settings;
         _pristine = false;
-        if (_connection.BaseUrl != settings.BaseUrl || _connection.ApiKey != settings.ApiKey) _connection = settings.GetConnection();
+    }
+
+    /// <summary>Outside the lock: listeners read and change the settings themselves.</summary>
+    private void AnnounceConnection()
+    {
+        var settings = Load();
+        var current = Connection.Current;
+        if (current.BaseUrl != settings.BaseUrl || current.ApiKey != settings.ApiKey) Connection.Set(settings.GetConnection());
     }
 
     private async Task InitializeCoreAsync()
@@ -131,6 +136,8 @@ public sealed class AppSettingsService : IAppSettingsService
                 SetSnapshot(loaded.Settings);
                 if (loaded.NeedsUpgrade) QueueWrite(loaded.Settings);
             }
+
+            AnnounceConnection();
         }
         catch (Exception ex) when (SettingsFiles.IsStorageFailure(ex))
         {

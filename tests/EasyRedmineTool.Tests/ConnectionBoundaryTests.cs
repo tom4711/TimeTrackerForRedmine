@@ -32,7 +32,6 @@ public class ConnectionBoundaryTests
         using var vm = new TicketListViewModel(service, settings);
         var load = vm.LoadTicketsCommand.ExecuteAsync(null);
         settings.Value = settings.Value with { BaseUrl = "https://other.example/", CachedTickets = [] };
-        vm.ReloadSettings();
         Assert.False(vm.IsBusy);
         service.Result.SetResult(new() { Tickets = [new() { Id = 99 }] });
         await load;
@@ -119,7 +118,6 @@ public class ConnectionBoundaryTests
         service.PendingStatus = new();
         var old = vm.ReloadStatusFilterOptionsAsync();
         settings.Value = settings.Value with { BaseUrl = "https://other.example/" };
-        vm.ReloadSettings();
         Assert.Contains(vm.StatusFilterOptions, option => option.Value.StatusId == 7);
         service.PendingStatus.SetException(apiError
             ? new EasyRedmineTool.Core.Api.RedmineApiException("statuses") { StatusCode = 500, StatusText = LocalizedMessage.Literal("old failure") }
