@@ -7,7 +7,7 @@ using EasyRedmineTool.Core.ViewModels;
 
 public class WeekOverviewViewModelTests
 {
-    private static readonly DateTime Monday = BookingWeek.MondayOf(DateTime.Today);
+    private static readonly DateTime Monday = WorkCalendar.MondayOf(DateTime.Today);
 
     private static TimeEntryDto Entry(int issue, double hours, DateTime date) =>
         new() { Issue_Id = issue, Hours = hours, Spent_On = RedmineDates.FormatSpentOn(date) };

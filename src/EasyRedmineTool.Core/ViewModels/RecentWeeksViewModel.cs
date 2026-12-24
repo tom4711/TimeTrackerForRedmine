@@ -22,6 +22,7 @@ public partial class RecentWeeksViewModel : ViewModelBase, IDisposable
 
     private readonly IAppSettingsService _appSettingsService;
     private readonly ITimeEntryService _timeEntryService;
+    private readonly TimeProvider _clock;
     private readonly List<WeekHours> _loaded = [];
     private readonly LatestOperation _reload;
     private LocalizedMessage _status;
@@ -35,10 +36,11 @@ public partial class RecentWeeksViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     private double weeklyTargetHours = WorkTargets.DefaultWeeklyTargetHours;
 
-    public RecentWeeksViewModel(IAppSettingsService appSettingsService, ITimeEntryService timeEntryService)
+    public RecentWeeksViewModel(IAppSettingsService appSettingsService, ITimeEntryService timeEntryService, TimeProvider? clock = null)
     {
         _appSettingsService = appSettingsService;
         _timeEntryService = timeEntryService;
+        _clock = clock ?? TimeProvider.System;
         _reload = new(appSettingsService.Connection, busy => IsBusy = busy);
         appSettingsService.Connection.Changed += OnConnectionChanged;
         WeeklyTargetHours = WorkTargets.NormalizeWeeklyTargetHours(appSettingsService.Load().WeeklyTargetHours);
@@ -68,7 +70,7 @@ public partial class RecentWeeksViewModel : ViewModelBase, IDisposable
         {
             SetStatus(LocalizedMessage.FromKey(TextKeys.SummaryStatusLoading));
 
-            var currentMonday = WeeklySummaryViewModel.MondayOf(DateTime.Today);
+            var currentMonday = WorkCalendar.MondayOf(_clock.Today());
             var firstMonday = currentMonday.AddDays(-7 * PreviousWeekCount);
             var result = await _timeEntryService.GetMyTimeEntriesAsync(
                 settings.GetConnection(),

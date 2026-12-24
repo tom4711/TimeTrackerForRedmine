@@ -6,18 +6,12 @@ using EasyRedmineTool.Core.Models.TimeEntries;
 
 public static class BookingWeek
 {
-    public static DateTime MondayOf(DateTime date)
-    {
-        var offset = ((int)date.DayOfWeek + 6) % 7;
-        return date.Date.AddDays(-offset);
-    }
-
     public static BookingWeekProjection Project(
         DateTime selected,
         IReadOnlyList<TimeEntryDto> entries,
         Func<int, string?> subjectFor)
     {
-        var monday = MondayOf(selected);
+        var monday = WorkCalendar.MondayOf(selected);
         var byDay = new Dictionary<DateTime, List<TimeEntryDto>>();
         foreach (var entry in entries)
         {

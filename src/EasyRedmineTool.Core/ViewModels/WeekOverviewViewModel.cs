@@ -17,17 +17,19 @@ public partial class WeekOverviewViewModel : ViewModelBase, IDisposable
 {
     private readonly IAppSettingsService _appSettingsService;
     private readonly ITimeEntryService _timeEntryService;
+    private readonly TimeProvider _clock;
     private readonly LatestOperation _load;
     private IReadOnlyList<TimeEntryDto> _entries = [];
     private LocalizedMessage _error;
 
-    public WeekOverviewViewModel(IAppSettingsService appSettingsService, ITimeEntryService timeEntryService)
+    public WeekOverviewViewModel(IAppSettingsService appSettingsService, ITimeEntryService timeEntryService, TimeProvider? clock = null)
     {
         _appSettingsService = appSettingsService;
         _timeEntryService = timeEntryService;
+        _clock = clock ?? TimeProvider.System;
         _load = new(appSettingsService.Connection, busy => IsBusy = busy);
         appSettingsService.Connection.Changed += OnConnectionChanged;
-        monday = BookingWeek.MondayOf(DateTime.Today);
+        monday = WorkCalendar.MondayOf(_clock.Today());
         Publish();
     }
 
@@ -44,8 +46,8 @@ public partial class WeekOverviewViewModel : ViewModelBase, IDisposable
     public ObservableCollection<WeekOverviewDay> Days { get; } = [];
     public ObservableCollection<WeekOverviewTicket> Tickets { get; } = [];
 
-    public bool IsCurrentWeek => Monday == BookingWeek.MondayOf(DateTime.Today);
-    public bool CanShowNextWeek => Monday < BookingWeek.MondayOf(DateTime.Today);
+    public bool IsCurrentWeek => Monday == WorkCalendar.MondayOf(_clock.Today());
+    public bool CanShowNextWeek => Monday < WorkCalendar.MondayOf(_clock.Today());
     public string Title => UiText.Instance.Get(TextKeys.WeekLabel, ISOWeek.GetWeekOfYear(Monday));
     public string RangeLabel => $"{UiFormats.ShortDate(Monday)} – {UiFormats.Date(Monday.AddDays(6))}";
     public double TargetHours => WorkTargets.NormalizeWeeklyTargetHours(_appSettingsService.Load().WeeklyTargetHours);
@@ -79,7 +81,7 @@ public partial class WeekOverviewViewModel : ViewModelBase, IDisposable
     private Task ShowNextWeekAsync() => CanShowNextWeek ? ShowWeekAsync(Monday.AddDays(7)) : Task.CompletedTask;
 
     [RelayCommand]
-    public Task ShowCurrentWeekAsync() => ShowWeekAsync(BookingWeek.MondayOf(DateTime.Today));
+    public Task ShowCurrentWeekAsync() => ShowWeekAsync(WorkCalendar.MondayOf(_clock.Today()));
 
     private Task ShowWeekAsync(DateTime week)
     {
@@ -143,7 +145,7 @@ public partial class WeekOverviewViewModel : ViewModelBase, IDisposable
     {
         _load.Cancel();
         Clear();
-        Monday = BookingWeek.MondayOf(DateTime.Today);
+        Monday = WorkCalendar.MondayOf(_clock.Today());
         Publish();
     }
 
@@ -178,7 +180,7 @@ public partial class WeekOverviewViewModel : ViewModelBase, IDisposable
                 UiFormats.ShortWeekday(date),
                 IsLoaded ? UiFormats.Hours(hours) : "–",
                 scale > 0 ? hours / scale : 0,
-                date == DateTime.Today));
+                date == _clock.Today()));
         }
 
         var subjects = settings.CachedTickets

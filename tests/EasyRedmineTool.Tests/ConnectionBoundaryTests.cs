@@ -47,7 +47,7 @@ public class ConnectionBoundaryTests
         using var vm = new WeeklySummaryViewModel(settings, service);
         var load = vm.ReloadWeeklySummaryAsync();
         settings.Value = settings.Value with { ApiKey = "different-account" };
-        service.PendingEntries.SetResult(new() { Success = true, Entries = [new() { Id = 1, Hours = 7, Spent_On = RedmineDates.TodayKey() }] });
+        service.PendingEntries.SetResult(new() { Success = true, Entries = [new() { Id = 1, Hours = 7, Spent_On = RedmineDates.FormatSpentOn(DateTime.Today) }] });
         await load;
         Assert.False(vm.HasLoadedData);
         Assert.Empty(vm.WeeklyHours);
@@ -134,7 +134,7 @@ public class ConnectionBoundaryTests
         var settings = BookingLifecycleTests.CreateSettings();
         var service = new BookingLifecycleTests.ControlledTimeService
         {
-            Entries = [new() { Id = 10, Issue_Id = 42, Hours = 1, Spent_On = RedmineDates.TodayKey() }]
+            Entries = [new() { Id = 10, Issue_Id = 42, Hours = 1, Spent_On = RedmineDates.FormatSpentOn(DateTime.Today) }]
         };
         using var vm = new TimeEntriesViewModel(settings, service, new RecordingLinkOpener());
         await vm.TodayEntries.ReloadAsync();

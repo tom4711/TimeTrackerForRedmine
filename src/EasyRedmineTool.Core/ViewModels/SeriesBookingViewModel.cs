@@ -20,6 +20,7 @@ public partial class SeriesBookingViewModel : BookingFormViewModel, IDisposable
 {
     private readonly IAppSettingsService _appSettingsService;
     private readonly SeriesBookingService _seriesBooking;
+    private readonly TimeProvider _clock;
     private readonly LatestOperation _ticketDetailsLoad;
     private readonly LatestOperation _ticketFilter;
     private CancellationTokenSource? _stopBooking;
@@ -38,10 +39,10 @@ public partial class SeriesBookingViewModel : BookingFormViewModel, IDisposable
     private bool showFavoritesOnly = true;
 
     [ObservableProperty]
-    private DateTimeOffset? fromDate = DateTime.Today.AddDays(-20);
+    private DateTimeOffset? fromDate;
 
     [ObservableProperty]
-    private DateTimeOffset? toDate = DateTime.Today;
+    private DateTimeOffset? toDate;
 
     [ObservableProperty]
     private bool includeMonday = true;
@@ -114,11 +115,15 @@ public partial class SeriesBookingViewModel : BookingFormViewModel, IDisposable
     public SeriesBookingViewModel(
         IAppSettingsService appSettingsService,
         ITimeEntryService timeEntryService,
-        SeriesBookingService seriesBooking)
+        SeriesBookingService seriesBooking,
+        TimeProvider? clock = null)
         : base(appSettingsService, timeEntryService)
     {
         _appSettingsService = appSettingsService;
         _seriesBooking = seriesBooking;
+        _clock = clock ?? TimeProvider.System;
+        toDate = _clock.Today();
+        fromDate = _clock.Today().AddDays(-20);
         _ticketDetailsLoad = new(appSettingsService.Connection);
         _ticketFilter = new(appSettingsService.Connection);
         Preview = new(timeEntryService, appSettingsService.Connection);
@@ -289,8 +294,8 @@ public partial class SeriesBookingViewModel : BookingFormViewModel, IDisposable
 
     private void ApplyPreset(int days)
     {
-        ToDate = DateTime.Today;
-        FromDate = DateTime.Today.AddDays(-days);
+        ToDate = _clock.Today();
+        FromDate = _clock.Today().AddDays(-days);
         SelectWeekdaysOnly();
         SetStatus(LocalizedMessage.FromKey(TextKeys.SeriesStatusPreset, days));
     }

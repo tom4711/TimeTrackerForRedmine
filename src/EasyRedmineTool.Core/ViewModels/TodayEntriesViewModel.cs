@@ -59,7 +59,7 @@ public partial class TodayEntriesViewModel(
                 return false;
             }
 
-            var monday = BookingWeek.MondayOf(clock.Today());
+            var monday = WorkCalendar.MondayOf(clock.Today());
             var result = await timeEntries.GetMyTimeEntriesAsync(
                 current.GetConnection(), monday, monday.AddDays(6), operation.Token);
             if (!operation.IsCurrent)
@@ -86,7 +86,7 @@ public partial class TodayEntriesViewModel(
     /// <summary>Takes over newer entries that something else loaded, if their week contains today.</summary>
     public void Show(LoadedWeek week)
     {
-        if (week.Monday == BookingWeek.MondayOf(clock.Today()))
+        if (week.Monday == WorkCalendar.MondayOf(clock.Today()))
         {
             Publish(week.Entries);
         }

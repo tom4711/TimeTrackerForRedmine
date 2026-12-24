@@ -11,11 +11,13 @@ using EasyRedmineTool.Core.Services;
 using EasyRedmineTool.Core.Services.Interfaces;
 
 using System.Collections.ObjectModel;
+using System.Globalization;
 
 public partial class WeeklySummaryViewModel : ViewModelBase, IDisposable
 {
     private readonly IAppSettingsService _appSettingsService;
     private readonly ITimeEntryService _timeEntryService;
+    private readonly TimeProvider _clock;
     private readonly LatestOperation _reload;
 
     private LocalizedMessage _status;
@@ -33,7 +35,7 @@ public partial class WeeklySummaryViewModel : ViewModelBase, IDisposable
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(QuarterName), nameof(QuarterRangeLabel), nameof(CurrentQuarterLabel))]
-    private DateTime selectedQuarterStart = GetStartOfQuarter(DateTime.Today);
+    private DateTime selectedQuarterStart;
 
     [ObservableProperty]
     private bool isBusy;
@@ -65,7 +67,7 @@ public partial class WeeklySummaryViewModel : ViewModelBase, IDisposable
 
     public string CurrentQuarterLabel => GetSelectedQuarterRange(SelectedQuarterStart).Label;
 
-    public string QuarterName => GetQuarterName(GetStartOfQuarter(SelectedQuarterStart));
+    public string QuarterName => GetQuarterName(WorkCalendar.QuarterStartOf(SelectedQuarterStart));
 
     public string QuarterRangeLabel
     {
@@ -108,14 +110,16 @@ public partial class WeeklySummaryViewModel : ViewModelBase, IDisposable
 
     public bool HasLoadedData { get; private set; }
 
-    public bool IsCurrentQuarter => SelectedQuarterStart == GetStartOfQuarter(DateTime.Today);
+    public bool IsCurrentQuarter => SelectedQuarterStart == WorkCalendar.QuarterStartOf(_clock.Today());
 
     public string LoadActionLabel => UiText.Instance[HasLoadedData ? TextKeys.SummaryRefresh : TextKeys.SummaryLoad];
 
-    public WeeklySummaryViewModel(IAppSettingsService appSettingsService, ITimeEntryService timeEntryService)
+    public WeeklySummaryViewModel(IAppSettingsService appSettingsService, ITimeEntryService timeEntryService, TimeProvider? clock = null)
     {
         _appSettingsService = appSettingsService;
         _timeEntryService = timeEntryService;
+        _clock = clock ?? TimeProvider.System;
+        selectedQuarterStart = WorkCalendar.QuarterStartOf(_clock.Today());
         _reload = new(appSettingsService.Connection, busy => IsBusy = busy);
         appSettingsService.Connection.Changed += OnConnectionChanged;
 
@@ -137,7 +141,7 @@ public partial class WeeklySummaryViewModel : ViewModelBase, IDisposable
 
     partial void OnSelectedQuarterStartChanged(DateTime value)
     {
-        var normalized = GetStartOfQuarter(value);
+        var normalized = WorkCalendar.QuarterStartOf(value);
         if (normalized != value)
         {
             SelectedQuarterStart = normalized;
@@ -230,7 +234,7 @@ public partial class WeeklySummaryViewModel : ViewModelBase, IDisposable
     }
 
     [RelayCommand]
-    private void SelectCurrentQuarter() => SelectedQuarterStart = GetStartOfQuarter(DateTime.Today);
+    private void SelectCurrentQuarter() => SelectedQuarterStart = WorkCalendar.QuarterStartOf(_clock.Today());
 
     private LocalizedMessage NotLoadedStatus() =>
         LocalizedMessage.FromKey(TextKeys.SummaryStatusNotLoaded, new QuarterLabelArgument(SelectedQuarterStart));
@@ -243,7 +247,7 @@ public partial class WeeklySummaryViewModel : ViewModelBase, IDisposable
 
     private static (DateTime From, DateTime To, string Label) GetSelectedQuarterRange(DateTime quarterStart)
     {
-        var from = GetStartOfQuarter(quarterStart);
+        var from = WorkCalendar.QuarterStartOf(quarterStart);
         var to = from.AddMonths(3).AddDays(-1);
 
         return (from, to, $"{GetQuarterName(from)} ({UiFormats.ShortDate(from)} – {UiFormats.Date(to)})");
@@ -282,9 +286,6 @@ public partial class WeeklySummaryViewModel : ViewModelBase, IDisposable
         _ => argument
     };
 
-    private static DateTime GetStartOfQuarter(DateTime date) =>
-        new(date.Year, (((date.Month - 1) / 3) * 3) + 1, 1);
-
     private void ClearLoadedData()
     {
         WeeklyHours = [];
@@ -314,39 +315,22 @@ public partial class WeeklySummaryViewModel : ViewModelBase, IDisposable
         RebuildDetailTickets();
     }
 
-    internal static DateTime MondayOf(DateTime date)
-    {
-        var offset = ((int)date.DayOfWeek + 6) % 7;
-        return date.Date.AddDays(-offset);
-    }
-
-    internal static int CountWorkDays(DateTime from, DateTime to)
-    {
-        var count = 0;
-        for (var day = from.Date; day <= to.Date; day = day.AddDays(1))
-        {
-            if (day.DayOfWeek is not DayOfWeek.Saturday and not DayOfWeek.Sunday) count++;
-        }
-
-        return count;
-    }
-
     private void RebuildChart(IReadOnlyList<WeekSummary> grouped)
     {
         var weeklyTarget = WorkTargets.NormalizeWeeklyTargetHours(_appSettingsService.Load().WeeklyTargetHours);
         var dailyTarget = WorkTargets.DailyTargetHours(weeklyTarget);
         var (from, to, _) = GetSelectedQuarterRange(SelectedQuarterStart);
-        var today = DateTime.Today;
-        var currentMonday = MondayOf(today);
+        var today = _clock.Today();
+        var currentMonday = WorkCalendar.MondayOf(today);
         var byWeek = grouped.ToDictionary(row => (row.Year, row.Week));
 
         _weeklyTargetLabel = Message(TextKeys.SummaryWeeklyTarget, weeklyTarget);
 
         var weeks = new List<(int Year, int Week, DateTime Monday, double Hours, WeekSummary? Row)>();
-        for (var monday = MondayOf(from); monday <= to; monday = monday.AddDays(7))
+        for (var monday = WorkCalendar.MondayOf(from); monday <= to; monday = monday.AddDays(7))
         {
-            var year = System.Globalization.ISOWeek.GetYear(monday);
-            var week = System.Globalization.ISOWeek.GetWeekOfYear(monday);
+            var year = ISOWeek.GetYear(monday);
+            var week = ISOWeek.GetWeekOfYear(monday);
             byWeek.TryGetValue((year, week), out var row);
             weeks.Add((year, week, monday, row?.Hours ?? 0, row));
         }
@@ -373,7 +357,7 @@ public partial class WeeklySummaryViewModel : ViewModelBase, IDisposable
         }
 
         var completed = weeks.Where(w => w.Monday >= from && w.Monday.AddDays(6) <= to && w.Monday.AddDays(6) < today).ToList();
-        var targetSoFar = CountWorkDays(from, today < to ? today : to) * dailyTarget;
+        var targetSoFar = WorkCalendar.CountWorkDays(from, today < to ? today : to) * dailyTarget;
         var total = grouped.Sum(row => row.Hours);
 
         if (!HasLoadedData)
