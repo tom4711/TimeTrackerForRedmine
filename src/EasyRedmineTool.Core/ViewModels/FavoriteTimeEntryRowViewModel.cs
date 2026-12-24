@@ -20,6 +20,7 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
     private readonly TimeEntriesViewModel _parent;
     private readonly IAppSettingsService _appSettingsService;
     private readonly ITimeEntryService _timeEntryService;
+    private readonly ILinkOpener _links;
     private readonly CancellationToken _connection;
     private Task? _formLoadTask;
     private bool _formReady;
@@ -123,12 +124,14 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
         TimeEntriesViewModel parent,
         IssueDto ticket,
         IAppSettingsService appSettingsService,
-        ITimeEntryService timeEntryService)
+        ITimeEntryService timeEntryService,
+        ILinkOpener links)
     {
         _parent = parent;
         Ticket = ticket;
         _appSettingsService = appSettingsService;
         _timeEntryService = timeEntryService;
+        _links = links;
         SpentOn = parent.Today;
         _connection = appSettingsService.Connection.Token;
     }
@@ -348,7 +351,7 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
     private void OpenInBrowser()
     {
         var settings = _appSettingsService.Load();
-        if (RedmineLinks.OpenIssueInBrowser(settings.BaseUrl, Ticket.Id))
+        if (_links.TryOpenIssue(settings.BaseUrl, Ticket.Id))
         {
             RemoveWarning(TextKeys.LinkOpenFailed);
         }

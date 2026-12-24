@@ -2,15 +2,15 @@ namespace EasyRedmineTool.Core.ViewModels;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using EasyRedmineTool.Core.Configuration;
 using EasyRedmineTool.Core.Localization;
+using EasyRedmineTool.Core.Models.TimeEntries;
 
 using System.ComponentModel;
 
 /// <summary>One bar of the weekly hours chart in the summary view.</summary>
 public partial class WeeklyChartBarViewModel : ObservableObject, ILocalizedRefresh
 {
-    public WeeklyChartBarViewModel(int year, int week, DateTime monday, double hours, WeeklyHoursRowViewModel? source)
+    public WeeklyChartBarViewModel(int year, int week, DateTime monday, double hours, WeekSummary? source)
     {
         Year = year;
         Week = week;
@@ -28,15 +28,15 @@ public partial class WeeklyChartBarViewModel : ObservableObject, ILocalizedRefre
 
     public double Hours { get; }
 
-    public WeeklyHoursRowViewModel? Source { get; }
+    public WeekSummary? Source { get; }
 
     public string Label => UiText.Instance.Get(TextKeys.WeekLabel, Week);
 
-    public string HoursLabel => IsFuture ? string.Empty : WorkTargets.FormatHours(Hours);
+    public string HoursLabel => IsFuture ? string.Empty : UiFormats.Hours(Hours);
 
-    public string ToolTip => $"{Label} / {Year}: {WorkTargets.FormatHours(Hours)}";
+    public string ToolTip => $"{Label} / {Year}: {UiFormats.Hours(Hours)}";
 
-    public bool HasTickets => Source?.HasTickets == true;
+    public bool HasTickets => Source?.Tickets.Count > 0;
 
     public double BarHeight { get; init; }
 
@@ -61,17 +61,12 @@ public sealed class TicketShareRowViewModel : INotifyPropertyChanged, ILocalized
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    private readonly string _subject = string.Empty;
-
     public required int IssueId { get; init; }
 
-    public required string Subject
-    {
-        get => IsUnknownSubject ? UiText.Instance[TextKeys.SummaryUnknownTicket] : _subject;
-        init => _subject = value;
-    }
+    /// <summary>Null when the ticket is unknown.</summary>
+    public required string? KnownSubject { get; init; }
 
-    public bool IsUnknownSubject { get; init; }
+    public string Subject => KnownSubject ?? UiText.Instance[TextKeys.SummaryUnknownTicket];
 
     public required double Hours { get; init; }
 

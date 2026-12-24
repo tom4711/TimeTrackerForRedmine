@@ -1,7 +1,6 @@
 namespace EasyRedmineTool.Tests;
 
 using EasyRedmineTool.Core;
-using EasyRedmineTool.Core.Localization;
 using EasyRedmineTool.Core.Models.TimeEntries;
 
 using System.Globalization;
@@ -46,50 +45,28 @@ public class WeeklySummaryBuilderTests
     }
 
     [Fact]
-    public void ResolveSubject_UsesIssueFromEntryBeforeCache()
+    public void Subject_uses_issue_from_entry_before_cache()
     {
         var entry = new TimeEntryDto
         {
             Issue_Id = 42,
+            Spent_On = "2026-06-02",
             Issue = new TimeEntryIssueDto { Id = 42, Subject = "Aus API" }
         };
 
-        var subject = WeeklySummaryBuilder.ResolveSubject(
-            42,
-            entry,
-            new Dictionary<int, string> { [42] = "Aus Cache" });
+        var week = Assert.Single(WeeklySummaryBuilder.Build([entry], new Dictionary<int, string> { [42] = "Aus Cache" }));
 
-        Assert.Equal("Aus API", subject);
+        Assert.Equal("Aus API", Assert.Single(week.Tickets).Subject);
     }
 
     [Fact]
-    public void ResolveSubject_FallsBackToUnknownTicket()
+    public void A_ticket_nobody_knows_has_no_subject()
     {
-        var culture = CultureInfo.CurrentCulture;
-        var uiCulture = CultureInfo.CurrentUICulture;
-        try
-        {
-            UiLanguages.Use("de");
-            var entry = new TimeEntryDto { Issue_Id = 99 };
+        var week = Assert.Single(WeeklySummaryBuilder.Build(
+            [new TimeEntryDto { Issue_Id = 99, Spent_On = "2026-06-02", Hours = 1 }],
+            new Dictionary<int, string>()));
 
-            var subject = WeeklySummaryBuilder.ResolveSubject(99, entry, new Dictionary<int, string>());
-            var rows = WeeklySummaryBuilder.Build(
-                [new TimeEntryDto { Issue_Id = 99, Spent_On = "2026-06-02", Hours = 1 }],
-                new Dictionary<int, string>());
-
-            Assert.Equal("Unbekanntes Ticket", subject);
-            Assert.Equal("Unbekanntes Ticket", Assert.Single(Assert.Single(rows).Tickets).Subject);
-
-            UiLanguages.Use("en");
-            Assert.Equal("Unknown ticket", WeeklySummaryBuilder.ResolveSubject(99, entry, new Dictionary<int, string>()));
-            Assert.Equal("Unknown ticket", Assert.Single(Assert.Single(rows).Tickets).Subject);
-        }
-        finally
-        {
-            UiLanguages.Use("de");
-            CultureInfo.CurrentCulture = culture;
-            CultureInfo.CurrentUICulture = uiCulture;
-        }
+        Assert.Null(Assert.Single(week.Tickets).Subject);
     }
 
     private static TimeEntryDto CreateEntry(int id, int issueId, string spentOn, double hours) =>

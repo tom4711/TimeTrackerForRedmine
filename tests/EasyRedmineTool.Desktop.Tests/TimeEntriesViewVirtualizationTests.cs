@@ -11,6 +11,7 @@ using EasyRedmineTool.Core.Models.Tickets;
 using EasyRedmineTool.Core.Services.Interfaces;
 using EasyRedmineTool.Core.ViewModels;
 using EasyRedmineTool.Desktop.Views;
+using EasyRedmineTool.Testing;
 using System.Globalization;
 
 public sealed class TimeEntriesViewVirtualizationTests
@@ -24,7 +25,7 @@ public sealed class TimeEntriesViewVirtualizationTests
             CachedTickets = Enumerable.Range(1, 500).Select(id => new IssueDto { Id = id, Subject = $"Ticket {id}" }).ToList()
         });
         var service = new FormService();
-        using var vm = new TimeEntriesViewModel(settings, service) { ShowFavoritesOnly = false };
+        using var vm = new TimeEntriesViewModel(settings, service, new RecordingLinkOpener()) { ShowFavoritesOnly = false };
         vm.ReloadFavorites();
         Assert.Equal(500, vm.FilteredFavoriteRows.Count);
         Assert.Same(vm.FilteredFavoriteRows[0], vm.SelectedRow);
@@ -105,7 +106,7 @@ public sealed class TimeEntriesViewVirtualizationTests
         });
         var service = new FormService();
         service.ReleaseActivities();
-        using var vm = new TimeEntriesViewModel(settings, service) { ShowFavoritesOnly = false };
+        using var vm = new TimeEntriesViewModel(settings, service, new RecordingLinkOpener()) { ShowFavoritesOnly = false };
         vm.ReloadFavorites();
 
         var view = new TimeEntriesView { DataContext = vm };

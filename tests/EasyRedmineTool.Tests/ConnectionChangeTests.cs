@@ -26,7 +26,7 @@ public class ConnectionChangeTests
     [Fact]
     public async Task Booking_forgets_the_rows_and_hours_without_asking_the_new_server()
     {
-        using var vm = new TimeEntriesViewModel(_settings, _service);
+        using var vm = new TimeEntriesViewModel(_settings, _service, new RecordingLinkOpener());
         vm.ReloadFavorites();
         await vm.ReloadTodayBookedHoursAsync();
         vm.SelectedRow = Assert.Single(vm.FavoriteRows);
@@ -50,7 +50,7 @@ public class ConnectionChangeTests
     [Fact]
     public void The_ticket_list_shows_the_tickets_of_the_new_connection()
     {
-        using var vm = new TicketListViewModel(new TicketServiceStub(), _settings);
+        using var vm = new TicketListViewModel(new TicketServiceStub(), _settings, new RecordingLinkOpener());
 
         SwitchConnection();
 
@@ -101,7 +101,7 @@ public class ConnectionChangeTests
     [Fact]
     public void A_closed_view_model_no_longer_reacts()
     {
-        var vm = new TicketListViewModel(new TicketServiceStub(), _settings);
+        var vm = new TicketListViewModel(new TicketServiceStub(), _settings, new RecordingLinkOpener());
         var before = vm.Tickets.Select(item => item.Ticket.Id).ToList();
         vm.Dispose();
 
@@ -113,7 +113,7 @@ public class ConnectionChangeTests
     [Fact]
     public async Task A_form_load_ends_when_the_booking_view_model_is_closed()
     {
-        var vm = new TimeEntriesViewModel(_settings, _service);
+        var vm = new TimeEntriesViewModel(_settings, _service, new RecordingLinkOpener());
         vm.ReloadFavorites();
         var row = Assert.Single(vm.FavoriteRows);
         vm.Dispose();

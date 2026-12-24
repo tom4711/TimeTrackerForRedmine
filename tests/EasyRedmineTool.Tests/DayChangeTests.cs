@@ -3,6 +3,7 @@ namespace EasyRedmineTool.Tests;
 using EasyRedmineTool.Core;
 using EasyRedmineTool.Core.Models.Tickets;
 using EasyRedmineTool.Core.ViewModels;
+using EasyRedmineTool.Testing;
 
 /// <summary>The app stays open overnight, on the desktop or in the background of a phone.</summary>
 public class DayChangeTests
@@ -27,7 +28,7 @@ public class DayChangeTests
             ]
         };
         var clock = new ManualClock(new DateTimeOffset(2026, 12, 23, 23, 59, 0, TimeSpan.Zero));
-        var vm = new TimeEntriesViewModel(settings, service) { Clock = clock };
+        var vm = new TimeEntriesViewModel(settings, service, new RecordingLinkOpener()) { Clock = clock };
         vm.ReloadFavorites();
         return (vm, service, clock);
     }

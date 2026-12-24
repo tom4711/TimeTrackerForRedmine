@@ -18,7 +18,7 @@ public class ConnectionTestServiceTests
         var result = await service.TestConnectionAsync(new RedmineConnection("", "secret"));
 
         Assert.False(result.Success);
-        Assert.Equal("BaseUrl fehlt.", result.Message);
+        Assert.Equal("BaseUrl fehlt.", result.Message.Render());
     }
 
     [Fact]
@@ -30,7 +30,7 @@ public class ConnectionTestServiceTests
         var result = await service.TestConnectionAsync(new RedmineConnection("ftp://redmine.example", "secret"));
 
         Assert.False(result.Success);
-        Assert.Contains("Die Adresse ist ungültig", result.Message, StringComparison.Ordinal);
+        Assert.Contains("Die Adresse ist ungültig", result.Message.Render(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -41,7 +41,7 @@ public class ConnectionTestServiceTests
         var result = await service.TestConnectionAsync(new RedmineConnection("https://redmine.example/", ""));
 
         Assert.False(result.Success);
-        Assert.Equal("API-Key fehlt.", result.Message);
+        Assert.Equal("API-Key fehlt.", result.Message.Render());
     }
 
     [Fact]
@@ -52,7 +52,7 @@ public class ConnectionTestServiceTests
         var result = await service.TestConnectionAsync(TestConnection.Redmine);
 
         Assert.True(result.Success);
-        Assert.Equal("Verbindung erfolgreich.", result.Message);
+        Assert.Equal("Verbindung erfolgreich.", result.Message.Render());
     }
 
     [Fact]
@@ -66,8 +66,8 @@ public class ConnectionTestServiceTests
         var result = await service.TestConnectionAsync(TestConnection.Redmine);
 
         Assert.False(result.Success);
-        Assert.Contains("401", result.Message, StringComparison.Ordinal);
-        Assert.Contains("Unauthorized", result.Message, StringComparison.Ordinal);
+        Assert.Contains("401", result.Message.Render(), StringComparison.Ordinal);
+        Assert.Contains("Unauthorized", result.Message.Render(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -81,7 +81,7 @@ public class ConnectionTestServiceTests
         var result = await service.TestConnectionAsync(TestConnection.Redmine);
 
         Assert.False(result.Success);
-        Assert.Contains("network down", result.Message, StringComparison.Ordinal);
+        Assert.Contains("network down", result.Message.Render(), StringComparison.Ordinal);
     }
 
     [Fact]

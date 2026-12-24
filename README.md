@@ -158,6 +158,8 @@ graph TB
 | `EasyRedmineTool.Tests` | Unit-Tests für Kernlogik |
 | `EasyRedmineTool.Desktop.Tests` | Avalonia-Headless-Tests für Layout, Binding und Virtualisierung |
 
+In `Core` kennen API, Services, Modelle und Fachlogik weder die ViewModels noch die eingestellte Sprache. Texte geben sie als `LocalizedMessage` (Schlüssel und Werte) zurück, erst die ViewModels machen daraus einen Satz. `LayerTests` prüft das.
+
 **Tech-Stack:** Avalonia 12 · CommunityToolkit.Mvvm · Microsoft.Extensions.DependencyInjection / Http / Logging · Material Icons
 
 ---

@@ -155,7 +155,7 @@ public class SettingsViewModelTests
     public async Task UseDemo_does_not_open_tickets_when_the_connection_test_fails()
     {
         using var context = TestContext.Create();
-        context.ConnectionTestService.NextResult = new ConnectionTestResult { Success = false, Message = "Verbindung fehlgeschlagen." };
+        context.ConnectionTestService.NextResult = new ConnectionTestResult(false, LocalizedMessage.Literal("Verbindung fehlgeschlagen."));
         context.ConnectionTestService.LatestResult = context.ConnectionTestService.NextResult;
         var viewModel = new SettingsViewModel(context.ConnectionTestService, context.SettingsService);
         var started = 0;
@@ -222,11 +222,7 @@ public class SettingsViewModelTests
     public async Task TestConnectionAsync_updates_status_from_service_result()
     {
         using var context = TestContext.Create();
-        context.ConnectionTestService.NextResult = new ConnectionTestResult
-        {
-            Success = true,
-            Message = "Verbindung erfolgreich."
-        };
+        context.ConnectionTestService.NextResult = new ConnectionTestResult(true, LocalizedMessage.Literal("Verbindung erfolgreich."));
 
         var viewModel = new SettingsViewModel(context.ConnectionTestService, context.SettingsService)
         {
@@ -245,16 +241,8 @@ public class SettingsViewModelTests
     {
         using var context = TestContext.Create();
         context.ConnectionTestService.FirstCallHangs = true;
-        context.ConnectionTestService.NextResult = new ConnectionTestResult
-        {
-            Success = true,
-            Message = "first"
-        };
-        context.ConnectionTestService.LatestResult = new ConnectionTestResult
-        {
-            Success = true,
-            Message = "second"
-        };
+        context.ConnectionTestService.NextResult = new ConnectionTestResult(true, LocalizedMessage.Literal("first"));
+        context.ConnectionTestService.LatestResult = new ConnectionTestResult(true, LocalizedMessage.Literal("second"));
 
         var viewModel = new SettingsViewModel(context.ConnectionTestService, context.SettingsService)
         {
@@ -298,13 +286,7 @@ public class SettingsViewModelTests
     public async Task Status_messages_are_rebuilt_when_the_language_changes()
     {
         using var context = TestContext.Create();
-        context.ConnectionTestService.NextResult = new ConnectionTestResult
-        {
-            Success = false,
-            Message = "Verbindung fehlgeschlagen: 401 Unauthorized",
-            MessageKey = TextKeys.ConnectionFailed,
-            MessageArgs = [401, "Unauthorized"]
-        };
+        context.ConnectionTestService.NextResult = new ConnectionTestResult(false, LocalizedMessage.FromKey(TextKeys.ConnectionFailed, 401, "Unauthorized"));
         var viewModel = new SettingsViewModel(context.ConnectionTestService, context.SettingsService)
         {
             BaseUrl = "https://redmine.example/",
@@ -407,8 +389,8 @@ public class SettingsViewModelTests
 
         /// <summary>The first request stays open until it is cancelled.</summary>
         public bool FirstCallHangs { get; set; }
-        public ConnectionTestResult NextResult { get; set; } = new() { Success = true, Message = "ok" };
-        public ConnectionTestResult LatestResult { get; set; } = new() { Success = true, Message = "ok" };
+        public ConnectionTestResult NextResult { get; set; } = new(true, LocalizedMessage.Literal("ok"));
+        public ConnectionTestResult LatestResult { get; set; } = new(true, LocalizedMessage.Literal("ok"));
         public int CallCount => _callCount;
 
         public async Task<ConnectionTestResult> TestConnectionAsync(

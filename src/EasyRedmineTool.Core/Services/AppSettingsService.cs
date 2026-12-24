@@ -51,13 +51,13 @@ public sealed class AppSettingsService : IAppSettingsService
 
     public bool IsApiKeyStoredSecurely { get; }
 
-    public string? LastPersistenceError
+    public LocalizedMessage? LastPersistenceError
     {
         get
         {
             string? key;
             lock (_sync) key = _lastPersistenceErrorKey;
-            return key is null ? null : UiText.Instance[key];
+            return key is null ? null : LocalizedMessage.FromKey(key);
         }
     }
 
@@ -80,7 +80,7 @@ public sealed class AppSettingsService : IAppSettingsService
         Task tail;
         lock (_sync) tail = _writeTail;
         await tail.WaitAsync(cancellationToken).ConfigureAwait(false);
-        if (LastPersistenceError is { } error) throw new IOException(error);
+        if (LastPersistenceError is { } error) throw new IOException(error.Render());
     }
 
     public AppSettings Load()
@@ -170,7 +170,7 @@ public sealed class AppSettingsService : IAppSettingsService
 
     private void ReportFailure(string messageKey, Exception error)
     {
-        var message = UiText.Instance[messageKey];
+        var message = LocalizedMessage.FromKey(messageKey);
         lock (_sync) _lastPersistenceErrorKey = messageKey;
         // Do not log exception text or settings paths: these can contain user-provided values.
         if (error is SecretStoreException secretError)

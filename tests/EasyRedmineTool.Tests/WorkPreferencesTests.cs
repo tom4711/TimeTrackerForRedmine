@@ -1,5 +1,6 @@
 namespace EasyRedmineTool.Tests;
 
+using EasyRedmineTool.Core.Localization;
 using EasyRedmineTool.Core;
 using EasyRedmineTool.Core.Configuration;
 using EasyRedmineTool.Core.Models.TimeEntries;
@@ -26,7 +27,7 @@ public class WorkPreferencesTests
         Assert.Equal(8, WorkTargets.DailyTargetHours(40));
         Assert.Equal(6.5, WorkTargets.DailyTargetHours(32.5));
         Assert.Equal(8, WorkTargets.DailyTargetHours(0));
-        Assert.Equal("6,5 h", WorkTargets.FormatHours(6.5));
+        Assert.Equal("6,5 h", UiFormats.Hours(6.5));
     }
 
     [Fact]

@@ -21,6 +21,7 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
     private readonly IAppSettingsService _appSettingsService;
     private readonly HashSet<int> _favoriteTicketIds = [];
     private readonly HashSet<int> _lastLoadedTicketIds = [];
+    private readonly ILinkOpener _links;
     private readonly LatestOperation _operation;
     private readonly LatestOperation _statusLoad;
     private TicketStatusFilterKind _pendingStatusFilterKind = TicketStatusFilterKind.Open;
@@ -124,10 +125,11 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
         new(() => UiText.Instance[TextKeys.TicketsAssigneeAll], TicketAssigneeFilter.All)
     ];
 
-    public TicketListViewModel(ITicketService ticketService, IAppSettingsService appSettingsService)
+    public TicketListViewModel(ITicketService ticketService, IAppSettingsService appSettingsService, ILinkOpener links)
     {
         _ticketService = ticketService;
         _appSettingsService = appSettingsService;
+        _links = links;
         _operation = new(appSettingsService.Connection, busy => IsBusy = busy);
         _statusLoad = new(appSettingsService.Connection);
         appSettingsService.Connection.Changed += OnConnectionChanged;
@@ -408,7 +410,7 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
         }
 
         var connection = _appSettingsService.Connection.Current;
-        if (!RedmineLinks.OpenIssueInBrowser(connection.BaseUrl, ticketItem.Ticket.Id))
+        if (!_links.TryOpenIssue(connection.BaseUrl, ticketItem.Ticket.Id))
         {
             SetStatus(static () => UiText.Instance[TextKeys.LinkOpenFailed]);
         }
@@ -475,13 +477,13 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
         {
             StatusFilterOptions.Clear();
             StatusFilterOptions.Add(new TicketFilterOption<TicketStatusFilterSelection>(
-                () => TicketStatusFilterSelection.All.Label,
+                () => TicketStatusFilterSelection.All.Label.Render(),
                 TicketStatusFilterSelection.All));
             StatusFilterOptions.Add(new TicketFilterOption<TicketStatusFilterSelection>(
-                () => TicketStatusFilterSelection.Open.Label,
+                () => TicketStatusFilterSelection.Open.Label.Render(),
                 TicketStatusFilterSelection.Open));
             StatusFilterOptions.Add(new TicketFilterOption<TicketStatusFilterSelection>(
-                () => TicketStatusFilterSelection.Closed.Label,
+                () => TicketStatusFilterSelection.Closed.Label.Render(),
                 TicketStatusFilterSelection.Closed));
 
             foreach (var status in statuses.OrderBy(status => status.Is_Closed).ThenBy(status => status.Name))
@@ -536,7 +538,7 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
 
         _pendingStatusFilterKind = selection.Kind;
         _pendingStatusId = selection.StatusId;
-        _pendingStatusName = selection.Kind == TicketStatusFilterKind.Specific ? selection.Label : null;
+        _pendingStatusName = selection.StatusName;
     }
 
     private void ToggleFavorite(TicketListItemViewModel ticketItem)
@@ -686,7 +688,7 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
         {
             TicketStatusFilterKind.Open => UiText.Instance[TextKeys.TicketsFilterStatusOpen],
             TicketStatusFilterKind.Closed => UiText.Instance[TextKeys.TicketsFilterStatusClosed],
-            TicketStatusFilterKind.Specific => statusSelection?.Label ?? UiText.Instance.Get(TextKeys.TicketsStatusNumber, filter.StatusId ?? 0),
+            TicketStatusFilterKind.Specific => statusSelection?.Label.Render() ?? UiText.Instance.Get(TextKeys.TicketsStatusNumber, filter.StatusId ?? 0),
             _ => UiText.Instance[TextKeys.TicketsFilterStatusAll]
         };
 
@@ -722,7 +724,7 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
         var statusSelection = SelectedStatusFilter?.Value ?? TicketStatusFilterSelection.Open;
         _pendingStatusFilterKind = statusSelection.Kind;
         _pendingStatusId = statusSelection.StatusId;
-        _pendingStatusName = statusSelection.Kind == TicketStatusFilterKind.Specific ? statusSelection.Label : null;
+        _pendingStatusName = statusSelection.StatusName;
 
         _appSettingsService.Update(settings => settings with
         {

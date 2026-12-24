@@ -5,6 +5,7 @@ using EasyRedmineTool.Core;
 using EasyRedmineTool.Core.Localization;
 using EasyRedmineTool.Core.Configuration;
 using EasyRedmineTool.Core.Models.TimeEntries;
+using EasyRedmineTool.Core.ViewModels;
 
 public class TimeEntryCustomFieldSupportTests
 {
@@ -32,7 +33,7 @@ public class TimeEntryCustomFieldSupportTests
     {
         var rows = new[]
         {
-            new EasyRedmineTool.Core.ViewModels.TimeEntryCustomFieldRowViewModel(5, "Produktdaten Hierarchie", isRequired: true, hasPossibleValues: false, possibleValues: [], value: string.Empty)
+            new TimeEntryCustomFieldRowViewModel(5, "Produktdaten Hierarchie", isRequired: true, hasPossibleValues: false, possibleValues: [], value: string.Empty)
         };
 
         var culture = CultureInfo.CurrentCulture;

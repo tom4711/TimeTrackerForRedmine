@@ -1,5 +1,7 @@
 namespace EasyRedmineTool.Mobile.Tests;
 
+using Microsoft.Extensions.DependencyInjection;
+using EasyRedmineTool.Core.Services.Interfaces;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Headless;
@@ -304,15 +306,12 @@ public sealed class MobileShellTests
     [AvaloniaFact]
     public void Issue_links_use_the_platform_opener()
     {
-        var opened = new List<string>();
-        var previous = RedmineLinks.UrlOpener;
-        RedmineLinks.UrlOpener = opened.Add;
-        try
-        {
-            RedmineLinks.OpenIssueInBrowser("https://redmine.example.com/", 42);
-            Assert.Equal(["https://redmine.example.com/issues/42"], opened);
-        }
-        finally { RedmineLinks.UrlOpener = previous; }
+        var platform = new RecordingPlatform();
+        using var services = new ServiceCollection().AddEasyRedmineToolMobile(platform).BuildServiceProvider();
+
+        Assert.True(services.GetRequiredService<ILinkOpener>().TryOpenIssue("https://redmine.example.com/", 42));
+
+        Assert.Equal(["https://redmine.example.com/issues/42"], platform.Opened);
     }
 
     [AvaloniaFact]
@@ -474,5 +473,13 @@ public sealed class MobileShellTests
             window?.UpdateLayout();
             await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
         }
+    }
+
+    private sealed class RecordingPlatform : IMobilePlatform
+    {
+        public List<string> Opened { get; } = [];
+        public string DataDirectory => Path.GetTempPath();
+        public ISecretStore? SecretStore => null;
+        public void OpenUrl(string url) => Opened.Add(url);
     }
 }

@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using EasyRedmineTool.Core;
 using EasyRedmineTool.Core.Configuration;
 using EasyRedmineTool.Core.Localization;
+using EasyRedmineTool.Core.Models.TimeEntries;
 using EasyRedmineTool.Core.Services;
 using EasyRedmineTool.Core.Services.Interfaces;
 
@@ -43,7 +44,7 @@ public partial class WeeklySummaryViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     private double maxWeeklyHours = 1;
 
-    public ObservableCollection<WeeklyHoursRowViewModel> WeeklyHours { get; } = [];
+    public IReadOnlyList<WeekSummary> WeeklyHours { get; private set; } = [];
 
     /// <summary>Pixel height of the bar area in the chart; bar heights are computed against it.</summary>
     public const double ChartHeight = 160;
@@ -193,12 +194,7 @@ public partial class WeeklySummaryViewModel : ViewModelBase, IDisposable
 
             var grouped = WeeklySummaryBuilder.Build(result.Entries, ticketSubjectsById);
 
-            WeeklyHours.Clear();
-            foreach (var item in grouped)
-            {
-                WeeklyHours.Add(item);
-            }
-
+            WeeklyHours = grouped;
             WeeklyTotalHours = grouped.Sum(x => x.Hours);
             MaxWeeklyHours = grouped.Count == 0 ? 1 : Math.Max(1, grouped.Max(x => x.Hours));
             HasLoadedData = true;
@@ -291,7 +287,7 @@ public partial class WeeklySummaryViewModel : ViewModelBase, IDisposable
 
     private void ClearLoadedData()
     {
-        WeeklyHours.Clear();
+        WeeklyHours = [];
         WeeklyTotalHours = 0;
         MaxWeeklyHours = 1;
         HasLoadedData = false;
@@ -300,7 +296,7 @@ public partial class WeeklySummaryViewModel : ViewModelBase, IDisposable
     }
 
     /// <summary>Re-reads the weekly target from the settings and recomputes chart and key figures.</summary>
-    public void RefreshTargets() => RebuildChart(WeeklyHours.ToList());
+    public void RefreshTargets() => RebuildChart(WeeklyHours);
 
     [RelayCommand]
     private void SelectChartWeek(WeeklyChartBarViewModel? bar)
@@ -335,7 +331,7 @@ public partial class WeeklySummaryViewModel : ViewModelBase, IDisposable
         return count;
     }
 
-    private void RebuildChart(IReadOnlyList<WeeklyHoursRowViewModel> grouped)
+    private void RebuildChart(IReadOnlyList<WeekSummary> grouped)
     {
         var weeklyTarget = WorkTargets.NormalizeWeeklyTargetHours(_appSettingsService.Load().WeeklyTargetHours);
         var dailyTarget = WorkTargets.DailyTargetHours(weeklyTarget);
@@ -346,7 +342,7 @@ public partial class WeeklySummaryViewModel : ViewModelBase, IDisposable
 
         _weeklyTargetLabel = Message(TextKeys.SummaryWeeklyTarget, weeklyTarget);
 
-        var weeks = new List<(int Year, int Week, DateTime Monday, double Hours, WeeklyHoursRowViewModel? Row)>();
+        var weeks = new List<(int Year, int Week, DateTime Monday, double Hours, WeekSummary? Row)>();
         for (var monday = MondayOf(from); monday <= to; monday = monday.AddDays(7))
         {
             var year = System.Globalization.ISOWeek.GetYear(monday);
@@ -452,7 +448,7 @@ public partial class WeeklySummaryViewModel : ViewModelBase, IDisposable
 
     private void RebuildDetailTickets()
     {
-        IEnumerable<Models.TimeEntries.WeeklyTicketHoursDto> source = SelectedChartWeek is { } bar
+        IEnumerable<TicketHours> source = SelectedChartWeek is { } bar
             ? bar.Source?.Tickets ?? []
             : WeeklyHours.SelectMany(row => row.Tickets);
 
@@ -460,8 +456,7 @@ public partial class WeeklySummaryViewModel : ViewModelBase, IDisposable
             .GroupBy(t => t.IssueId)
             .Select(g => (
                 IssueId: g.Key,
-                Subject: g.First().StoredSubject,
-                Unknown: g.First().IsUnknownSubject,
+                g.First().Subject,
                 Hours: Math.Round(g.Sum(t => t.Hours), 2)))
             .OrderByDescending(t => t.Hours)
             .ThenBy(t => t.IssueId)
@@ -474,8 +469,7 @@ public partial class WeeklySummaryViewModel : ViewModelBase, IDisposable
             DetailTickets.Add(new TicketShareRowViewModel
             {
                 IssueId = t.IssueId,
-                Subject = t.Subject,
-                IsUnknownSubject = t.Unknown,
+                KnownSubject = t.Subject,
                 Hours = t.Hours,
                 Share = total > 0 ? t.Hours / total : 0
             });

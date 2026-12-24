@@ -4,35 +4,35 @@ using EasyRedmineTool.Core.Localization;
 
 public sealed class TicketStatusFilterSelection
 {
-    private readonly string? _label;
-    private readonly string? _labelKey;
-
-    private TicketStatusFilterSelection(TicketStatusFilterKind kind, int? statusId, string? label, string? labelKey = null)
+    private TicketStatusFilterSelection(TicketStatusFilterKind kind, int? statusId, string? statusName, LocalizedMessage label)
     {
         Kind = kind;
         StatusId = statusId;
-        _label = label;
-        _labelKey = labelKey;
+        StatusName = statusName;
+        Label = label;
     }
 
     public TicketStatusFilterKind Kind { get; }
 
     public int? StatusId { get; }
 
-    /// <summary>Server status name for a specific status; the three built-in choices follow the UI language.</summary>
-    public string Label => _labelKey is { } key ? UiText.Instance[key] : _label ?? string.Empty;
+    /// <summary>The server's name of a specific status, if it is known.</summary>
+    public string? StatusName { get; }
+
+    /// <summary>The status name; the three built-in choices follow the UI language.</summary>
+    public LocalizedMessage Label { get; }
 
     public static TicketStatusFilterSelection All { get; } =
-        new(TicketStatusFilterKind.All, null, null, TextKeys.TicketsStatusOptionAll);
+        new(TicketStatusFilterKind.All, null, null, LocalizedMessage.FromKey(TextKeys.TicketsStatusOptionAll));
 
     public static TicketStatusFilterSelection Open { get; } =
-        new(TicketStatusFilterKind.Open, null, null, TextKeys.TicketsStatusOptionOpen);
+        new(TicketStatusFilterKind.Open, null, null, LocalizedMessage.FromKey(TextKeys.TicketsStatusOptionOpen));
 
     public static TicketStatusFilterSelection Closed { get; } =
-        new(TicketStatusFilterKind.Closed, null, null, TextKeys.TicketsStatusOptionClosed);
+        new(TicketStatusFilterKind.Closed, null, null, LocalizedMessage.FromKey(TextKeys.TicketsStatusOptionClosed));
 
     public static TicketStatusFilterSelection FromStatus(StatusDto status) =>
-        new(TicketStatusFilterKind.Specific, status.Id, status.Name);
+        new(TicketStatusFilterKind.Specific, status.Id, status.Name, LocalizedMessage.Literal(status.Name));
 
     public static TicketStatusFilterSelection? TryCreate(TicketStatusFilterKind kind, int? statusId, string? statusName)
     {
@@ -42,9 +42,9 @@ public sealed class TicketStatusFilterSelection
             TicketStatusFilterKind.Open => Open,
             TicketStatusFilterKind.Closed => Closed,
             TicketStatusFilterKind.Specific when statusId.HasValue && !string.IsNullOrWhiteSpace(statusName) =>
-                new(TicketStatusFilterKind.Specific, statusId.Value, statusName),
+                new(TicketStatusFilterKind.Specific, statusId.Value, statusName, LocalizedMessage.Literal(statusName)),
             TicketStatusFilterKind.Specific when statusId.HasValue =>
-                new(TicketStatusFilterKind.Specific, statusId.Value, UiText.Instance.Get(TextKeys.TicketsStatusNumber, statusId.Value)),
+                new(TicketStatusFilterKind.Specific, statusId.Value, null, LocalizedMessage.FromKey(TextKeys.TicketsStatusNumber, statusId.Value)),
             _ => null
         };
     }

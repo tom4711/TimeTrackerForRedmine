@@ -5,8 +5,9 @@ using CommunityToolkit.Mvvm.Input;
 
 using EasyRedmineTool.Core.Diagnostics;
 using EasyRedmineTool.Core.Services;
+using EasyRedmineTool.Core.Services.Interfaces;
 
-public partial class AboutViewModel : ViewModelBase
+public partial class AboutViewModel(ILinkOpener links) : ViewModelBase
 {
     public string AppName => AppInfo.AppName;
 
@@ -23,7 +24,7 @@ public partial class AboutViewModel : ViewModelBase
     private bool openFailed;
 
     [RelayCommand]
-    private void OpenGitHub() => OpenFailed = !RedmineLinks.TryOpen(AppInfo.GitHubUrl);
+    private void OpenGitHub() => OpenFailed = !links.TryOpen(AppInfo.GitHubUrl);
 
     [RelayCommand]
     private void OpenLogFolder()
@@ -40,6 +41,6 @@ public partial class AboutViewModel : ViewModelBase
             return;
         }
 
-        OpenFailed = !RedmineLinks.TryOpen(LogDirectory);
+        OpenFailed = !links.TryOpen(LogDirectory);
     }
 }

@@ -1,6 +1,7 @@
 namespace EasyRedmineTool.Testing;
 
 using EasyRedmineTool.Core.Configuration;
+using EasyRedmineTool.Core.Localization;
 using EasyRedmineTool.Core.Services;
 using EasyRedmineTool.Core.Services.Interfaces;
 
@@ -26,7 +27,7 @@ public sealed class MemorySettings(AppSettings? initial = null) : IAppSettingsSe
     public string SettingsFilePath => "in-memory";
     public bool IsApiKeyStoredSecurely { get; init; }
 
-    public string? LastPersistenceError => null;
+    public LocalizedMessage? LastPersistenceError => null;
     public ConnectionContext Connection { get; } = new((initial ?? new AppSettings()).GetConnection());
 
     public event EventHandler<PersistenceFailedEventArgs>? PersistenceFailed { add { } remove { } }

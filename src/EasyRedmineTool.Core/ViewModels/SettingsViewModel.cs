@@ -105,7 +105,7 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
     };
 
     public string DailyTargetHint =>
-        UiText.Instance.Get(TextKeys.SettingsDailyHint, WorkTargets.FormatHours(WorkTargets.DailyTargetHours((double)(WeeklyTargetHours ?? 0))));
+        UiText.Instance.Get(TextKeys.SettingsDailyHint, UiFormats.Hours(WorkTargets.DailyTargetHours((double)(WeeklyTargetHours ?? 0))));
 
     public event EventHandler? SettingsSaved;
 
@@ -354,7 +354,7 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
             SaveStatusKind.Unsaved => UiText.Instance[TextKeys.SettingsUnsaved],
             SaveStatusKind.SaveFailed => UiText.Instance[TextKeys.SettingsSaveFailed],
             SaveStatusKind.AddressInvalid => UiText.Instance[TextKeys.ConnectionAddressInvalid],
-            SaveStatusKind.Persistence => _appSettingsService.LastPersistenceError ?? SavedStateMessage(),
+            SaveStatusKind.Persistence => _appSettingsService.LastPersistenceError?.Render() ?? SavedStateMessage(),
             _ => SavedStateMessage()
         };
     }
@@ -368,17 +368,10 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
             ConnectionStatusKind.InputChangedRetest => UiText.Instance[TextKeys.SettingsInputChangedRetest],
             ConnectionStatusKind.Stale => UiText.Instance[TextKeys.SettingsResultStale],
             ConnectionStatusKind.StaleDuringTest => UiText.Instance[TextKeys.SettingsResultStaleDuringTest],
-            ConnectionStatusKind.Result => RenderTestResult(_lastTestResult),
+            ConnectionStatusKind.Result => _lastTestResult?.Message.Render() ?? string.Empty,
             _ => string.Empty
         };
     }
-
-    private static string RenderTestResult(ConnectionTestResult? result) =>
-        result is null
-            ? string.Empty
-            : result.MessageKey is { } key
-                ? UiText.Instance.Get(key, result.MessageArgs)
-                : result.Message;
 
     // Nothing has been saved yet on a fresh install, so don't claim otherwise.
     private string SavedStateMessage() =>

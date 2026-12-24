@@ -6,6 +6,7 @@ using EasyRedmineTool.Core.Localization;
 using EasyRedmineTool.Core.Models.Tickets;
 using EasyRedmineTool.Core.Services;
 using EasyRedmineTool.Core.ViewModels;
+using EasyRedmineTool.Testing;
 using Microsoft.Extensions.Logging.Abstractions;
 
 public class WorkTimerTests
@@ -16,7 +17,7 @@ public class WorkTimerTests
         var settings = BookingLifecycleTests.CreateSettings();
         var service = new BookingLifecycleTests.ControlledTimeService();
         var clock = new ManualClock(new DateTimeOffset(2026, 12, 22, 9, 0, 0, TimeSpan.Zero));
-        var vm = new TimeEntriesViewModel(settings, service) { Clock = clock };
+        var vm = new TimeEntriesViewModel(settings, service, new RecordingLinkOpener()) { Clock = clock };
         vm.ReloadFavorites();
         return (vm, settings, service, clock);
     }

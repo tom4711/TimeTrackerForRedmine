@@ -19,6 +19,7 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
 {
     private readonly IAppSettingsService _appSettingsService;
     private readonly ITimeEntryService _timeEntryService;
+    private readonly ILinkOpener _links;
     private readonly LatestOperation _todayLoad;
     private readonly LatestOperation _bookingWeekLoad;
     private readonly CancellationTokenSource _lifetime = new();
@@ -88,10 +89,11 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
     public ObservableCollection<FavoriteTimeEntryRowViewModel> FilteredFavoriteRows { get; } = [];
     public ObservableCollection<TodayTimeEntryRowViewModel> TodayTimeEntries { get; } = [];
 
-    public TimeEntriesViewModel(IAppSettingsService appSettingsService, ITimeEntryService timeEntryService)
+    public TimeEntriesViewModel(IAppSettingsService appSettingsService, ITimeEntryService timeEntryService, ILinkOpener links)
     {
         _appSettingsService = appSettingsService;
         _timeEntryService = timeEntryService;
+        _links = links;
         _todayLoad = new(appSettingsService.Connection);
         _bookingWeekLoad = new(appSettingsService.Connection);
         appSettingsService.Connection.Changed += OnConnectionChanged;
@@ -248,7 +250,7 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
         {
             if (!_rows.TryGetValue(ticket.Id, out var row))
             {
-                row = new FavoriteTimeEntryRowViewModel(this, ticket, _appSettingsService, _timeEntryService);
+                row = new FavoriteTimeEntryRowViewModel(this, ticket, _appSettingsService, _timeEntryService, _links);
                 _rows.Add(ticket.Id, row);
             }
             else row.UpdateTicket(ticket);

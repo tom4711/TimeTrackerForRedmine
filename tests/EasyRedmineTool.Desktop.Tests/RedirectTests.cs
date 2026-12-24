@@ -63,7 +63,7 @@ public sealed class RedirectTests
             new RedmineConnection(origin.Url, "secret"), TestContext.Current.CancellationToken);
 
         Assert.False(result.Success);
-        Assert.Contains(target.Url, result.Message, StringComparison.Ordinal);
+        Assert.Contains(target.Url, result.Message.Render(), StringComparison.Ordinal);
         Assert.Empty(target.Requests);
     }
 

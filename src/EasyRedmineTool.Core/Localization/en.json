@@ -399,7 +399,7 @@
   "timeEntries.updateFailed": "Update failed: {0}",
   "timeEntries.deleteFailed": "Delete failed: {0}",
   "summary.unknownTicket": "Unknown ticket",
-  "api.requestFailed": "Redmine request failed",
+  "api.requestFailed": "Redmine request failed ({0}): {1}",
   "api.timeout": "The server did not answer in time.",
   "api.invalidResponse": "The address did not return a Redmine answer. Please check the server address and the sign-in.",
   "api.redirected": "The server redirects to {0}. Please enter this address in the settings.",
