@@ -14,9 +14,8 @@ using EasyRedmineTool.Core.Services.Interfaces;
 
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Globalization;
 
-public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
+public partial class SeriesBookingViewModel : BookingFormViewModel, IDisposable
 {
     private readonly IAppSettingsService _appSettingsService;
     private readonly ITimeEntryService _timeEntryService;
@@ -34,9 +33,7 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
     private IReadOnlyList<TimeEntryCustomFieldValue> _confirmedCustomFields = [];
     private LocalizedMessage _status;
     private readonly List<LocalizedMessage> _warnings = [];
-    private int? _scopeTotal;
-    private int _scopeFiltered;
-    private bool _scopeHasSearch;
+    private LocalizedMessage _ticketListScope;
     private BookingConfirmation? _confirmation;
 
     [ObservableProperty]
@@ -77,9 +74,6 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
 
     [ObservableProperty]
     private string hours = "2";
-
-    [ObservableProperty]
-    private TimeEntryActivityDto? selectedActivity;
 
     [ObservableProperty]
     private string comments = string.Empty;
@@ -127,30 +121,13 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
 
     public string BookingConfirmationText => _confirmation?.Render() ?? string.Empty;
 
-    public string TicketListScopeSummary
-    {
-        get
-        {
-            if (_scopeTotal is not { } total)
-            {
-                return string.Empty;
-            }
-
-            return total switch
-            {
-                0 => UiText.Instance[ShowFavoritesOnly ? TextKeys.BookingScopeNoFavorites : TextKeys.TicketsScopeNone],
-                _ when _scopeHasSearch && _scopeFiltered != total => UiText.Instance.Get(
-                    ShowFavoritesOnly ? TextKeys.BookingScopeFavoritesFiltered : TextKeys.TicketsScopeFiltered, _scopeFiltered, total),
-                1 => UiText.Instance[ShowFavoritesOnly ? TextKeys.BookingScopeFavoritesOne : TextKeys.TicketsScopeOne],
-                _ => UiText.Instance.Get(ShowFavoritesOnly ? TextKeys.BookingScopeFavoritesMany : TextKeys.TicketsScopeMany, total)
-            };
-        }
-    }
+    public string TicketListScopeSummary => _ticketListScope.Render();
 
     /// <summary>Example text for the hours box, e.g. "z. B. 2" or "e.g. 2". The typed value is never rewritten.</summary>
     public string HoursExamplePlaceholder => UiText.Instance.Get(TextKeys.BookingHoursExample, UiFormats.HoursInput(2));
 
     public SeriesBookingViewModel(IAppSettingsService appSettingsService, ITimeEntryService timeEntryService)
+        : base(appSettingsService, timeEntryService)
     {
         _appSettingsService = appSettingsService;
         _timeEntryService = timeEntryService;
@@ -161,10 +138,6 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
     }
 
     public ObservableCollection<IssueDto> Tickets { get; } = [];
-
-    public ObservableCollection<TimeEntryActivityDto> Activities { get; } = [];
-
-    public ObservableCollection<TimeEntryCustomFieldRowViewModel> CustomFields { get; } = [];
 
     public ObservableCollection<SeriesBookingPreviewRowViewModel> PreviewRows { get; } = [];
 
@@ -247,8 +220,6 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
 
     public string DatePickerYearFormat => UiLanguages.Current.DatePickerYearFormat;
 
-    public bool HasCustomFields => CustomFields.Count > 0;
-
     public bool HasWarningMessage => !string.IsNullOrWhiteSpace(WarningMessage);
 
     public string TicketSearchPlaceholder =>
@@ -302,9 +273,7 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
         ClearPreview();
         Tickets.Clear();
         SelectedTicket = null;
-        Activities.Clear();
-        CustomFields.Clear();
-        SelectedActivity = null;
+        ClearForm();
         _confirmedDates.Clear();
         _confirmedTicket = null;
         _confirmedActivity = null;
@@ -315,10 +284,9 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
         Comments = string.Empty;
         TicketFilterText = string.Empty;
         _ticketFilter.Cancel();
-        SetScopeSummary(null, 0, false);
+        SetTicketListScope(LocalizedMessage.None);
         SetStatus(LocalizedMessage.None);
         ClearWarnings();
-        OnPropertyChanged(nameof(HasCustomFields));
     }
 
     partial void OnSelectedTicketChanged(IssueDto? value)
@@ -330,7 +298,7 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
     partial void OnFromDateChanged(DateTimeOffset? value) => ClearPreview();
     partial void OnToDateChanged(DateTimeOffset? value) => ClearPreview();
     partial void OnHoursChanged(string value) => ClearPreview();
-    partial void OnSelectedActivityChanged(TimeEntryActivityDto? value) => InvalidateBookingConfirmation();
+    protected override void OnActivitySelected() => InvalidateBookingConfirmation();
     partial void OnCommentsChanged(string value) => InvalidateBookingConfirmation();
 
     partial void OnShowFavoritesOnlyChanged(bool value)
@@ -634,7 +602,7 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
         _confirmedActivity = SelectedActivity;
         _confirmedHours = parsedHours;
         _confirmedComments = Comments;
-        _confirmedCustomFields = TimeEntryCustomFieldSupport.BuildValues(CustomFields).ToList();
+        _confirmedCustomFields = TimeEntryCustomFields.ToRequest(TimeEntryCustomFieldSupport.Capture(CustomFields));
         OnPropertyChanged(nameof(BookingConfirmationActionLabel));
         SetConfirmation(new BookingConfirmation(
             selectedCount,
@@ -817,7 +785,7 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
         {
             try
             {
-                TimeEntryCustomFieldSupport.SaveDefaults(_appSettingsService, CustomFields);
+                TimeEntryCustomFields.SaveDefaults(_appSettingsService, TimeEntryCustomFieldSupport.Capture(CustomFields));
                 await _appSettingsService.FlushAsync();
             }
             catch (Exception ex)
@@ -906,11 +874,9 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(BookingConfirmationText));
     }
 
-    private void SetScopeSummary(int? total, int filtered, bool hasSearch)
+    private void SetTicketListScope(LocalizedMessage scope)
     {
-        _scopeTotal = total;
-        _scopeFiltered = filtered;
-        _scopeHasSearch = hasSearch;
+        _ticketListScope = scope;
         OnPropertyChanged(nameof(TicketListScopeSummary));
     }
 
@@ -951,7 +917,7 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
             .ToList();
 
         var filteredTickets = orderedTickets
-            .Where(ticket => MatchesTicketFilter(ticket))
+            .Where(ticket => TicketSearch.Matches(ticket, TicketFilterText))
             .ToList();
 
         Tickets.Clear();
@@ -966,24 +932,9 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
                 ?? Tickets.FirstOrDefault();
         }
 
-        UpdateTicketScopeSummary(total: orderedTickets.Count, filtered: Tickets.Count);
+        SetTicketListScope(TicketListScope.Describe(
+            orderedTickets.Count, Tickets.Count, narrowed: !string.IsNullOrWhiteSpace(TicketFilterText), ShowFavoritesOnly));
     }
-
-    private bool MatchesTicketFilter(IssueDto ticket)
-    {
-        if (string.IsNullOrWhiteSpace(TicketFilterText))
-        {
-            return true;
-        }
-
-        var query = TicketFilterText.Trim();
-        return ticket.Id.ToString(CultureInfo.InvariantCulture).Contains(query, StringComparison.OrdinalIgnoreCase)
-            || (ticket.Subject?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false)
-            || (ticket.Project?.Name?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false);
-    }
-
-    private void UpdateTicketScopeSummary(int total, int filtered) =>
-        SetScopeSummary(total, filtered, hasSearch: !string.IsNullOrWhiteSpace(TicketFilterText));
 
     [RelayCommand]
     private Task ReloadTicketDetailsAsync() => LoadTicketDetailsAsync();
@@ -993,10 +944,7 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
         var ticket = SelectedTicket;
         _ticketDetailsLoad.Cancel();
 
-        Activities.Clear();
-        CustomFields.Clear();
-        SelectedActivity = null;
-        OnPropertyChanged(nameof(HasCustomFields));
+        ClearForm();
         ClearPreview();
         if (HasFormLoadError)
         {
@@ -1009,54 +957,10 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        var settings = _appSettingsService.Load();
-        if (string.IsNullOrWhiteSpace(settings.ApiKey))
-        {
-            return;
-        }
-
         using var operation = _ticketDetailsLoad.Start();
-        var ticketId = ticket.Id;
         try
         {
-            var loadedActivities = await _timeEntryService.GetActivitiesAsync(
-                settings.GetConnection(),
-                ticketId,
-                ticket.Project?.Id,
-                operation.Token);
-
-            if (!operation.IsCurrent)
-            {
-                return;
-            }
-
-            Activities.Clear();
-            foreach (var activity in loadedActivities.OrderBy(activity => activity.Name))
-            {
-                Activities.Add(activity);
-            }
-
-            SelectedActivity = DefaultActivitySelector.Pick(Activities, settings.DefaultActivityName);
-
-            var recentValues = await _timeEntryService.GetRecentCustomFieldValuesAsync(
-                settings.GetConnection(),
-                ticketId,
-                ticket.Project?.Id,
-                operation.Token);
-
-            if (!operation.IsCurrent)
-            {
-                return;
-            }
-
-            CustomFields.Clear();
-            foreach (var row in TimeEntryCustomFieldSupport.CreateRows(recentValues, settings))
-            {
-                CustomFields.Add(row);
-            }
-
-            OnPropertyChanged(nameof(HasCustomFields));
-            InvalidateBookingConfirmation();
+            if (await LoadFormAsync(ticket.Id, ticket.Project?.Id, operation.Token)) InvalidateBookingConfirmation();
         }
         catch (Exception) when (!operation.IsCurrent)
         {

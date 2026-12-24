@@ -11,11 +11,9 @@ using EasyRedmineTool.Core.Models.TimeEntries;
 using EasyRedmineTool.Core.Models.Tickets;
 using EasyRedmineTool.Core.Services.Interfaces;
 
-using System.Collections.ObjectModel;
-using System.ComponentModel;
 using System.Globalization;
 
-public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
+public partial class FavoriteTimeEntryRowViewModel : BookingFormViewModel
 {
     private readonly TimeEntriesViewModel _parent;
     private readonly IAppSettingsService _appSettingsService;
@@ -96,9 +94,6 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
     private DateTime calendarDisplayDate;
 
     [ObservableProperty]
-    private TimeEntryActivityDto? selectedActivity;
-
-    [ObservableProperty]
     private string comments = string.Empty;
 
     [ObservableProperty]
@@ -125,7 +120,7 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
         IssueDto ticket,
         IAppSettingsService appSettingsService,
         ITimeEntryService timeEntryService,
-        ILinkOpener links)
+        ILinkOpener links) : base(appSettingsService, timeEntryService)
     {
         _parent = parent;
         Ticket = ticket;
@@ -173,12 +168,6 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
             finally { if (task.IsCompleted && _formLoadTask == task) _formLoadTask = null; }
         }
     }
-
-    public ObservableCollection<TimeEntryActivityDto> Activities { get; } = [];
-
-    public ObservableCollection<TimeEntryCustomFieldRowViewModel> CustomFields { get; } = [];
-
-    public bool HasCustomFields => CustomFields.Count > 0;
 
     public string SelectedDateLabel =>
         SpentOn is { } date ? UiFormats.DateWithWeekday(date) : UiText.Instance[TextKeys.BookingNoDate];
@@ -257,7 +246,7 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
     partial void OnCommentsChanged(string value) =>
         OnPropertyChanged(nameof(EntryDetailsHeader));
 
-    partial void OnSelectedActivityChanged(TimeEntryActivityDto? value)
+    protected override void OnActivitySelected()
     {
         SetValidation(LocalizedMessage.None);
         SetRowStatus(LocalizedMessage.None);
@@ -265,68 +254,24 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
 
     public async Task LoadActivitiesAsync(CancellationToken cancellationToken = default)
     {
-        var settings = _appSettingsService.Load();
-        if (string.IsNullOrWhiteSpace(settings.ApiKey))
-        {
-            return;
-        }
-
-        var loadedActivities = await _timeEntryService.GetActivitiesAsync(
-            settings.GetConnection(),
-            Ticket.Id,
-            Ticket.Project?.Id,
-            cancellationToken);
-
-        if (cancellationToken.IsCancellationRequested || !IsCurrentConnection)
-        {
-            return;
-        }
-
-        Activities.Clear();
-        foreach (var activity in loadedActivities.OrderBy(a => a.Name))
-        {
-            Activities.Add(activity);
-        }
-
-        if (SelectedActivity is null || Activities.All(a => a.Id != SelectedActivity.Id))
-        {
-            SelectedActivity = DefaultActivitySelector.Pick(Activities, settings.DefaultActivityName);
-        }
-
-        CustomFields.Clear();
-        var recentValues = await _timeEntryService.GetRecentCustomFieldValuesAsync(
-            settings.GetConnection(),
-            Ticket.Id,
-            Ticket.Project?.Id,
-            cancellationToken);
-
-        if (cancellationToken.IsCancellationRequested || !IsCurrentConnection)
-        {
-            return;
-        }
-
-        foreach (var row in TimeEntryCustomFieldSupport.CreateRows(recentValues, settings))
-        {
-            row.PropertyChanged += OnCustomFieldChanged;
-            CustomFields.Add(row);
-        }
-
-        OnPropertyChanged(nameof(HasCustomFields));
-        OnPropertyChanged(nameof(HasEntryDetails));
-        OnPropertyChanged(nameof(EntryDetailsHeader));
-        if (CustomFields.Any(field => field.IsRequired && string.IsNullOrWhiteSpace(field.Value)))
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _connection);
+        if (await LoadFormAsync(Ticket.Id, Ticket.Project?.Id, linked.Token) &&
+            CustomFields.Any(field => field.IsRequired && string.IsNullOrWhiteSpace(field.Value)))
         {
             AreDetailsExpanded = true;
         }
     }
 
-    private void OnCustomFieldChanged(object? sender, PropertyChangedEventArgs e)
+    /// <summary>Keeps what the user has already chosen.</summary>
+    protected override TimeEntryActivityDto? PickActivity(AppSettings current) =>
+        SelectedActivity is { } chosen && Activities.Any(activity => activity.Id == chosen.Id)
+            ? chosen
+            : base.PickActivity(current);
+
+    protected override void OnCustomFieldsChanged()
     {
-        if (e.PropertyName is nameof(TimeEntryCustomFieldRowViewModel.Value) or nameof(TimeEntryCustomFieldRowViewModel.SelectedValue))
-        {
-            OnPropertyChanged(nameof(HasEntryDetails));
-            OnPropertyChanged(nameof(EntryDetailsHeader));
-        }
+        OnPropertyChanged(nameof(HasEntryDetails));
+        OnPropertyChanged(nameof(EntryDetailsHeader));
     }
 
     [RelayCommand]
@@ -405,8 +350,7 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
         var submittedDate = SpentOn.Value;
         var submittedComments = Comments;
         var submittedTimerTime = _takenTimerTime;
-        var submittedFields = CustomFields.Select(field => new TimeEntryCustomFieldRowViewModel(
-            field.Id, field.Name, field.IsRequired, field.HasPossibleValues, field.PossibleValues.ToList(), field.Value)).ToList();
+        var submittedFields = TimeEntryCustomFieldSupport.Capture(CustomFields);
         try
         {
             IsSubmitting = true;
@@ -423,7 +367,7 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
                     SpentOn = RedmineDates.FormatSpentOn(submittedDate),
                     ActivityId = SelectedActivity.Id,
                     Comments = submittedComments,
-                    CustomFields = TimeEntryCustomFieldSupport.BuildValues(submittedFields).ToList()
+                    CustomFields = TimeEntryCustomFields.ToRequest(submittedFields).ToList()
                 });
 
             if (!IsCurrentConnection) return;
@@ -442,7 +386,7 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
                 ConsumeTakenTimerTime(submittedTimerTime);
                 try
                 {
-                    TimeEntryCustomFieldSupport.SaveDefaults(_appSettingsService, submittedFields);
+                    TimeEntryCustomFields.SaveDefaults(_appSettingsService, submittedFields);
                     await _appSettingsService.FlushAsync();
                 }
                 catch (Exception ex)

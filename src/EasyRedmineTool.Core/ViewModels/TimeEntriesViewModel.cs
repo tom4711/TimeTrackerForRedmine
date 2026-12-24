@@ -514,21 +514,9 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
         RefreshTodayCoreAsync().Forget();
     }
 
-    private void UpdateListScopeSummary()
-    {
-        var total = FavoriteRows.Count;
-        var filtered = FilteredFavoriteRows.Count;
-        var hasSearch = !string.IsNullOrWhiteSpace(FavoriteFilterText);
-
-        ListScopeSummary = total switch
-        {
-            0 => UiText.Instance[ShowFavoritesOnly ? TextKeys.BookingScopeNoFavorites : TextKeys.TicketsScopeNone],
-            _ when hasSearch && filtered != total => UiText.Instance.Get(
-                ShowFavoritesOnly ? TextKeys.BookingScopeFavoritesFiltered : TextKeys.TicketsScopeFiltered, filtered, total),
-            1 => UiText.Instance[ShowFavoritesOnly ? TextKeys.BookingScopeFavoritesOne : TextKeys.TicketsScopeOne],
-            _ => UiText.Instance.Get(ShowFavoritesOnly ? TextKeys.BookingScopeFavoritesMany : TextKeys.TicketsScopeMany, total)
-        };
-    }
+    private void UpdateListScopeSummary() =>
+        ListScopeSummary = TicketListScope.Describe(
+            FavoriteRows.Count, FilteredFavoriteRows.Count, narrowed: !string.IsNullOrWhiteSpace(FavoriteFilterText), ShowFavoritesOnly).Render();
 
     private void UpdateRowFocusStates()
     {
@@ -538,23 +526,8 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
         }
     }
 
-    private bool MatchesFavoriteFilter(IssueDto ticket)
-    {
-        if (FocusedIssueId.HasValue && ticket.Id != FocusedIssueId.Value)
-        {
-            return false;
-        }
-
-        if (string.IsNullOrWhiteSpace(FavoriteFilterText))
-        {
-            return true;
-        }
-
-        var query = FavoriteFilterText.Trim();
-        return ticket.Id.ToString(CultureInfo.InvariantCulture).Contains(query, StringComparison.OrdinalIgnoreCase)
-            || ticket.Subject.Contains(query, StringComparison.OrdinalIgnoreCase)
-            || (ticket.Project?.Name?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false);
-    }
+    private bool MatchesFavoriteFilter(IssueDto ticket) =>
+        (FocusedIssueId is not { } focused || ticket.Id == focused) && TicketSearch.Matches(ticket, FavoriteFilterText);
 
     private void UpdateCachedTicketLastTimeEntry(int issueId, DateTime spentOn) =>
         _appSettingsService.Update(settings => settings with
