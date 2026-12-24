@@ -457,5 +457,8 @@
   "ticketDetails.updated": "Zuletzt geändert",
   "ticketDetails.description": "Beschreibung",
   "ticketDetails.close": "Schließen",
-  "ticketDetails.loadFailed": "Ticket #{0} konnte nicht geladen werden: {1}"
+  "ticketDetails.loadFailed": "Ticket #{0} konnte nicht geladen werden: {1}",
+  "settings.optional": "Zusätzliche Funktionen",
+  "settings.teamBoard": "Teamboard im Menü anzeigen",
+  "settings.teamBoardHint": "Zeigt Tickets mehrerer Projekte nach Status. Die Änderung gilt sofort."
 }

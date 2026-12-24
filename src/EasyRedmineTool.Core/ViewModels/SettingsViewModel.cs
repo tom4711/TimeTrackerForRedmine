@@ -62,6 +62,9 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     private ActivityOption? selectedDefaultActivity;
 
+    [ObservableProperty]
+    private bool isTeamBoardEnabled;
+
     /// <summary>null = not tested yet, true = last test succeeded, false = last test failed.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasConnectionState), nameof(IsConnectionOk), nameof(IsConnectionFailed), nameof(ConnectionStateLabel))]
@@ -147,6 +150,7 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
         _savedBaseUrl = BaseUrl;
         _savedApiKey = ApiKey;
         ApplyWorkPreferences(settings);
+        IsTeamBoardEnabled = settings.IsTeamBoardEnabled;
         _isInitializing = false;
         SetSaveStatus(SaveStatusKind.Saved);
 
@@ -247,6 +251,12 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
 
         _appSettingsService.Update(settings => settings with { WeeklyTargetHours = normalized });
         WorkPreferencesChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    partial void OnIsTeamBoardEnabledChanged(bool value)
+    {
+        if (_isInitializing) return;
+        _appSettingsService.Update(settings => settings with { IsTeamBoardEnabled = value });
     }
 
     partial void OnSelectedDefaultActivityChanged(ActivityOption? value)

@@ -26,6 +26,10 @@ public sealed record AppSettings
     public IReadOnlyList<IssueDto> CachedTickets { get; init => field = [.. value ?? []]; } = [];
 
     public bool IsDarkMode { get; init; }
+
+    /// <summary>The team board is optional, so the menu stays short for everyone who does not need it.</summary>
+    public bool IsTeamBoardEnabled { get; init; }
+
     public string UiLanguage { get; init => field = value ?? string.Empty; } = string.Empty;
 
     public TicketAssigneeFilter TicketLoadAssigneeFilter { get; init; } = TicketAssigneeFilter.Me;

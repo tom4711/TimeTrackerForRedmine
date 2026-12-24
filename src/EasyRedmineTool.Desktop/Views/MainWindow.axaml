@@ -48,6 +48,7 @@
             </StackPanel>
           </Button>
           <Button Classes="sidebar-nav"
+                  IsVisible="{Binding SettingsViewModel.IsTeamBoardEnabled}"
                   Classes.active="{Binding IsTeamBoardVisible}"
                   AutomationProperties.ItemStatus="{Binding IsTeamBoardVisible}"
                   Command="{Binding OpenTeamBoardCommand}">

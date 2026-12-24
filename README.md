@@ -52,7 +52,7 @@ Aufbau und TestFlight: [docs/ios.md](docs/ios.md).
 | Bereich | Beschreibung |
 |---------|--------------|
 | **Ticketliste** | Offene und kürzlich gebuchte Tickets laden, nach ID ergänzen, in Redmine öffnen |
-| **Teamboard** | Tickets ausgewählter Projekte und einzelne Tickets nebeneinander nach Status, nur zum Lesen. Die Projektliste lässt sich nach jedem Feld filtern, das Redmine liefert, auch nach eigenen; ein Doppelklick zeigt die Details (Desktop) |
+| **Teamboard** | Tickets ausgewählter Projekte und einzelne Tickets nebeneinander nach Status, nur zum Lesen. In den Einstellungen einschaltbar. Die Projektliste lässt sich nach jedem Feld filtern, das Redmine liefert, auch nach eigenen; ein Doppelklick zeigt die Details (Desktop) |
 | **Favoriten** | Häufig genutzte Tickets markieren. Sie bleiben sichtbar, auch wenn die Liste mit einem anderen Zeitfilter neu geladen wird |
 | **Zeit buchen** | Stunden, Aktivität, Datum und Kommentar buchen. Am gewählten Tag siehst du die schon gebuchten Tickets und Stunden; der Tag bleibt beim Wechsel des Tickets. „Heute gebucht“ in der Seitenleiste kommt aus Redmine |
 | **Arbeitstimer** | Pro Ticket starten, pausieren und die gemessene Zeit in die Buchung übernehmen. Höchstens ein Timer läuft; er zählt auch bei geschlossener App weiter. Damit er nicht vergessen wird, fragt die App beim Start nach (Desktop auch beim Beenden); das iPhone zusätzlich nach mehr als vier Stunden im Hintergrund (Desktop und iPhone) |
