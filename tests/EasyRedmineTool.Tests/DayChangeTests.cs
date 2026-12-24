@@ -3,6 +3,7 @@ namespace EasyRedmineTool.Tests;
 using EasyRedmineTool.Core;
 using EasyRedmineTool.Core.Models.Tickets;
 using EasyRedmineTool.Core.ViewModels;
+using EasyRedmineTool.Testing;
 
 /// <summary>The app stays open overnight, on the desktop or in the background of a phone.</summary>
 public class DayChangeTests
@@ -13,18 +14,21 @@ public class DayChangeTests
     private static (TimeEntriesViewModel, BookingLifecycleTests.ControlledTimeService, ManualClock) Create()
     {
         var settings = BookingLifecycleTests.CreateSettings();
-        settings.Value.FavoriteTicketIds = [42, 43];
-        settings.Value.CachedTickets.Add(new IssueDto { Id = 43, Subject = "Other" });
+        settings.Value = settings.Value with
+        {
+            FavoriteTicketIds = [42, 43],
+            CachedTickets = [.. settings.Value.CachedTickets, new IssueDto { Id = 43, Subject = "Other" }]
+        };
         var service = new BookingLifecycleTests.ControlledTimeService
         {
             Entries =
             [
-                new() { Id = 1, Issue_Id = 42, Hours = 5, Spent_On = RedmineDates.FormatSpentOn(Wednesday) },
-                new() { Id = 2, Issue_Id = 42, Hours = 2, Spent_On = RedmineDates.FormatSpentOn(Thursday) }
+                new() { Id = 1, IssueId = 42, Hours = 5, SpentOn = RedmineDates.FormatSpentOn(Wednesday) },
+                new() { Id = 2, IssueId = 42, Hours = 2, SpentOn = RedmineDates.FormatSpentOn(Thursday) }
             ]
         };
         var clock = new ManualClock(new DateTimeOffset(2026, 12, 23, 23, 59, 0, TimeSpan.Zero));
-        var vm = new TimeEntriesViewModel(settings, service) { Clock = clock };
+        var vm = new TimeEntriesViewModel(settings, service, new RecordingLinkOpener(), clock);
         vm.ReloadFavorites();
         return (vm, service, clock);
     }
@@ -36,17 +40,17 @@ public class DayChangeTests
     {
         var (vm, _, clock) = Create();
         using var _vm = vm;
-        await vm.ReloadTodayBookedHoursAsync();
+        await vm.TodayEntries.ReloadAsync();
         Assert.Equal(Wednesday, vm.SelectedRow!.SpentOn);
-        Assert.Equal(5, vm.TodayBookedHours);
+        Assert.Equal(5, vm.TodayEntries.BookedHours);
         clock.Now = clock.Now.AddMinutes(2);
 
         if (fromBackground) vm.OnAppResumed();
-        else vm.TickTimers();
+        else vm.Tick();
 
         Assert.Equal(Thursday, vm.SelectedRow.SpentOn);
         Assert.True(vm.SelectedRow.IsSpentOnToday);
-        Assert.Equal(2, vm.TodayBookedHours);
+        Assert.Equal(2, vm.TodayEntries.BookedHours);
         vm.SelectedRow = vm.FilteredFavoriteRows.First(row => row != vm.SelectedRow);
         Assert.Equal(Thursday, vm.SelectedRow.SpentOn);
     }
@@ -60,7 +64,7 @@ public class DayChangeTests
         vm.SelectedRow!.SpentOn = chosen;
         clock.Now = clock.Now.AddMinutes(2);
 
-        vm.TickTimers();
+        vm.Tick();
 
         Assert.Equal(chosen, vm.SelectedRow.SpentOn);
         vm.SelectedRow = vm.FilteredFavoriteRows.First(row => row != vm.SelectedRow);
@@ -79,7 +83,7 @@ public class DayChangeTests
         row.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
         clock.Now = clock.Now.AddMinutes(2);
 
-        vm.TickTimers();
+        vm.Tick();
 
         Assert.False(row.IsSpentOnYesterday);
         Assert.True(row.IsSpentOnOtherDate);
@@ -94,14 +98,14 @@ public class DayChangeTests
     {
         var (vm, service, clock) = Create();
         using var _vm = vm;
-        await vm.ReloadTodayBookedHoursAsync();
+        await vm.TodayEntries.ReloadAsync();
         service.FailEntries = true;
         clock.Now = clock.Now.AddMinutes(2);
 
-        vm.TickTimers();
+        vm.Tick();
 
-        Assert.Equal(0, vm.TodayBookedHours);
-        Assert.Empty(vm.TodayTimeEntries);
+        Assert.Equal(0, vm.TodayEntries.BookedHours);
+        Assert.Empty(vm.TodayEntries.Entries);
     }
 
     [Fact]
@@ -109,14 +113,14 @@ public class DayChangeTests
     {
         var (vm, service, _) = Create();
         using var _vm = vm;
-        await vm.BookingWeekTask;
+        await vm.Week.LoadTask;
         vm.SelectedRow!.SelectedActivity = new() { Id = 1 };
         var calls = service.EntryCalls;
 
         await vm.SelectedRow.CreateTimeEntryCommand.ExecuteAsync(null);
 
         Assert.Equal(calls + 1, service.EntryCalls);
-        Assert.Equal(5, vm.TodayBookedHours);
+        Assert.Equal(5, vm.TodayEntries.BookedHours);
     }
 
     [Fact]
@@ -124,15 +128,15 @@ public class DayChangeTests
     {
         var (vm, service, _) = Create();
         using var _vm = vm;
-        await vm.BookingWeekTask;
-        await vm.ReloadTodayBookedHoursAsync();
-        Assert.Single(vm.BookingDayLines);
-        var row = Assert.Single(vm.TodayTimeEntries);
+        await vm.Week.LoadTask;
+        await vm.TodayEntries.ReloadAsync();
+        Assert.Single(vm.Week.DayLines);
+        var row = Assert.Single(vm.TodayEntries.Entries);
         service.Entries = [];
 
         await row.ConfirmDeleteCommand.ExecuteAsync(null);
 
-        Assert.Empty(vm.BookingDayLines);
+        Assert.Empty(vm.Week.DayLines);
     }
 
     [Fact]
@@ -143,7 +147,7 @@ public class DayChangeTests
         var calls = service.EntryCalls;
         clock.Now = clock.Now.AddSeconds(30);
 
-        vm.TickTimers();
+        vm.Tick();
 
         Assert.Equal(calls, service.EntryCalls);
     }

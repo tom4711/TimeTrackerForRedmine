@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:EasyRedmineTool.Mobile.ViewModels"
              xmlns:core="using:EasyRedmineTool.Core.ViewModels"
+             xmlns:ui="using:EasyRedmineTool.UI"
              xmlns:loc="using:EasyRedmineTool.Core.Localization"
              xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              x:Class="EasyRedmineTool.Mobile.Views.TodayView"
@@ -11,16 +12,16 @@
       <StackPanel Spacing="16">
         <Border Classes="card" Padding="16">
           <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
-            <TextBlock Grid.Row="0" Grid.Column="0" Classes="card-title" Text="{Binding [booking.todayBooked], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+            <TextBlock Grid.Row="0" Grid.Column="0" Classes="card-title" Text="{ui:Text {x:Static loc:TextKeys.BookingTodayBooked}}" />
             <Button Grid.Row="0" Grid.Column="1" Classes="ghost icon-button"
-                    AutomationProperties.Name="{Binding [summary.refresh], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
-                    Command="{Binding TimeEntries.ReloadTodayBookedHoursCommand}">
+                    AutomationProperties.Name="{ui:Text {x:Static loc:TextKeys.SummaryRefresh}}"
+                    Command="{Binding TimeEntries.TodayEntries.ReloadCommand}">
               <mi:MaterialIcon Kind="Refresh" />
             </Button>
-            <TextBlock Grid.Row="1" Grid.ColumnSpan="2" FontSize="30" FontWeight="Bold" Text="{Binding TodayProgressLabel}" />
+            <TextBlock Grid.Row="1" Grid.ColumnSpan="2" FontSize="30" FontWeight="Bold" Text="{Binding Status.TodayProgressLabel}" />
             <StackPanel Grid.Row="2" Grid.ColumnSpan="2" Spacing="6">
-              <ProgressBar Minimum="0" Maximum="{Binding DailyTargetHours}" Value="{Binding TodayProgressValue}" Height="8" MinHeight="8" CornerRadius="4" />
-              <TextBlock Classes="caption" Text="{Binding TodayProgressSummary}" />
+              <ProgressBar Minimum="0" Maximum="{Binding Status.DailyTargetHours}" Value="{Binding Status.TodayProgressValue}" Height="8" MinHeight="8" CornerRadius="4" />
+              <TextBlock Classes="caption" Text="{Binding Status.TodayProgressSummary}" />
             </StackPanel>
           </Grid>
         </Border>
@@ -29,12 +30,12 @@
                    Text="{Binding TimeEntries.StatusMessage}"
                    IsVisible="{Binding TimeEntries.StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
-        <Border Classes="card" Padding="16" IsVisible="{Binding !TimeEntries.HasTodayTimeEntries}">
-          <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding [mobile.today.empty], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+        <Border Classes="card" Padding="16" IsVisible="{Binding !TimeEntries.TodayEntries.HasEntries}">
+          <TextBlock Classes="caption" TextWrapping="Wrap" Text="{ui:Text {x:Static loc:TextKeys.MobileTodayEmpty}}" />
         </Border>
 
-        <Border Classes="card" ClipToBounds="True" IsVisible="{Binding TimeEntries.HasTodayTimeEntries}">
-          <ItemsControl ItemsSource="{Binding TimeEntries.TodayTimeEntries}">
+        <Border Classes="card" ClipToBounds="True" IsVisible="{Binding TimeEntries.TodayEntries.HasEntries}">
+          <ItemsControl ItemsSource="{Binding TimeEntries.TodayEntries.Entries}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="core:TodayTimeEntryRowViewModel">
                 <Border Classes="row-divider" Padding="16,12">
@@ -52,11 +53,11 @@
                         <TextBlock Classes="caption" Text="{Binding CommentsDisplay}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
                       </StackPanel>
                       <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" IsVisible="{Binding !IsEditing}">
-                        <Button Classes="ghost icon-button" AutomationProperties.Name="{Binding [booking.edit], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
+                        <Button Classes="ghost icon-button" AutomationProperties.Name="{ui:Text {x:Static loc:TextKeys.BookingEdit}}"
                                 Command="{Binding BeginEditCommand}" IsEnabled="{Binding !IsBusy}">
                           <mi:MaterialIcon Kind="PencilOutline" />
                         </Button>
-                        <Button Classes="ghost icon-button" AutomationProperties.Name="{Binding [booking.delete], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
+                        <Button Classes="ghost icon-button" AutomationProperties.Name="{ui:Text {x:Static loc:TextKeys.BookingDelete}}"
                                 Command="{Binding RequestDeleteCommand}" IsEnabled="{Binding !IsBusy}">
                           <mi:MaterialIcon Kind="DeleteOutline" />
                         </Button>
@@ -65,9 +66,9 @@
 
                     <!-- Edit mode -->
                     <StackPanel Spacing="10" IsVisible="{Binding IsEditing}">
-                      <TextBox Text="{Binding Hours}" TextInputOptions.ContentType="Number" AutomationProperties.Name="{Binding [booking.hours], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}">
+                      <TextBox Text="{Binding Hours}" TextInputOptions.ContentType="Number" AutomationProperties.Name="{ui:Text {x:Static loc:TextKeys.BookingHours}}">
                         <TextBox.InnerRightContent>
-                          <TextBlock Classes="caption" Text="{Binding [booking.hours], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" Margin="0,0,12,0" VerticalAlignment="Center" />
+                          <TextBlock Classes="caption" Text="{ui:Text {x:Static loc:TextKeys.BookingHours}}" Margin="0,0,12,0" VerticalAlignment="Center" />
                         </TextBox.InnerRightContent>
                       </TextBox>
                       <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Activities}" SelectedItem="{Binding SelectedActivity}">
@@ -75,37 +76,37 @@
                           <DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate>
                         </ComboBox.ItemTemplate>
                       </ComboBox>
-                      <TextBox Text="{Binding Comments}" PlaceholderText="{Binding [booking.commentOptionalPlaceholder], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+                      <TextBox Text="{Binding Comments}" PlaceholderText="{ui:Text {x:Static loc:TextKeys.BookingCommentOptionalPlaceholder}}" />
                       <ItemsControl ItemsSource="{Binding CustomFields}" IsVisible="{Binding HasCustomFields}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="core:TimeEntryCustomFieldRowViewModel">
                             <StackPanel Spacing="4" Margin="0,0,0,8">
                               <TextBlock Classes="caption" Text="{Binding Name}" TextWrapping="Wrap" />
                               <ComboBox IsVisible="{Binding HasPossibleValues}" ItemsSource="{Binding PossibleValues}"
-                                        SelectedItem="{Binding SelectedValue}" HorizontalAlignment="Stretch" PlaceholderText="{Binding [booking.pleaseChoose], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
-                              <TextBox IsVisible="{Binding !HasPossibleValues}" Text="{Binding Value}" PlaceholderText="{Binding [booking.enterValue], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+                                        SelectedItem="{Binding SelectedValue}" HorizontalAlignment="Stretch" PlaceholderText="{ui:Text {x:Static loc:TextKeys.BookingPleaseChoose}}" />
+                              <TextBox IsVisible="{Binding !HasPossibleValues}" Text="{Binding Value}" PlaceholderText="{ui:Text {x:Static loc:TextKeys.BookingEnterValue}}" />
                             </StackPanel>
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>
                       <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                         <Button Grid.Column="0" Classes="secondary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                                Command="{Binding CancelEditCommand}" Content="{Binding [booking.cancel], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+                                Command="{Binding CancelEditCommand}" Content="{ui:Text {x:Static loc:TextKeys.BookingCancel}}" />
                         <Button Grid.Column="1" Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                                Command="{Binding SaveEditCommand}" IsEnabled="{Binding !IsBusy}" Content="{Binding [booking.save], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+                                Command="{Binding SaveEditCommand}" IsEnabled="{Binding !IsBusy}" Content="{ui:Text {x:Static loc:TextKeys.BookingSave}}" />
                       </Grid>
                     </StackPanel>
 
                     <!-- Delete confirmation -->
                     <Border Classes="notice" IsVisible="{Binding IsDeleteConfirmationVisible}">
                       <StackPanel Spacing="10">
-                        <TextBlock Text="{Binding [booking.deleteConfirm], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" FontWeight="SemiBold" />
+                        <TextBlock Text="{ui:Text {x:Static loc:TextKeys.BookingDeleteConfirm}}" FontWeight="SemiBold" />
                         <TextBlock Text="{Binding TicketLabel}" TextWrapping="Wrap" />
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                           <Button Grid.Column="0" Classes="secondary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                                  Command="{Binding CancelDeleteCommand}" Content="{Binding [booking.cancel], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+                                  Command="{Binding CancelDeleteCommand}" Content="{ui:Text {x:Static loc:TextKeys.BookingCancel}}" />
                           <Button Grid.Column="1" Classes="destructive" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                                  Command="{Binding ConfirmDeleteCommand}" IsEnabled="{Binding !IsBusy}" Content="{Binding [booking.delete], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+                                  Command="{Binding ConfirmDeleteCommand}" IsEnabled="{Binding !IsBusy}" Content="{ui:Text {x:Static loc:TextKeys.BookingDelete}}" />
                         </Grid>
                       </StackPanel>
                     </Border>

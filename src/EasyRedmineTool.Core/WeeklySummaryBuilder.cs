@@ -1,19 +1,17 @@
 namespace EasyRedmineTool.Core;
 
-using EasyRedmineTool.Core.Localization;
 using EasyRedmineTool.Core.Models.TimeEntries;
-using EasyRedmineTool.Core.ViewModels;
 
 using System.Globalization;
 
 public static class WeeklySummaryBuilder
 {
-    public static IReadOnlyList<WeeklyHoursRowViewModel> Build(
+    public static IReadOnlyList<WeekSummary> Build(
         IEnumerable<TimeEntryDto> entries,
         IReadOnlyDictionary<int, string> ticketSubjectsById)
     {
         return entries
-            .Select(entry => new { Entry = entry, Date = RedmineDates.TryParseSpentOn(entry.Spent_On) })
+            .Select(entry => new { Entry = entry, Date = RedmineDates.TryParseSpentOn(entry.SpentOn) })
             .Where(x => x.Date.HasValue)
             .GroupBy(x => new
             {
@@ -26,25 +24,15 @@ public static class WeeklySummaryBuilder
             {
                 var tickets = g
                     .GroupBy(x => x.Entry.GetIssueId())
-                    .Select(ticketGroup =>
-                    {
-                        var knownSubject = TryResolveKnownSubject(
-                            ticketGroup.Key,
-                            ticketGroup.First().Entry,
-                            ticketSubjectsById);
-                        return new WeeklyTicketHoursDto
-                        {
-                            IssueId = ticketGroup.Key,
-                            Subject = knownSubject ?? string.Empty,
-                            IsUnknownSubject = knownSubject is null,
-                            Hours = Math.Round(ticketGroup.Sum(x => x.Entry.Hours), 2)
-                        };
-                    })
+                    .Select(ticketGroup => new TicketHours(
+                        ticketGroup.Key,
+                        FindSubject(ticketGroup.Key, ticketGroup.First().Entry, ticketSubjectsById),
+                        Math.Round(ticketGroup.Sum(x => x.Entry.Hours), 2)))
                     .OrderByDescending(ticket => ticket.Hours)
                     .ThenBy(ticket => ticket.IssueId)
                     .ToList();
 
-                return new WeeklyHoursRowViewModel(
+                return new WeekSummary(
                     g.Key.Year,
                     g.Key.Week,
                     Math.Round(g.Sum(x => x.Entry.Hours), 2),
@@ -53,14 +41,7 @@ public static class WeeklySummaryBuilder
             .ToList();
     }
 
-    internal static string ResolveSubject(
-        int issueId,
-        TimeEntryDto entry,
-        IReadOnlyDictionary<int, string> ticketSubjectsById) =>
-        TryResolveKnownSubject(issueId, entry, ticketSubjectsById)
-        ?? UiText.Instance[TextKeys.SummaryUnknownTicket];
-
-    private static string? TryResolveKnownSubject(
+    private static string? FindSubject(
         int issueId,
         TimeEntryDto entry,
         IReadOnlyDictionary<int, string> ticketSubjectsById)

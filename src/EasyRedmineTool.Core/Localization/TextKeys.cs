@@ -10,6 +10,7 @@ public static class TextKeys
     public const string StartupRetry = "startup.persist.retry";
     public const string StartupQuitAnyway = "startup.persist.quit";
     public const string SettingsLanguage = "settings.language";
+    public const string SettingsInsecureAddress = "settings.insecureAddress";
     public const string WeekLabel = "week.label";
     public const string AboutTitle = "about.title";
     public const string AboutSubtitle = "about.subtitle";
@@ -180,11 +181,8 @@ public static class TextKeys
     public const string TicketsFilterStatusClosed = "tickets.filter.statusClosed";
     public const string TicketsFilterStatusAll = "tickets.filter.statusAll";
     public const string TicketsRowDue = "tickets.row.due";
-    public const string TicketsRowDueLabel = "tickets.row.dueLabel";
     public const string TicketsRowLastBookedToday = "tickets.row.lastBookedToday";
     public const string TicketsRowLastBookedYesterday = "tickets.row.lastBookedYesterday";
-    public const string TicketsRowLastBookedLabel = "tickets.row.lastBookedLabel";
-    public const string TicketsRowNotBooked = "tickets.row.notBooked";
     public const string TicketsRowFavoriteRemove = "tickets.row.favoriteRemove";
     public const string TicketsRowFavoriteAdd = "tickets.row.favoriteAdd";
     public const string BookingSubtitle = "booking.subtitle";
@@ -305,10 +303,6 @@ public static class TextKeys
     public const string SeriesBookMany = "series.book.many";
     public const string SeriesConfirmOne = "series.confirm.one";
     public const string SeriesConfirmMany = "series.confirm.many";
-    public const string SeriesSummaryNone = "series.summary.none";
-    public const string SeriesSummaryOne = "series.summary.one";
-    public const string SeriesSummaryMany = "series.summary.many";
-    public const string SeriesSummaryConflicts = "series.summary.conflicts";
     public const string SeriesConfirmEntries = "series.confirm.entries";
     public const string SeriesConfirmPeriod = "series.confirm.period";
     public const string SeriesConfirmTicket = "series.confirm.ticket";
@@ -320,7 +314,6 @@ public static class TextKeys
     public const string SeriesStatusNoWeekday = "series.status.noWeekday";
     public const string SeriesStatusNoMatchingDays = "series.status.noMatchingDays";
     public const string SeriesStatusChecking = "series.status.checking";
-    public const string SeriesStatusInputsChanged = "series.status.inputsChanged";
     public const string SeriesStatusPreview = "series.status.preview";
     public const string SeriesStatusPreset = "series.status.preset";
     public const string SeriesStatusNoDaysToBook = "series.status.noDaysToBook";
@@ -407,6 +400,7 @@ public static class TextKeys
     public const string SummaryUnknownTicket = "summary.unknownTicket";
     public const string ApiRequestFailed = "api.requestFailed";
     public const string ApiTimeout = "api.timeout";
+    public const string ApiInvalidResponse = "api.invalidResponse";
     public const string ApiRedirected = "api.redirected";
     public const string ApiFetchIncomplete = "api.fetchIncomplete";
     public const string ApiPaginationUnexpectedOffset = "api.pagination.unexpectedOffset";

@@ -2,7 +2,7 @@
 
 Time-Tracker-for-Redmine-Downloads von GitHub brauchen **Developer ID Application** + Notarisierung (nicht App-Store-`Apple Distribution`).
 
-CI: `.github/workflows/release.yml` baut auf `macos-14` ein **Universal Binary** (`osx-arm64` + `osx-x64` via `lipo`), packt **`Time Tracker for Redmine.app`**, signiert mit Developer ID, notarized und **stapelt** das Ticket (`scripts/macos-sign-notarize.sh`). So akzeptiert Gatekeeper Downloads ohne den „Papierkorb“-Dialog.
+CI: `.github/workflows/package.yml` (von `release.yml` aufgerufen) baut auf `macos-15` ein **Universal Binary** (`osx-arm64` + `osx-x64` via `lipo`), packt **`Time Tracker for Redmine.app`**, signiert mit Developer ID, notarized und **stapelt** das Ticket (`scripts/macos-sign-notarize.sh`). So akzeptiert Gatekeeper Downloads ohne den „Papierkorb“-Dialog.
 
 Schreibbare Daten liegen unter `~/Library/Application Support/EasyRedmineTool/` — nicht im App-Bundle.
 

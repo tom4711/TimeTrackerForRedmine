@@ -7,46 +7,35 @@ using EasyRedmineTool.Core;
 using EasyRedmineTool.Core.Configuration;
 using EasyRedmineTool.Core.Diagnostics;
 using EasyRedmineTool.Core.Localization;
-using EasyRedmineTool.Core.Models.TimeEntries;
 using EasyRedmineTool.Core.Models.Tickets;
+using EasyRedmineTool.Core.Services;
 using EasyRedmineTool.Core.Services.Interfaces;
 
 using System.Collections.ObjectModel;
-using System.Globalization;
 
-public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
+/// <summary>The booking page: the list of tickets and which of them is booked on which day.</summary>
+public partial class TimeEntriesViewModel : ViewModelBase, IBookingRowHost, IDisposable
 {
     private readonly IAppSettingsService _appSettingsService;
     private readonly ITimeEntryService _timeEntryService;
-    private CancellationTokenSource? _todayHoursCts;
-    private CancellationTokenSource? _bookingWeekCts;
-    private CancellationTokenSource? _rowLoadCts;
-    private int _bookingWeekRequest;
+    private readonly ILinkOpener _links;
+    private readonly TimeProvider _clock;
+    private readonly CancellationTokenSource _lifetime = new();
     // Null while the user has not picked another day: the form then stays on today, also after midnight.
     private DateTime? _chosenBookingDate;
-    private DateTime _shownDay = DateTime.Today;
+    private DateTime _shownDay;
     private bool _applyingBookingDate;
-    private DateTime? _loadedWeekMonday;
-    private string? _loadedWeekIdentity;
-    private DateTime? _projectedDate;
-    private List<TimeEntryDto> _weekEntries = [];
-    private bool _weekReady;
-    private LocalizedMessage _weekError;
     private readonly Dictionary<int, FavoriteTimeEntryRowViewModel> _rows = [];
-    private readonly Dictionary<int, TodayTimeEntryRowViewModel> _todayRows = [];
-    private readonly HashSet<int> _deletedEntryIds = [];
     private readonly SemaphoreSlim _formLoadSlots = new(4);
-    private string? _connectionIdentity;
-    internal int ConnectionVersion { get; private set; }
 
     // Status and warning lines are kept as state and rendered on read, so a language switch re-renders them.
     private LocalizedMessage _status;
     private LocalizedMessage _warning;
 
     public string StatusMessage => _status.Render();
-    internal LocalizedMessage Status => _status;
+    public LocalizedMessage Status => _status;
 
-    internal void SetStatus(LocalizedMessage message)
+    public void SetStatus(LocalizedMessage message)
     {
         _status = message;
         OnPropertyChanged(nameof(StatusMessage));
@@ -55,7 +44,7 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
     public string WarningMessage => _warning.Render();
     public bool HasWarningMessage => !string.IsNullOrWhiteSpace(WarningMessage);
 
-    internal void SetWarningMessage(LocalizedMessage message)
+    public void SetWarning(LocalizedMessage message)
     {
         _warning = message;
         OnPropertyChanged(nameof(WarningMessage));
@@ -72,12 +61,6 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
     private string listScopeSummary = string.Empty;
 
     [ObservableProperty]
-    private double todayBookedHours;
-
-    [ObservableProperty]
-    private bool isTodayOverviewExpanded;
-
-    [ObservableProperty]
     private int? focusedIssueId;
 
     [ObservableProperty]
@@ -89,62 +72,44 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
 
     public ObservableCollection<FavoriteTimeEntryRowViewModel> FavoriteRows { get; } = [];
     public ObservableCollection<FavoriteTimeEntryRowViewModel> FilteredFavoriteRows { get; } = [];
-    public ObservableCollection<TodayTimeEntryRowViewModel> TodayTimeEntries { get; } = [];
 
-    public TimeEntriesViewModel(IAppSettingsService appSettingsService, ITimeEntryService timeEntryService)
+    public WorkTimerCoordinator Timers { get; }
+
+    public BookingWeekViewModel Week { get; }
+
+    public TodayEntriesViewModel TodayEntries { get; }
+
+    public TimeEntriesViewModel(
+        IAppSettingsService appSettingsService,
+        ITimeEntryService timeEntryService,
+        ILinkOpener links,
+        TimeProvider? clock = null)
     {
         _appSettingsService = appSettingsService;
         _timeEntryService = timeEntryService;
-        var settings = _appSettingsService.Load();
-        _connectionIdentity = ConnectionIdentity.Get(settings.BaseUrl, settings.ApiKey);
-        RefreshTimers();
+        _links = links;
+        _clock = clock ?? TimeProvider.System;
+        _shownDay = Today;
+
+        Timers = new(appSettingsService, _clock);
+        Timers.Changed += (_, _) =>
+        {
+            foreach (var row in _rows.Values) row.NotifyTimer();
+        };
+        Week = new(appSettingsService, timeEntryService, SelectBookingDate);
+        TodayEntries = new(appSettingsService, timeEntryService, _clock, this);
+
+        // Both load a whole week, so each can use what the other one got.
+        Week.Loaded += (_, week) => TodayEntries.Show(week);
+        TodayEntries.Loaded += (_, week) => Week.Show(week);
+        appSettingsService.Connection.Changed += OnConnectionChanged;
     }
 
-    public string TodayBookedHoursDisplay => UiFormats.Hours(TodayBookedHours);
-
-    public bool HasTodayTimeEntries => TodayTimeEntries.Count > 0;
-
-    public string TodayEntriesSummary => TodayTimeEntries.Count switch
-    {
-        0 => UiText.Instance[TextKeys.BookingTodayNone],
-        1 => UiText.Instance[TextKeys.BookingTodayOne],
-        _ => UiText.Instance.Get(TextKeys.BookingTodayMany, TodayTimeEntries.Count)
-    };
-
-    public ObservableCollection<BookingWeekdayCell> BookingWeekdays { get; } = [];
-
-    public ObservableCollection<BookingDayLine> BookingDayLines { get; } = [];
-
-    public string BookingDayTitle { get; private set; } = string.Empty;
-
-    public string BookingDayTotal { get; private set; } = string.Empty;
-
-    public string BookingWeekendHint { get; private set; } = string.Empty;
-
-    public bool HasBookingWeekendHint => !string.IsNullOrWhiteSpace(BookingWeekendHint);
-
-    public string BookingWeekError => _weekError.Render();
-
-    public bool HasBookingWeekError => !_weekError.IsEmpty;
-
-    public bool BookingDayIsEmpty =>
-        _weekReady &&
-        !HasBookingWeekError &&
-        BookingDayLines.Count == 0 &&
-        SelectedRow?.SpentOn is { } selected &&
-        _loadedWeekMonday == BookingWeek.MondayOf(selected);
-
-    /// <summary>True when the latest request replaced the week that is shown.</summary>
-    internal Task<bool> BookingWeekTask { get; private set; } = Task.FromResult(false);
+    private DateTime Today => _clock.Today();
 
     public string BookingSectionTitle => UiText.Instance[ShowFavoritesOnly ? TextKeys.BookingTitleFavorites : TextKeys.BookingTitleTickets];
 
     public string SearchPlaceholder => UiText.Instance[ShowFavoritesOnly ? TextKeys.BookingSearchFavorites : TextKeys.BookingSearchTickets];
-
-    partial void OnTodayBookedHoursChanged(double value)
-    {
-        OnPropertyChanged(nameof(TodayBookedHoursDisplay));
-    }
 
     partial void OnShowFavoritesOnlyChanged(bool value)
     {
@@ -158,17 +123,9 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
 
         // ListScopeSummary is stored text, so rebuild it from the row counts, filter and scope that produced it.
         UpdateListScopeSummary();
-        PublishBookingWeek();
-        OnPropertyChanged(nameof(BookingWeekError));
-        OnPropertyChanged(nameof(HasBookingWeekError));
     }
 
-    internal void EnsureTodayOverviewExpanded()
-    {
-        IsTodayOverviewExpanded = true;
-    }
-
-    internal async Task HandleEntryCreatedAsync(
+    public async Task HandleEntryCreatedAsync(
         FavoriteTimeEntryRowViewModel row,
         DateTime spentOn)
     {
@@ -188,7 +145,7 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
         {
             if (favoriteRow.Ticket.LastTimeEntryOn is null || spentOn >= favoriteRow.Ticket.LastTimeEntryOn)
             {
-                favoriteRow.Ticket.LastTimeEntryOn = spentOn;
+                favoriteRow.UpdateTicket(favoriteRow.Ticket with { LastTimeEntryOn = spentOn });
             }
         }
 
@@ -214,27 +171,24 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
     /// <summary>The shown week already contains today in most cases; only then is one request enough.</summary>
     private async Task<bool> ReloadWeekAndTodayAsync()
     {
-        RequestBookingWeek(force: true);
-        var weekLoaded = await BookingWeekTask;
-        return weekLoaded && _loadedWeekMonday == BookingWeek.MondayOf(Today)
-            || await RefreshTodayCoreAsync();
+        var weekLoaded = await ShowBookingWeekAsync(reload: true);
+        return weekLoaded && Week.Monday == WorkCalendar.MondayOf(Today)
+            || await TodayEntries.RefreshAsync();
     }
 
     /// <summary>Shows what the server really has, and keeps the message that asks the user to check it.</summary>
-    internal async Task RefreshAfterUnknownOutcomeAsync()
+    public async Task RefreshAfterUnknownOutcomeAsync()
     {
         var message = Status;
-        var version = ConnectionVersion;
+        var connection = _appSettingsService.Connection.Token;
         await ReloadWeekAndTodayAsync();
-        if (version == ConnectionVersion) SetStatus(message);
+        if (!connection.IsCancellationRequested) SetStatus(message);
     }
 
     [RelayCommand]
     public void ReloadFavorites()
     {
         var settings = _appSettingsService.Load();
-        var identity = SynchronizeConnection(settings);
-        _rowLoadCts ??= new CancellationTokenSource();
         var favorites = settings.FavoriteTicketIds.ToHashSet();
         var listed = (ShowFavoritesOnly
                 ? settings.CachedTickets.Where(t => favorites.Contains(t.Id))
@@ -252,7 +206,7 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
         {
             if (!_rows.TryGetValue(ticket.Id, out var row))
             {
-                row = new FavoriteTimeEntryRowViewModel(this, ticket, _appSettingsService, _timeEntryService, identity);
+                row = new FavoriteTimeEntryRowViewModel(this, ticket, _appSettingsService, _timeEntryService, _links, Timers, _clock);
                 _rows.Add(ticket.Id, row);
             }
             else row.UpdateTicket(ticket);
@@ -260,7 +214,8 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
         }
 
         ApplyFavoriteFilter();
-        RefreshTimers();
+        Timers.Refresh();
+        FollowCalendar();
 
         if (FavoriteRows.Count == 0)
         {
@@ -296,38 +251,26 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
         ReloadFavorites();
     }
 
-    private string SynchronizeConnection(AppSettings settings)
+    private void OnConnectionChanged(object? sender, EventArgs e)
     {
-        var identity = ConnectionIdentity.Get(settings.BaseUrl, settings.ApiKey);
-        if (_connectionIdentity != identity)
-        {
-            CancelRowLoads();
-            CancelTodayHoursLoad();
-            _connectionIdentity = identity;
-            ConnectionVersion++;
-            _rows.Clear();
-            _chosenBookingDate = null;
-            SelectedRow = null;
-            FavoriteRows.Clear();
-            FilteredFavoriteRows.Clear();
-            _todayRows.Clear();
-            _deletedEntryIds.Clear();
-            ClearBookingWeek();
-            SetWarningMessage(LocalizedMessage.None);
-            TodayTimeEntries.Clear();
-            TodayBookedHours = 0;
-            FocusedIssueId = null;
-            OnPropertyChanged(nameof(HasTodayTimeEntries));
-            OnPropertyChanged(nameof(TodayEntriesSummary));
-            RefreshTimers();
-        }
-        return identity;
+        _rows.Clear();
+        _chosenBookingDate = null;
+        SelectedRow = null;
+        FavoriteRows.Clear();
+        FilteredFavoriteRows.Clear();
+        TodayEntries.Clear();
+        Week.Clear();
+        SetWarning(LocalizedMessage.None);
+        FocusedIssueId = null;
+        Timers.Refresh();
     }
 
-    internal async Task LoadRowFormAsync(FavoriteTimeEntryRowViewModel row, CancellationToken cancellationToken)
+    public bool IsClosed => _lifetime.IsCancellationRequested;
+
+    public async Task LoadRowFormAsync(FavoriteTimeEntryRowViewModel row, CancellationToken cancellationToken)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(
-            cancellationToken, _rowLoadCts?.Token ?? CancellationToken.None);
+            cancellationToken, _lifetime.Token, _appSettingsService.Connection.Token);
         await _formLoadSlots.WaitAsync(linked.Token);
         try
         {
@@ -336,72 +279,6 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
             linked.Token.ThrowIfCancellationRequested();
         }
         finally { _formLoadSlots.Release(); }
-    }
-
-    [RelayCommand]
-    public async Task ReloadTodayBookedHoursAsync() => await RefreshTodayCoreAsync();
-
-    internal async Task<bool> RefreshTodayCoreAsync()
-    {
-        var settings = _appSettingsService.Load();
-        var requestIdentity = SynchronizeConnection(settings);
-        CancelTodayHoursLoad();
-        var cancellationToken = BeginTodayHoursLoad();
-
-        try
-        {
-            if (string.IsNullOrWhiteSpace(settings.ApiKey))
-            {
-                TodayBookedHours = 0;
-                TodayTimeEntries.Clear();
-                OnPropertyChanged(nameof(HasTodayTimeEntries));
-                OnPropertyChanged(nameof(TodayEntriesSummary));
-                return false;
-            }
-
-            var monday = BookingWeek.MondayOf(Today);
-            var result = await _timeEntryService.GetMyTimeEntriesAsync(
-                settings.BaseUrl,
-                settings.ApiKey,
-                monday,
-                monday.AddDays(6),
-                cancellationToken);
-
-            if (cancellationToken.IsCancellationRequested ||
-                requestIdentity != CurrentConnectionIdentity())
-            {
-                return false;
-            }
-
-            if (!result.Success)
-            {
-                SetStatus(result.Localized);
-                return false;
-            }
-
-            PublishTodayEntries(result.Entries, settings);
-            if (_weekReady && _loadedWeekMonday == monday && _loadedWeekIdentity == requestIdentity)
-            {
-                _weekEntries = result.Entries.ToList();
-                PublishBookingWeek();
-            }
-
-            return true;
-        }
-        catch (OperationCanceledException)
-        {
-            return false;
-        }
-    }
-
-    internal void RemoveCommittedEntry(TodayTimeEntryRowViewModel row)
-    {
-        _deletedEntryIds.Add(row.EntryId);
-        _todayRows.Remove(row.EntryId);
-        TodayTimeEntries.Remove(row);
-        TodayBookedHours = Math.Max(0, TodayBookedHours - row.BookedHours);
-        OnPropertyChanged(nameof(HasTodayTimeEntries));
-        OnPropertyChanged(nameof(TodayEntriesSummary));
     }
 
     partial void OnFavoriteFilterTextChanged(string value)
@@ -479,7 +356,7 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
             ApplyBookingDate(value);
         }
 
-        RequestBookingWeek(force: false);
+        ShowBookingWeekAsync().Forget();
     }
 
     private void ApplyBookingDate(FavoriteTimeEntryRowViewModel row)
@@ -514,7 +391,7 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
         if (_chosenBookingDate is null && SelectedRow is { SpentOn: not null } selected)
         {
             ApplyBookingDate(selected);
-            RequestBookingWeek(force: false);
+            ShowBookingWeekAsync().Forget();
         }
 
         foreach (var row in _rows.Values)
@@ -522,26 +399,12 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
             row.NotifyRelativeDates();
         }
 
-        // Yesterday's figures must not stay visible as today's while the new day loads.
-        PublishTodayEntries([], _appSettingsService.Load());
-        RefreshTodayCoreAsync().Forget();
+        TodayEntries.StartNewDay();
     }
 
-    private void UpdateListScopeSummary()
-    {
-        var total = FavoriteRows.Count;
-        var filtered = FilteredFavoriteRows.Count;
-        var hasSearch = !string.IsNullOrWhiteSpace(FavoriteFilterText);
-
-        ListScopeSummary = total switch
-        {
-            0 => UiText.Instance[ShowFavoritesOnly ? TextKeys.BookingScopeNoFavorites : TextKeys.TicketsScopeNone],
-            _ when hasSearch && filtered != total => UiText.Instance.Get(
-                ShowFavoritesOnly ? TextKeys.BookingScopeFavoritesFiltered : TextKeys.TicketsScopeFiltered, filtered, total),
-            1 => UiText.Instance[ShowFavoritesOnly ? TextKeys.BookingScopeFavoritesOne : TextKeys.TicketsScopeOne],
-            _ => UiText.Instance.Get(ShowFavoritesOnly ? TextKeys.BookingScopeFavoritesMany : TextKeys.TicketsScopeMany, total)
-        };
-    }
+    private void UpdateListScopeSummary() =>
+        ListScopeSummary = TicketListScope.Describe(
+            FavoriteRows.Count, FilteredFavoriteRows.Count, narrowed: !string.IsNullOrWhiteSpace(FavoriteFilterText), ShowFavoritesOnly).Render();
 
     private void UpdateRowFocusStates()
     {
@@ -551,76 +414,31 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
         }
     }
 
-    private bool MatchesFavoriteFilter(IssueDto ticket)
-    {
-        if (FocusedIssueId.HasValue && ticket.Id != FocusedIssueId.Value)
+    private bool MatchesFavoriteFilter(IssueDto ticket) =>
+        (FocusedIssueId is not { } focused || ticket.Id == focused) && TicketSearch.Matches(ticket, FavoriteFilterText);
+
+    private void UpdateCachedTicketLastTimeEntry(int issueId, DateTime spentOn) =>
+        _appSettingsService.Update(settings => settings with
         {
-            return false;
-        }
-
-        if (string.IsNullOrWhiteSpace(FavoriteFilterText))
-        {
-            return true;
-        }
-
-        var query = FavoriteFilterText.Trim();
-        return ticket.Id.ToString(CultureInfo.InvariantCulture).Contains(query, StringComparison.OrdinalIgnoreCase)
-            || ticket.Subject.Contains(query, StringComparison.OrdinalIgnoreCase)
-            || (ticket.Project?.Name?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false);
-    }
-
-    private void UpdateCachedTicketLastTimeEntry(int issueId, DateTime spentOn)
-    {
-        _appSettingsService.Update(settings =>
-        {
-            var ticket = settings.CachedTickets.FirstOrDefault(t => t.Id == issueId);
-            if (ticket is null)
-            {
-                return;
-            }
-
-            if (ticket.LastTimeEntryOn is null || spentOn >= ticket.LastTimeEntryOn)
-            {
-                ticket.LastTimeEntryOn = spentOn;
-            }
+            CachedTickets =
+            [
+                .. settings.CachedTickets.Select(ticket =>
+                    ticket.Id == issueId && (ticket.LastTimeEntryOn is null || spentOn >= ticket.LastTimeEntryOn)
+                        ? ticket with { LastTimeEntryOn = spentOn }
+                        : ticket)
+            ]
         });
-    }
-
-    internal string CurrentConnectionIdentity()
-    {
-        var settings = _appSettingsService.Load();
-        return ConnectionIdentity.Get(settings.BaseUrl, settings.ApiKey);
-    }
-
-    private void CancelTodayHoursLoad()
-    {
-        _todayHoursCts?.Cancel();
-        _todayHoursCts?.Dispose();
-        _todayHoursCts = null;
-    }
-
-    private CancellationToken BeginTodayHoursLoad()
-    {
-        _todayHoursCts = new CancellationTokenSource();
-        return _todayHoursCts.Token;
-    }
-
-    private void CancelRowLoads()
-    {
-        _rowLoadCts?.Cancel();
-        _rowLoadCts?.Dispose();
-        _rowLoadCts = null;
-    }
 
     public void Dispose()
     {
-        CancelTodayHoursLoad();
-        CancelBookingWeekLoad();
-        CancelRowLoads();
+        _appSettingsService.Connection.Changed -= OnConnectionChanged;
+        TodayEntries.Dispose();
+        Week.Dispose();
+        _lifetime.Cancel();
         GC.SuppressFinalize(this);
     }
 
-    internal void BookingDateChanged(FavoriteTimeEntryRowViewModel row)
+    public void BookingDateChanged(FavoriteTimeEntryRowViewModel row)
     {
         if (_applyingBookingDate || row != SelectedRow)
         {
@@ -632,22 +450,11 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
             _chosenBookingDate = date.Date == Today ? null : date.Date;
         }
 
-        RequestBookingWeek(force: false);
+        ShowBookingWeekAsync().Forget();
     }
 
-    internal void RequestBookingWeek(bool force)
-    {
-        var request = ++_bookingWeekRequest;
-        BookingWeekTask = LoadBookingWeekAsync(request, force);
-    }
+    private Task<bool> ShowBookingWeekAsync(bool reload = false) => Week.ShowAsync(SelectedRow?.SpentOn?.Date, reload);
 
-    [RelayCommand]
-    private void ShowPreviousBookingWeek() => ShiftBookingDate(-7);
-
-    [RelayCommand]
-    private void ShowNextBookingWeek() => ShiftBookingDate(7);
-
-    [RelayCommand]
     private void SelectBookingDate(DateTime date)
     {
         if (SelectedRow is not null)
@@ -656,209 +463,38 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
         }
     }
 
-    private void ShiftBookingDate(int days)
+    /// <summary>Called once a second by the view: updates the elapsed times and notices a new day.</summary>
+    public void Tick()
     {
-        if (SelectedRow?.SpentOn is not { } date)
+        FollowCalendar();
+        Timers.Tick();
+        foreach (var timer in Timers.ActiveTimers.Where(timer => timer.IsRunning))
         {
-            return;
-        }
-
-        SelectedRow.SpentOn = date.Date.AddDays(days);
-    }
-
-    private async Task<bool> LoadBookingWeekAsync(int request, bool force)
-    {
-        var selected = SelectedRow?.SpentOn?.Date;
-        if (selected is null)
-        {
-            return false;
-        }
-
-        var settings = _appSettingsService.Load();
-        var identity = ConnectionIdentity.Get(settings.BaseUrl, settings.ApiKey);
-        var monday = BookingWeek.MondayOf(selected.Value);
-        if (!force &&
-            _weekReady &&
-            _loadedWeekMonday == monday &&
-            _loadedWeekIdentity == identity)
-        {
-            _projectedDate = selected;
-            _weekError = LocalizedMessage.None;
-            PublishBookingWeek();
-            return false;
-        }
-
-        if (string.IsNullOrWhiteSpace(settings.ApiKey))
-        {
-            return false;
-        }
-
-        CancelBookingWeekLoad();
-        var cancellationToken = BeginBookingWeekLoad();
-        try
-        {
-            var result = await _timeEntryService.GetMyTimeEntriesAsync(
-                settings.BaseUrl,
-                settings.ApiKey,
-                monday,
-                monday.AddDays(6),
-                cancellationToken);
-            if (request != _bookingWeekRequest ||
-                cancellationToken.IsCancellationRequested ||
-                identity != CurrentConnectionIdentity())
-            {
-                return false;
-            }
-
-            if (!result.Success)
-            {
-                _weekError = result.Localized;
-                NotifyBookingWeek();
-                return false;
-            }
-
-            _weekEntries = result.Entries.ToList();
-            _loadedWeekMonday = monday;
-            _loadedWeekIdentity = identity;
-            _projectedDate = selected;
-            _weekReady = true;
-            _weekError = LocalizedMessage.None;
-            PublishBookingWeek();
-            if (Today >= monday && Today <= monday.AddDays(6))
-            {
-                PublishTodayEntries(_weekEntries, settings);
-            }
-
-            return true;
-        }
-        catch (OperationCanceledException)
-        {
-            return false;
-        }
-        catch (Exception ex)
-        {
-            if (request != _bookingWeekRequest)
-            {
-                return false;
-            }
-
-            _weekError = LocalizedMessage.FromKey(TextKeys.TimeEntriesLoadFailed, ex.Message);
-            NotifyBookingWeek();
-            return false;
+            if (_rows.TryGetValue(timer.IssueId, out var row)) row.NotifyElapsed();
         }
     }
 
-    private void PublishBookingWeek()
+    /// <summary>Back from the background (phone).</summary>
+    public void OnAppResumed()
     {
-        var selected = _projectedDate;
-        if (!_weekReady || selected is null || _loadedWeekMonday != BookingWeek.MondayOf(selected.Value))
-        {
-            return;
-        }
-
-        var subjects = _appSettingsService.Load().CachedTickets
-            .GroupBy(ticket => ticket.Id)
-            .ToDictionary(group => group.Key, group => group.First().Subject);
-        var projection = BookingWeek.Project(selected.Value, _weekEntries, id => subjects.GetValueOrDefault(id));
-        BookingWeekdays.Clear();
-        foreach (var day in projection.Weekdays)
-        {
-            BookingWeekdays.Add(day);
-        }
-
-        BookingDayLines.Clear();
-        foreach (var line in projection.Lines)
-        {
-            BookingDayLines.Add(line);
-        }
-
-        BookingDayTitle = projection.DayTitle;
-        BookingDayTotal = projection.DayTotal;
-        BookingWeekendHint = projection.WeekendHint;
-        NotifyBookingWeek();
+        Tick();
+        Timers.OnAppResumed();
     }
 
-    private void PublishTodayEntries(IReadOnlyList<TimeEntryDto> entries, AppSettings settings)
+    /// <summary>Shows the booking form of a ticket with a timer, whether or not it is a favorite.</summary>
+    public void SelectTimerTicket(int issueId)
     {
-        var todayKey = RedmineDates.FormatSpentOn(Today);
-        var todayEntries = entries
-            .Where(entry => !_deletedEntryIds.Contains(entry.Id) && string.Equals(entry.Spent_On, todayKey, StringComparison.Ordinal))
-            .OrderByDescending(entry => entry.Hours)
-            .ThenBy(entry => entry.GetIssueId())
-            .ToList();
-        var currentEntryIds = todayEntries.Select(entry => entry.Id).ToHashSet();
-        foreach (var staleEntryId in _todayRows
-                     .Where(pair => !currentEntryIds.Contains(pair.Key) && !pair.Value.HasPendingUserState)
-                     .Select(pair => pair.Key)
-                     .ToList())
-        {
-            _todayRows.Remove(staleEntryId);
-        }
-
-        TodayTimeEntries.Clear();
-        foreach (var entry in todayEntries)
-        {
-            var cachedTicket = settings.CachedTickets.FirstOrDefault(ticket => ticket.Id == entry.GetIssueId());
-            if (!_todayRows.TryGetValue(entry.Id, out var row))
-            {
-                row = new TodayTimeEntryRowViewModel(this, entry, cachedTicket, _appSettingsService, _timeEntryService);
-                _todayRows.Add(entry.Id, row);
-            }
-            else row.UpdateEntry(entry, cachedTicket);
-            TodayTimeEntries.Add(row);
-        }
-
-        foreach (var pendingRow in _todayRows.Values.Where(row =>
-                     !currentEntryIds.Contains(row.EntryId) && row.HasPendingUserState))
-        {
-            TodayTimeEntries.Add(pendingRow);
-        }
-
-        TodayBookedHours = Math.Round(todayEntries.Sum(entry =>
-            _todayRows.TryGetValue(entry.Id, out var row) && row.IsBusy ? row.BookedHours : entry.Hours), 2);
-        OnPropertyChanged(nameof(HasTodayTimeEntries));
-        OnPropertyChanged(nameof(TodayEntriesSummary));
+        ClearFocusedIssue();
+        FavoriteFilterText = string.Empty;
+        ReloadFavorites();
+        if (FilteredFavoriteRows.FirstOrDefault(row => row.Ticket.Id == issueId) is { } selected) SelectedRow = selected;
     }
 
-    private void ClearBookingWeek()
+    /// <summary>A ticket with a timer stays bookable even when the ticket list no longer contains it.</summary>
+    private static IssueDto TicketOf(WorkTimerState timer) => new()
     {
-        CancelBookingWeekLoad();
-        _bookingWeekRequest++;
-        _loadedWeekMonday = null;
-        _loadedWeekIdentity = null;
-        _projectedDate = null;
-        _weekEntries = [];
-        _weekReady = false;
-        _weekError = LocalizedMessage.None;
-        BookingWeekdays.Clear();
-        BookingDayLines.Clear();
-        BookingDayTitle = string.Empty;
-        BookingDayTotal = string.Empty;
-        BookingWeekendHint = string.Empty;
-        NotifyBookingWeek();
-    }
-
-    private void NotifyBookingWeek()
-    {
-        OnPropertyChanged(nameof(BookingDayTitle));
-        OnPropertyChanged(nameof(BookingDayTotal));
-        OnPropertyChanged(nameof(BookingWeekendHint));
-        OnPropertyChanged(nameof(HasBookingWeekendHint));
-        OnPropertyChanged(nameof(BookingWeekError));
-        OnPropertyChanged(nameof(HasBookingWeekError));
-        OnPropertyChanged(nameof(BookingDayIsEmpty));
-    }
-
-    private void CancelBookingWeekLoad()
-    {
-        _bookingWeekCts?.Cancel();
-        _bookingWeekCts?.Dispose();
-        _bookingWeekCts = null;
-    }
-
-    private CancellationToken BeginBookingWeekLoad()
-    {
-        _bookingWeekCts = new CancellationTokenSource();
-        return _bookingWeekCts.Token;
-    }
+        Id = timer.IssueId,
+        Subject = timer.Subject,
+        Project = timer.ProjectId is { } projectId ? new() { Id = projectId, Name = timer.ProjectName ?? string.Empty } : null
+    };
 }

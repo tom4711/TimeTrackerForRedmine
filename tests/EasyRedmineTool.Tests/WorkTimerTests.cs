@@ -6,6 +6,7 @@ using EasyRedmineTool.Core.Localization;
 using EasyRedmineTool.Core.Models.Tickets;
 using EasyRedmineTool.Core.Services;
 using EasyRedmineTool.Core.ViewModels;
+using EasyRedmineTool.Testing;
 using Microsoft.Extensions.Logging.Abstractions;
 
 public class WorkTimerTests
@@ -16,7 +17,7 @@ public class WorkTimerTests
         var settings = BookingLifecycleTests.CreateSettings();
         var service = new BookingLifecycleTests.ControlledTimeService();
         var clock = new ManualClock(new DateTimeOffset(2026, 12, 22, 9, 0, 0, TimeSpan.Zero));
-        var vm = new TimeEntriesViewModel(settings, service) { Clock = clock };
+        var vm = new TimeEntriesViewModel(settings, service, new RecordingLinkOpener(), clock);
         vm.ReloadFavorites();
         return (vm, settings, service, clock);
     }
@@ -25,9 +26,8 @@ public class WorkTimerTests
     public void Starting_a_second_timer_pauses_the_first()
     {
         var now = new DateTime(2026, 12, 22, 9, 0, 0, DateTimeKind.Utc);
-        List<WorkTimerState> timers = [];
-        WorkTimers.Start(timers, new IssueDto { Id = 1 }, now);
-        WorkTimers.Start(timers, new IssueDto { Id = 2 }, now.AddMinutes(30));
+        var timers = WorkTimers.Start([], new IssueDto { Id = 1 }, now);
+        timers = WorkTimers.Start(timers, new IssueDto { Id = 2 }, now.AddMinutes(30));
 
         Assert.Null(timers[0].RunningSinceUtc);
         Assert.Equal(TimeSpan.FromMinutes(30), WorkTimers.Elapsed(timers[0], now.AddHours(5)));
@@ -51,11 +51,11 @@ public class WorkTimerTests
 
         row.StartTimerCommand.Execute(null);
         clock.Advance(TimeSpan.FromSeconds(3723));
-        vm.TickTimers();
+        vm.Tick();
 
         Assert.True(row.IsTimerRunning);
         Assert.Equal("1:02:03", row.TimerElapsedText);
-        Assert.Equal("1:02:03", Assert.Single(vm.ActiveTimers).ElapsedText);
+        Assert.Equal("1:02:03", Assert.Single(vm.Timers.ActiveTimers).ElapsedText);
     }
 
     [Fact]
@@ -123,8 +123,8 @@ public class WorkTimerTests
         var (vm, settings, _, _) = Create();
         using var _vm = vm;
         vm.FavoriteRows[0].StartTimerCommand.Execute(null);
-        settings.Value.CachedTickets = [];
-        settings.Value.FavoriteTicketIds = [];
+        settings.Value = settings.Value with { CachedTickets = [] };
+        settings.Value = settings.Value with { FavoriteTicketIds = [] };
 
         vm.SelectTimerTicket(42);
 
@@ -139,19 +139,19 @@ public class WorkTimerTests
         using var _vm = vm;
         vm.FavoriteRows[0].StartTimerCommand.Execute(null);
         clock.Advance(TimeSpan.FromMinutes(20));
-        vm.MarkAppClosed();
+        vm.Timers.MarkAppClosed();
         clock.Advance(TimeSpan.FromHours(14));
 
-        vm.ShowTimerReminder();
+        vm.Timers.ShowTimerReminder();
 
-        Assert.True(vm.IsTimerReminderVisible);
-        Assert.Equal("14:20:00", vm.PromptElapsedText);
-        Assert.Equal("Nur bis zum Schließen zählen (0:20:00)", vm.StopAtCloseLabel);
+        Assert.True(vm.Timers.IsTimerReminderVisible);
+        Assert.Equal("14:20:00", vm.Timers.PromptElapsedText);
+        Assert.Equal("Nur bis zum Schließen zählen (0:20:00)", vm.Timers.StopAtCloseLabel);
         // An unanswered question is not overwritten by leaving the app again.
-        vm.MarkAppClosed();
-        vm.PauseReminderTimerAtCloseCommand.Execute(null);
+        vm.Timers.MarkAppClosed();
+        vm.Timers.PauseReminderTimerAtCloseCommand.Execute(null);
 
-        Assert.False(vm.IsTimerPromptVisible);
+        Assert.False(vm.Timers.IsTimerPromptVisible);
         var timer = Assert.Single(settings.Value.WorkTimers);
         Assert.Null(timer.RunningSinceUtc);
         Assert.Equal(1200, timer.AccumulatedSeconds);
@@ -165,12 +165,12 @@ public class WorkTimerTests
         var (vm, _, _, clock) = Create();
         using var _vm = vm;
         vm.FavoriteRows[0].StartTimerCommand.Execute(null);
-        vm.MarkAppClosed();
+        vm.Timers.MarkAppClosed();
         clock.Advance(TimeSpan.FromHours(hours));
 
         vm.OnAppResumed();
 
-        Assert.Equal(asks, vm.IsTimerReminderVisible);
+        Assert.Equal(asks, vm.Timers.IsTimerReminderVisible);
         Assert.True(vm.FavoriteRows[0].IsTimerRunning);
     }
 
@@ -180,28 +180,28 @@ public class WorkTimerTests
         var (vm, settings, _, clock) = Create();
         using var _vm = vm;
         var quits = 0;
-        vm.QuitConfirmed += (_, _) => quits++;
-        Assert.False(vm.ShouldAskBeforeQuit);
+        vm.Timers.QuitConfirmed += (_, _) => quits++;
+        Assert.False(vm.Timers.ShouldAskBeforeQuit);
         vm.FavoriteRows[0].StartTimerCommand.Execute(null);
         clock.Advance(TimeSpan.FromMinutes(10));
 
-        vm.AskBeforeQuit();
-        Assert.True(vm.IsQuitQuestionVisible);
-        vm.CancelQuitCommand.Execute(null);
+        vm.Timers.AskBeforeQuit();
+        Assert.True(vm.Timers.IsQuitQuestionVisible);
+        vm.Timers.CancelQuitCommand.Execute(null);
         Assert.Equal(0, quits);
         Assert.Null(settings.Value.WorkTimers[0].AppClosedUtc);
 
-        vm.AskBeforeQuit();
-        vm.KeepAndQuitCommand.Execute(null);
+        vm.Timers.AskBeforeQuit();
+        vm.Timers.KeepAndQuitCommand.Execute(null);
         Assert.Equal(1, quits);
         Assert.NotNull(settings.Value.WorkTimers[0].RunningSinceUtc);
         Assert.NotNull(settings.Value.WorkTimers[0].AppClosedUtc);
 
-        vm.AskBeforeQuit();
-        vm.PauseAndQuitCommand.Execute(null);
+        vm.Timers.AskBeforeQuit();
+        vm.Timers.PauseAndQuitCommand.Execute(null);
         Assert.Equal(2, quits);
         Assert.Null(settings.Value.WorkTimers[0].RunningSinceUtc);
-        Assert.False(vm.ShouldAskBeforeQuit);
+        Assert.False(vm.Timers.ShouldAskBeforeQuit);
     }
 
     [Fact]
@@ -214,8 +214,8 @@ public class WorkTimerTests
         try
         {
             var first = new AppSettingsService(path, logger, secretStore: null);
-            first.Update(s => { s.BaseUrl = "https://redmine.example"; s.ApiKey = "one"; });
-            first.Update(s => WorkTimers.Start(s.WorkTimers, new IssueDto { Id = 7, Subject = "Kept" }, started));
+            first.Update(s => s with { BaseUrl = "https://redmine.example", ApiKey = "one" });
+            first.Update(s => s with { WorkTimers = WorkTimers.Start(s.WorkTimers, new IssueDto { Id = 7, Subject = "Kept" }, started) });
             await first.FlushAsync();
 
             var second = new AppSettingsService(path, logger, secretStore: null);
@@ -223,7 +223,7 @@ public class WorkTimerTests
             var timer = Assert.Single(second.Load().WorkTimers);
             Assert.Equal(TimeSpan.FromHours(2), WorkTimers.Elapsed(timer, started.AddHours(2)));
 
-            second.Update(s => s.ApiKey = "two");
+            second.Update(s => s with { ApiKey = "two" });
             Assert.Empty(second.Load().WorkTimers);
             await second.FlushAsync();
         }

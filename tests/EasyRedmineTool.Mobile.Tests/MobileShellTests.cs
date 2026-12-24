@@ -1,5 +1,7 @@
 namespace EasyRedmineTool.Mobile.Tests;
 
+using Microsoft.Extensions.DependencyInjection;
+using EasyRedmineTool.Core.Services.Interfaces;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Headless;
@@ -12,6 +14,7 @@ using EasyRedmineTool.Core.ViewModels;
 using EasyRedmineTool.Core.Models.TimeEntries;
 using EasyRedmineTool.Mobile.ViewModels;
 using EasyRedmineTool.Mobile.Views;
+using EasyRedmineTool.UI.Views;
 
 public sealed class MobileShellTests
 {
@@ -52,8 +55,8 @@ public sealed class MobileShellTests
             var created = Assert.Single(timeEntries.Created);
             Assert.Equal(4802, created.IssueId);
             Assert.Equal(0.5, created.Hours);
-            Assert.Equal(0.5, shell.TimeEntries.TodayBookedHours);
-            Assert.Contains("0,5 h von 8 h", shell.TodayProgressLabel, StringComparison.Ordinal);
+            Assert.Equal(0.5, shell.TimeEntries.TodayEntries.BookedHours);
+            Assert.Contains("0,5 h von 8 h", shell.Status.TodayProgressLabel, StringComparison.Ordinal);
 
             shell.CloseDetailCommand.Execute(null);
             Assert.False(shell.IsDetailOpen);
@@ -67,7 +70,7 @@ public sealed class MobileShellTests
         var (shell, timeEntries, _) = ShellFactory.Create();
         timeEntries.Today.Add(new TimeEntryDto
         {
-            Id = 1, Issue_Id = 4802, Hours = 0.5, Spent_On = RedmineDates.TodayKey(),
+            Id = 1, IssueId = 4802, Hours = 0.5, SpentOn = RedmineDates.FormatSpentOn(DateTime.Today),
             Activity = new() { Id = 9, Name = "Entwicklung" }
         });
 
@@ -78,19 +81,19 @@ public sealed class MobileShellTests
             window.Show();
             try
             {
-                await shell.TimeEntries.ReloadTodayBookedHoursAsync();
+                await shell.TimeEntries.TodayEntries.ReloadAsync();
                 await SettleAsync(window);
-                Assert.Equal("0,5 h von 8 h", shell.TodayProgressLabel);
+                Assert.Equal("0,5 h von 8 h", shell.Status.TodayProgressLabel);
                 Assert.Contains(view.GetVisualDescendants().OfType<TextBlock>(), block => block.Text == "0,5 h von 8 h");
 
                 UiLanguages.Use("en");
                 await SettleAsync(window);
-                Assert.Equal("0.5 h of 8 h", shell.TodayProgressLabel);
+                Assert.Equal("0.5 h of 8 h", shell.Status.TodayProgressLabel);
                 Assert.Contains(view.GetVisualDescendants().OfType<TextBlock>(), block => block.Text == "0.5 h of 8 h");
 
                 UiLanguages.Use("de");
                 await SettleAsync(window);
-                Assert.Equal("0,5 h von 8 h", shell.TodayProgressLabel);
+                Assert.Equal("0,5 h von 8 h", shell.Status.TodayProgressLabel);
             }
             finally
             {
@@ -105,10 +108,10 @@ public sealed class MobileShellTests
     {
         UiLanguages.Use("de");
         var (shell, timeEntries, _) = ShellFactory.Create();
-        var monday = BookingWeek.MondayOf(DateTime.Today);
+        var monday = WorkCalendar.MondayOf(DateTime.Today);
         void Add(int id, int issue, double hours, DateTime date) => timeEntries.Today.Add(new TimeEntryDto
         {
-            Id = id, Issue_Id = issue, Hours = hours, Spent_On = RedmineDates.FormatSpentOn(date)
+            Id = id, IssueId = issue, Hours = hours, SpentOn = RedmineDates.FormatSpentOn(date)
         });
         Add(1, 4711, 6.5, monday);
         Add(2, 4802, 1.5, monday);
@@ -177,7 +180,7 @@ public sealed class MobileShellTests
                 shell.ShowSettingsCommand.Execute(null);
                 await SettleAsync(window);
                 Assert.Contains(view.GetVisualDescendants().OfType<TextBlock>(),
-                    block => block.IsEffectivelyVisible && block.Text == shell.TimeEntries.ActiveTimers[0].ElapsedText);
+                    block => block.IsEffectivelyVisible && block.Text == shell.TimeEntries.Timers.ActiveTimers[0].ElapsedText);
                 shell.ShowTodayCommand.Execute(null);
                 await SettleAsync(window);
                 Capture(window, "timer-leiste");
@@ -211,15 +214,15 @@ public sealed class MobileShellTests
             try
             {
                 await SettleAsync(window);
-                Assert.True(shell.TimeEntries.IsTimerReminderVisible);
+                Assert.True(shell.TimeEntries.Timers.IsTimerReminderVisible);
                 AssertVisible<TimerPromptView>(view);
                 Capture(window, "timer-nachfrage");
 
-                shell.TimeEntries.PauseReminderTimerAtCloseCommand.Execute(null);
+                shell.TimeEntries.Timers.PauseReminderTimerAtCloseCommand.Execute(null);
                 await SettleAsync(window);
 
-                Assert.False(shell.TimeEntries.IsTimerPromptVisible);
-                Assert.Equal("1:00:00", Assert.Single(shell.TimeEntries.ActiveTimers).ElapsedText);
+                Assert.False(shell.TimeEntries.Timers.IsTimerPromptVisible);
+                Assert.Equal("1:00:00", Assert.Single(shell.TimeEntries.Timers.ActiveTimers).ElapsedText);
                 Assert.Null(Assert.Single(settings.Load().WorkTimers).RunningSinceUtc);
             }
             finally
@@ -304,15 +307,12 @@ public sealed class MobileShellTests
     [AvaloniaFact]
     public void Issue_links_use_the_platform_opener()
     {
-        var opened = new List<string>();
-        var previous = RedmineLinks.UrlOpener;
-        RedmineLinks.UrlOpener = opened.Add;
-        try
-        {
-            RedmineLinks.OpenIssueInBrowser("https://redmine.example.com/", 42);
-            Assert.Equal(["https://redmine.example.com/issues/42"], opened);
-        }
-        finally { RedmineLinks.UrlOpener = previous; }
+        var platform = new RecordingPlatform();
+        using var services = new ServiceCollection().AddEasyRedmineToolMobile(platform).BuildServiceProvider();
+
+        Assert.True(services.GetRequiredService<ILinkOpener>().TryOpenIssue("https://redmine.example.com/", 42));
+
+        Assert.Equal(["https://redmine.example.com/issues/42"], platform.Opened);
     }
 
     [AvaloniaFact]
@@ -321,12 +321,12 @@ public sealed class MobileShellTests
         var (shell, timeEntries, _) = ShellFactory.Create();
         timeEntries.Today.Add(new TimeEntryDto
         {
-            Id = 1, Issue_Id = 4711, Hours = 2.5, Spent_On = RedmineDates.TodayKey(),
+            Id = 1, IssueId = 4711, Hours = 2.5, SpentOn = RedmineDates.FormatSpentOn(DateTime.Today),
             Activity = new() { Id = 9, Name = "Entwicklung" }, Comments = "SSO-Callback umgebaut"
         });
         timeEntries.Today.Add(new TimeEntryDto
         {
-            Id = 2, Issue_Id = 4802, Hours = 1, Spent_On = RedmineDates.TodayKey(),
+            Id = 2, IssueId = 4802, Hours = 1, SpentOn = RedmineDates.FormatSpentOn(DateTime.Today),
             Activity = new() { Id = 10, Name = "Besprechung" }
         });
 
@@ -337,7 +337,7 @@ public sealed class MobileShellTests
             window.Show();
             try
             {
-                await shell.TimeEntries.ReloadTodayBookedHoursAsync();
+                await shell.TimeEntries.TodayEntries.ReloadAsync();
                 await SettleAsync(window);
                 Capture(window, "1-buchen");
                 AssertVisible<BookView>(view);
@@ -474,5 +474,13 @@ public sealed class MobileShellTests
             window?.UpdateLayout();
             await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
         }
+    }
+
+    private sealed class RecordingPlatform : IMobilePlatform
+    {
+        public List<string> Opened { get; } = [];
+        public string DataDirectory => Path.GetTempPath();
+        public ISecretStore? SecretStore => null;
+        public void OpenUrl(string url) => Opened.Add(url);
     }
 }

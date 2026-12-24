@@ -9,6 +9,7 @@ using EasyRedmineTool.Core.Models.Tickets;
 using EasyRedmineTool.Core.Services;
 using EasyRedmineTool.Core.Services.Interfaces;
 using EasyRedmineTool.Core.ViewModels;
+using EasyRedmineTool.Testing;
 
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -32,7 +33,7 @@ public class TimeEntriesViewModelTests
             ]
         });
 
-        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService);
+        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
         viewModel.PrepareForIssue(200);
 
         Assert.Equal(200, viewModel.FocusedIssueId);
@@ -57,7 +58,7 @@ public class TimeEntriesViewModelTests
             ]
         });
 
-        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService);
+        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
         viewModel.PrepareForIssue(200);
 
         Assert.False(viewModel.ShowFavoritesOnly);
@@ -79,7 +80,7 @@ public class TimeEntriesViewModelTests
             CachedTickets = [new IssueDto { Id = 100, Subject = "Alpha" }]
         });
 
-        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService);
+        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
         viewModel.PrepareForIssue(999);
 
         Assert.Null(viewModel.FocusedIssueId);
@@ -103,7 +104,7 @@ public class TimeEntriesViewModelTests
             ]
         });
 
-        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService);
+        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
         viewModel.ReloadFavorites();
         Assert.Single(viewModel.FavoriteRows);
 
@@ -130,7 +131,7 @@ public class TimeEntriesViewModelTests
             ]
         });
 
-        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService);
+        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
         viewModel.ReloadFavorites();
         viewModel.FavoriteFilterText = "beta";
 
@@ -161,7 +162,7 @@ public class TimeEntriesViewModelTests
             ]
         });
 
-        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService);
+        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
         viewModel.ReloadFavorites();
         viewModel.FavoriteFilterText = "beta";
 
@@ -180,17 +181,17 @@ public class TimeEntriesViewModelTests
         });
         context.TimeEntryService.Entries =
         [
-            new TimeEntryDto { Spent_On = RedmineDates.FormatSpentOn(DateTime.Today), Hours = 2.5 },
-            new TimeEntryDto { Spent_On = RedmineDates.FormatSpentOn(DateTime.Today), Hours = 1.25 },
-            new TimeEntryDto { Spent_On = RedmineDates.FormatSpentOn(DateTime.Today.AddDays(-1)), Hours = 8 }
+            new TimeEntryDto { SpentOn = RedmineDates.FormatSpentOn(DateTime.Today), Hours = 2.5 },
+            new TimeEntryDto { SpentOn = RedmineDates.FormatSpentOn(DateTime.Today), Hours = 1.25 },
+            new TimeEntryDto { SpentOn = RedmineDates.FormatSpentOn(DateTime.Today.AddDays(-1)), Hours = 8 }
         ];
 
-        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService);
-        await viewModel.ReloadTodayBookedHoursAsync();
+        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
+        await viewModel.TodayEntries.ReloadAsync();
 
-        Assert.Equal(3.75, viewModel.TodayBookedHours);
-        Assert.Equal(2, viewModel.TodayTimeEntries.Count);
-        Assert.True(viewModel.HasTodayTimeEntries);
+        Assert.Equal(3.75, viewModel.TodayEntries.BookedHours);
+        Assert.Equal(2, viewModel.TodayEntries.Entries.Count);
+        Assert.True(viewModel.TodayEntries.HasEntries);
     }
 
     [Fact]
@@ -208,20 +209,20 @@ public class TimeEntriesViewModelTests
             new TimeEntryDto
             {
                 Id = 10,
-                Issue_Id = 42,
-                Spent_On = RedmineDates.FormatSpentOn(DateTime.Today),
+                IssueId = 42,
+                SpentOn = RedmineDates.FormatSpentOn(DateTime.Today),
                 Hours = 1.5,
                 Activity = new TimeEntryActivityDto { Id = 3, Name = "Entwicklung" },
                 Comments = "Fix"
             }
         ];
 
-        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService);
-        await viewModel.ReloadTodayBookedHoursAsync();
+        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
+        await viewModel.TodayEntries.ReloadAsync();
 
-        Assert.Single(viewModel.TodayTimeEntries);
-        Assert.Equal(10, viewModel.TodayTimeEntries[0].EntryId);
-        Assert.Contains("Support Task", viewModel.TodayTimeEntries[0].TicketLabel, StringComparison.Ordinal);
+        Assert.Single(viewModel.TodayEntries.Entries);
+        Assert.Equal(10, viewModel.TodayEntries.Entries[0].EntryId);
+        Assert.Contains("Support Task", viewModel.TodayEntries.Entries[0].TicketLabel, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -235,7 +236,7 @@ public class TimeEntriesViewModelTests
         });
         var pending = new TaskCompletionSource<TimeEntryOperationResult>();
         context.TimeEntryService.PendingCreate = pending;
-        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService);
+        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
         viewModel.ReloadFavorites();
         var row = Assert.Single(viewModel.FavoriteRows);
         var submittedDate = new DateTime(2026, 10, 20);
@@ -264,7 +265,7 @@ public class TimeEntriesViewModelTests
         var uiCulture = CultureInfo.CurrentUICulture;
         var pending = new TaskCompletionSource<TimeEntryOperationResult>();
         context.TimeEntryService.PendingCreate = pending;
-        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService);
+        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
         try
         {
             UiLanguages.Use("de");
@@ -303,23 +304,23 @@ public class TimeEntriesViewModelTests
         });
         context.TimeEntryService.Entries =
         [
-            new TimeEntryDto { Id = 10, Issue_Id = 42, Spent_On = RedmineDates.FormatSpentOn(DateTime.Today), Hours = 1.5, Activity_Id = 7 }
+            new TimeEntryDto { Id = 10, IssueId = 42, SpentOn = RedmineDates.FormatSpentOn(DateTime.Today), Hours = 1.5, ActivityId = 7 }
         ];
-        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService);
+        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
         try
         {
             UiLanguages.Use("de");
             viewModel.ReloadFavorites();
-            await viewModel.ReloadTodayBookedHoursAsync();
+            await viewModel.TodayEntries.ReloadAsync();
             var row = Assert.Single(viewModel.FavoriteRows);
-            var entry = Assert.Single(viewModel.TodayTimeEntries);
+            var entry = Assert.Single(viewModel.TodayEntries.Entries);
             var date = new DateTime(2026, 3, 4);
             row.SpentOn = date;
             row.Hours = "1,5";
             var hoursEdit = entry.Hours;
 
-            Assert.Equal("1,5 h", viewModel.TodayBookedHoursDisplay);
-            Assert.Equal("1 Eintrag", viewModel.TodayEntriesSummary);
+            Assert.Equal("1,5 h", viewModel.TodayEntries.BookedHoursDisplay);
+            Assert.Equal("1 Eintrag", viewModel.TodayEntries.Summary);
             Assert.Equal("1,5 h", entry.HoursDisplay);
             Assert.Equal("Aktivität #7", entry.ActivityName);
             Assert.Equal("Mittwoch, 04.03.2026", row.SelectedDateLabel);
@@ -328,8 +329,8 @@ public class TimeEntriesViewModelTests
 
             UiLanguages.Use("en");
 
-            Assert.Equal("1.5 h", viewModel.TodayBookedHoursDisplay);
-            Assert.Equal("1 entry", viewModel.TodayEntriesSummary);
+            Assert.Equal("1.5 h", viewModel.TodayEntries.BookedHoursDisplay);
+            Assert.Equal("1 entry", viewModel.TodayEntries.Summary);
             Assert.Equal("1.5 h", entry.HoursDisplay);
             Assert.Equal("Activity #7", entry.ActivityName);
             Assert.Equal("Wednesday, 4 Mar 2026", row.SelectedDateLabel);
@@ -357,7 +358,7 @@ public class TimeEntriesViewModelTests
         });
         var culture = CultureInfo.CurrentCulture;
         var uiCulture = CultureInfo.CurrentUICulture;
-        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService);
+        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
         try
         {
             UiLanguages.Use("en");
@@ -387,7 +388,7 @@ public class TimeEntriesViewModelTests
         });
         var culture = CultureInfo.CurrentCulture;
         var uiCulture = CultureInfo.CurrentUICulture;
-        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService);
+        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
         try
         {
             UiLanguages.Use("de");
@@ -444,19 +445,19 @@ public class TimeEntriesViewModelTests
         });
         context.TimeEntryService.Entries =
         [
-            new TimeEntryDto { Id = 1, Issue_Id = 10, Spent_On = "2026-03-04", Hours = 2 },
+            new TimeEntryDto { Id = 1, IssueId = 10, SpentOn = "2026-03-04", Hours = 2 },
             new TimeEntryDto
             {
                 Id = 2,
-                Issue_Id = 20,
-                Spent_On = "2026-03-04",
+                IssueId = 20,
+                SpentOn = "2026-03-04",
                 Hours = 4,
                 Issue = new TimeEntryIssueDto { Id = 20, Subject = "Beta" }
             },
-            new TimeEntryDto { Id = 3, Issue_Id = 30, Spent_On = "2026-03-07", Hours = 1.5 }
+            new TimeEntryDto { Id = 3, IssueId = 30, SpentOn = "2026-03-07", Hours = 1.5 }
         ];
 
-        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService);
+        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
         var culture = CultureInfo.CurrentCulture;
         var uiCulture = CultureInfo.CurrentUICulture;
         try
@@ -465,39 +466,39 @@ public class TimeEntriesViewModelTests
             viewModel.ReloadFavorites();
             var row = Assert.Single(viewModel.FavoriteRows);
             row.SpentOn = wednesday;
-            await viewModel.BookingWeekTask;
+            await viewModel.Week.LoadTask;
 
             Assert.Equal(new DateTime(2026, 3, 2), context.TimeEntryService.LastWeekFrom);
             Assert.Equal(new DateTime(2026, 3, 8), context.TimeEntryService.LastWeekTo);
-            var wednesdayCell = Assert.Single(viewModel.BookingWeekdays, cell => cell.IsSelected);
+            var wednesdayCell = Assert.Single(viewModel.Week.Weekdays, cell => cell.IsSelected);
             Assert.Equal(wednesday, wednesdayCell.Date);
             Assert.Equal("Mi 6 h", wednesdayCell.Label);
-            Assert.Equal("Mittwoch, 04.03.2026", viewModel.BookingDayTitle);
-            Assert.Equal("6 h", viewModel.BookingDayTotal);
-            Assert.Equal(["#20 · Beta", "#10 · Alpha"], viewModel.BookingDayLines.Select(line => line.TicketLabel));
-            Assert.Equal("Sa 1,5 h", viewModel.BookingWeekendHint);
+            Assert.Equal("Mittwoch, 04.03.2026", viewModel.Week.DayTitle);
+            Assert.Equal("6 h", viewModel.Week.DayTotal);
+            Assert.Equal(["#20 · Beta", "#10 · Alpha"], viewModel.Week.DayLines.Select(line => line.TicketLabel));
+            Assert.Equal("Sa 1,5 h", viewModel.Week.WeekendHint);
 
             var calls = context.TimeEntryService.WeekLoadCalls;
             row.SpentOn = new DateTime(2026, 3, 5);
-            await viewModel.BookingWeekTask;
+            await viewModel.Week.LoadTask;
             Assert.Equal(calls, context.TimeEntryService.WeekLoadCalls);
-            Assert.Equal(new DateTime(2026, 3, 5), Assert.Single(viewModel.BookingWeekdays, cell => cell.IsSelected).Date);
-            Assert.True(viewModel.BookingDayIsEmpty);
+            Assert.Equal(new DateTime(2026, 3, 5), Assert.Single(viewModel.Week.Weekdays, cell => cell.IsSelected).Date);
+            Assert.True(viewModel.Week.DayIsEmpty);
 
-            viewModel.ShowPreviousBookingWeekCommand.Execute(null);
-            await viewModel.BookingWeekTask;
+            viewModel.Week.ShowPreviousCommand.Execute(null);
+            await viewModel.Week.LoadTask;
             Assert.Equal(calls + 1, context.TimeEntryService.WeekLoadCalls);
             Assert.Equal(new DateTime(2026, 2, 26), row.SpentOn);
             Assert.Equal(new DateTime(2026, 2, 23), context.TimeEntryService.LastWeekFrom);
 
             row.SpentOn = new DateTime(2026, 3, 7);
-            await viewModel.BookingWeekTask;
-            Assert.DoesNotContain(viewModel.BookingWeekdays, cell => cell.IsSelected);
-            Assert.Equal("Sa 1,5 h", viewModel.BookingWeekendHint);
+            await viewModel.Week.LoadTask;
+            Assert.DoesNotContain(viewModel.Week.Weekdays, cell => cell.IsSelected);
+            Assert.Equal("Sa 1,5 h", viewModel.Week.WeekendHint);
 
             UiLanguages.Use("en");
-            Assert.Equal("Wed 6 h", viewModel.BookingWeekdays[2].Label);
-            Assert.Equal("Saturday, 7 Mar 2026", viewModel.BookingDayTitle);
+            Assert.Equal("Wed 6 h", viewModel.Week.Weekdays[2].Label);
+            Assert.Equal("Saturday, 7 Mar 2026", viewModel.Week.DayTitle);
         }
         finally
         {
@@ -525,25 +526,25 @@ public class TimeEntriesViewModelTests
         });
         context.TimeEntryService.Entries =
         [
-            new TimeEntryDto { Id = 1, Issue_Id = 10, Spent_On = "2026-03-04", Hours = 2 }
+            new TimeEntryDto { Id = 1, IssueId = 10, SpentOn = "2026-03-04", Hours = 2 }
         ];
 
-        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService);
+        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
         viewModel.ReloadFavorites();
         var first = viewModel.FavoriteRows.Single(row => row.Ticket.Id == 10);
         var second = viewModel.FavoriteRows.Single(row => row.Ticket.Id == 20);
         Assert.Same(first, viewModel.SelectedRow);
         first.SpentOn = wednesday;
-        await viewModel.BookingWeekTask;
+        await viewModel.Week.LoadTask;
         var calls = context.TimeEntryService.WeekLoadCalls;
 
         viewModel.SelectedRow = second;
-        await viewModel.BookingWeekTask;
+        await viewModel.Week.LoadTask;
 
         Assert.Equal(wednesday, second.SpentOn);
         Assert.Equal(wednesday, first.SpentOn);
         Assert.Equal(calls, context.TimeEntryService.WeekLoadCalls);
-        Assert.Equal(wednesday, Assert.Single(viewModel.BookingWeekdays, cell => cell.IsSelected).Date);
+        Assert.Equal(wednesday, Assert.Single(viewModel.Week.Weekdays, cell => cell.IsSelected).Date);
     }
 
     [Fact]
@@ -560,26 +561,26 @@ public class TimeEntriesViewModelTests
         });
         context.TimeEntryService.Entries =
         [
-            new TimeEntryDto { Id = 1, Issue_Id = 10, Spent_On = RedmineDates.FormatSpentOn(today), Hours = 2.5 },
-            new TimeEntryDto { Id = 2, Issue_Id = 30, Spent_On = RedmineDates.FormatSpentOn(today.AddDays(-30)), Hours = 8 }
+            new TimeEntryDto { Id = 1, IssueId = 10, SpentOn = RedmineDates.FormatSpentOn(today), Hours = 2.5 },
+            new TimeEntryDto { Id = 2, IssueId = 30, SpentOn = RedmineDates.FormatSpentOn(today.AddDays(-30)), Hours = 8 }
         ];
 
-        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService);
+        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
         viewModel.ReloadFavorites();
-        await viewModel.BookingWeekTask;
+        await viewModel.Week.LoadTask;
 
-        Assert.Equal(2.5, viewModel.TodayBookedHours);
-        Assert.Single(viewModel.TodayTimeEntries);
+        Assert.Equal(2.5, viewModel.TodayEntries.BookedHours);
+        Assert.Single(viewModel.TodayEntries.Entries);
 
         context.TimeEntryService.Entries =
         [
-            new TimeEntryDto { Id = 3, Issue_Id = 10, Spent_On = "2026-03-04", Hours = 4 }
+            new TimeEntryDto { Id = 3, IssueId = 10, SpentOn = "2026-03-04", Hours = 4 }
         ];
         viewModel.SelectedRow!.SpentOn = new DateTime(2026, 3, 4);
-        await viewModel.BookingWeekTask;
+        await viewModel.Week.LoadTask;
 
-        Assert.Equal(2.5, viewModel.TodayBookedHours);
-        Assert.Equal("4 h", viewModel.BookingDayTotal);
+        Assert.Equal(2.5, viewModel.TodayEntries.BookedHours);
+        Assert.Equal("4 h", viewModel.Week.DayTotal);
     }
 
     [Fact]
@@ -595,21 +596,21 @@ public class TimeEntriesViewModelTests
         });
         context.TimeEntryService.Entries =
         [
-            new TimeEntryDto { Id = 1, Issue_Id = 10, Spent_On = "2026-03-04", Hours = 2 }
+            new TimeEntryDto { Id = 1, IssueId = 10, SpentOn = "2026-03-04", Hours = 2 }
         ];
-        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService);
+        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
         viewModel.ReloadFavorites();
         var row = Assert.Single(viewModel.FavoriteRows);
         row.SpentOn = new DateTime(2026, 3, 4);
-        await viewModel.BookingWeekTask;
-        Assert.Equal("#10 · Alpha", Assert.Single(viewModel.BookingDayLines).TicketLabel);
+        await viewModel.Week.LoadTask;
+        Assert.Equal("#10 · Alpha", Assert.Single(viewModel.Week.DayLines).TicketLabel);
 
         context.TimeEntryService.LoadSuccess = false;
-        viewModel.ShowNextBookingWeekCommand.Execute(null);
-        await viewModel.BookingWeekTask;
+        viewModel.Week.ShowNextCommand.Execute(null);
+        await viewModel.Week.LoadTask;
 
-        Assert.Equal("#10 · Alpha", Assert.Single(viewModel.BookingDayLines).TicketLabel);
-        Assert.Contains("load failed", viewModel.BookingWeekError, StringComparison.Ordinal);
+        Assert.Equal("#10 · Alpha", Assert.Single(viewModel.Week.DayLines).TicketLabel);
+        Assert.Contains("load failed", viewModel.Week.Error, StringComparison.Ordinal);
         Assert.False(row.IsSubmitting);
     }
 
@@ -625,7 +626,7 @@ public class TimeEntriesViewModelTests
             CachedTickets = [new IssueDto { Id = 42, Subject = "Task" }]
         });
         context.TimeEntryService.IncludeCreatedEntryInNextLoad = true;
-        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService);
+        var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
         var culture = CultureInfo.CurrentCulture;
         var uiCulture = CultureInfo.CurrentUICulture;
         try
@@ -636,12 +637,12 @@ public class TimeEntriesViewModelTests
             row.SpentOn = new DateTime(2026, 3, 4);
             row.Hours = "1,5";
             row.SelectedActivity = new TimeEntryActivityDto { Id = 1 };
-            await viewModel.BookingWeekTask;
-            Assert.True(viewModel.BookingDayIsEmpty);
+            await viewModel.Week.LoadTask;
+            Assert.True(viewModel.Week.DayIsEmpty);
 
             await row.CreateTimeEntryCommand.ExecuteAsync(null);
 
-            var line = Assert.Single(viewModel.BookingDayLines);
+            var line = Assert.Single(viewModel.Week.DayLines);
             Assert.Equal("#42 · Task", line.TicketLabel);
             Assert.Equal("1,5 h", line.HoursDisplay);
         }
@@ -661,11 +662,11 @@ public class TimeEntriesViewModelTests
         var iphone = File.ReadAllText(Path.Combine(root, "src/EasyRedmineTool.Mobile/Views/BookView.axaml"));
         var today = File.ReadAllText(Path.Combine(root, "src/EasyRedmineTool.Mobile/Views/TodayView.axaml"));
 
-        Assert.Contains("BookingWeekdays", desktop, StringComparison.Ordinal);
-        Assert.Contains("BookingDayLines", desktop, StringComparison.Ordinal);
+        Assert.Contains("Week.Weekdays", desktop, StringComparison.Ordinal);
+        Assert.Contains("Week.DayLines", desktop, StringComparison.Ordinal);
         Assert.DoesNotContain("BeginEditCommand", desktop, StringComparison.Ordinal);
-        Assert.Contains("BookingDayLines", iphone, StringComparison.Ordinal);
-        Assert.DoesNotContain("BookingWeekdays", iphone, StringComparison.Ordinal);
+        Assert.Contains("Week.DayLines", iphone, StringComparison.Ordinal);
+        Assert.DoesNotContain("Week.Weekdays", iphone, StringComparison.Ordinal);
         Assert.Contains("BeginEditCommand", today, StringComparison.Ordinal);
     }
 
@@ -746,13 +747,12 @@ public class TimeEntriesViewModelTests
 
         public TaskCompletionSource<TimeEntryOperationResult>? PendingCreate { get; set; }
 
-        public List<TimeEntryCreateRequest> CreatedRequests { get; } = [];
+        public List<TimeEntryRequest> CreatedRequests { get; } = [];
 
         public bool LoadSuccess { get; set; } = true;
 
         public override Task<TimeEntryLoadResult> GetMyTimeEntriesAsync(
-            string baseUrl,
-            string apiKey,
+            RedmineConnection connection,
             DateTime from,
             DateTime to,
             CancellationToken cancellationToken = default)
@@ -770,9 +770,8 @@ public class TimeEntriesViewModelTests
         }
 
         public override Task<TimeEntryOperationResult> CreateTimeEntryAsync(
-            string baseUrl,
-            string apiKey,
-            TimeEntryCreateRequest request,
+            RedmineConnection connection,
+            TimeEntryRequest request,
             CancellationToken cancellationToken = default)
         {
             CreatedRequests.Add(request);
@@ -781,8 +780,8 @@ public class TimeEntriesViewModelTests
                 _entries.Add(new TimeEntryDto
                 {
                     Id = 500 + _entries.Count,
-                    Issue_Id = request.IssueId,
-                    Spent_On = request.SpentOn,
+                    IssueId = request.IssueId,
+                    SpentOn = request.SpentOn,
                     Hours = request.Hours
                 });
             }

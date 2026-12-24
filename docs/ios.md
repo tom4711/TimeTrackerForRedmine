@@ -14,6 +14,7 @@ Serienbuchung und die Quartalsauswertung gibt es weiterhin nur in der Desktop-Ap
 |---|---|---|
 | `src/EasyRedmineTool.Core` | API-Client, Services, ViewModels (gemeinsam mit Desktop) | jedem OS |
 | `src/EasyRedmineTool.Mobile` | Avalonia-Oberfläche fürs Handy (Tab-Leiste, Buchungsformular) | jedem OS, läuft in CI |
+| `src/EasyRedmineTool.UI` | Mit dem Desktop geteilte Farben, Styles, Konverter und Ansichten | jedem OS, läuft in CI |
 | `src/EasyRedmineTool.iOS` | iOS-Einstieg, Keychain, Links öffnen, App-Icon | nur macOS mit Xcode, eigener CI-Job |
 | `tests/EasyRedmineTool.Mobile.Tests` | Headless-Tests der Handy-Oberfläche | jedem OS |
 
@@ -25,7 +26,9 @@ oder Upload. So fallen Updates von Avalonia.iOS oder dem iOS-Workload sofort auf
 Einstellungsdatei. Er wird nicht über iCloud synchronisiert und nicht auf ein neues Gerät übertragen; dort fragt die App
 ihn einmal neu ab, Wochenziel und Standard-Aktivität bleiben erhalten.
 
-**Hinweis:** iOS erlaubt standardmäßig nur `https://`-Adressen (App Transport Security).
+**Netzwerk:** Die App nutzt auf dem iPhone denselben `SocketsHttpHandler` von .NET wie am Desktop (`AddEasyRedmineToolCore`),
+nicht den nativen `NSUrlSessionHandler`. App Transport Security gilt nur für die nativen Schnittstellen und erzwingt hier deshalb
+kein `https://`. Eine Adresse mit `http://` würde den API-Schlüssel unverschlüsselt übertragen, also immer `https://` verwenden.
 
 ## Voraussetzungen
 

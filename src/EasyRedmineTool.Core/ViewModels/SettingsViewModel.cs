@@ -8,6 +8,7 @@ using EasyRedmineTool.Core.Configuration;
 using EasyRedmineTool.Core.Diagnostics;
 using EasyRedmineTool.Core.Localization;
 using EasyRedmineTool.Core.Models;
+using EasyRedmineTool.Core.Services;
 using EasyRedmineTool.Core.Services.Interfaces;
 
 using System.Collections.ObjectModel;
@@ -17,8 +18,8 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
     private readonly IConnectionTestService _connectionTestService;
     private readonly IAppSettingsService _appSettingsService;
     private readonly ITimeEntryService? _timeEntryService;
-    private CancellationTokenSource? _connectionTestCts;
-    private CancellationTokenSource? _activityOptionsCts;
+    private readonly LatestOperation _connectionTest;
+    private readonly LatestOperation _activityOptions;
     private bool _isApplyingWorkPreferences;
     private string _savedBaseUrl = string.Empty;
     private string _savedApiKey = string.Empty;
@@ -59,17 +60,14 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
     private decimal? weeklyTargetHours = (decimal)WorkTargets.DefaultWeeklyTargetHours;
 
     [ObservableProperty]
-    private string? selectedDefaultActivity;
+    private ActivityOption? selectedDefaultActivity;
 
     /// <summary>null = not tested yet, true = last test succeeded, false = last test failed.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasConnectionState), nameof(IsConnectionOk), nameof(IsConnectionFailed), nameof(ConnectionStateLabel))]
     private bool? connectionState;
 
-    /// <summary>Stable in-memory marker for "no default activity"; never persisted. The UI shows <see cref="TextKeys.SettingsFirstActivity"/> for it.</summary>
-    public const string FirstAvailableActivityOption = "Erste verf\u00fcgbare";
-
-    public ObservableCollection<string> DefaultActivityOptions { get; } = [FirstAvailableActivityOption];
+    public ObservableCollection<ActivityOption> DefaultActivityOptions { get; } = [new(name: null)];
 
     public bool HasConnectionState => ConnectionState.HasValue;
 
@@ -86,7 +84,7 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
         {
             if (!IsDemoActive) return false;
             var parked = _appSettingsService.Load();
-            return !string.IsNullOrWhiteSpace(parked.SuspendedBaseUrl) || !string.IsNullOrEmpty(parked.SuspendedApiKey);
+            return parked.ParkedConnection is not null;
         }
     }
 
@@ -104,7 +102,7 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
     };
 
     public string DailyTargetHint =>
-        UiText.Instance.Get(TextKeys.SettingsDailyHint, WorkTargets.FormatHours(WorkTargets.DailyTargetHours((double)(WeeklyTargetHours ?? 0))));
+        UiText.Instance.Get(TextKeys.SettingsDailyHint, UiFormats.Hours(WorkTargets.DailyTargetHours((double)(WeeklyTargetHours ?? 0))));
 
     public event EventHandler? SettingsSaved;
 
@@ -138,6 +136,9 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
         _connectionTestService = connectionTestService;
         _appSettingsService = appSettingsService;
         _timeEntryService = timeEntryService;
+        // The test is about the typed connection, not the one in use.
+        _connectionTest = new(busyChanged: busy => IsBusy = busy);
+        _activityOptions = new(appSettingsService.Connection);
 
         var settings = _appSettingsService.Load();
         _isInitializing = true;
@@ -167,25 +168,24 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
         SetSaveStatus(_saveStatusKind);
         SetConnectionStatus(_connectionStatusKind);
 
-        var selected = SelectedDefaultActivity;
-        var others = DefaultActivityOptions.Where(o => o != FirstAvailableActivityOption).ToList();
-
-        _isApplyingWorkPreferences = true;
-        try
+        foreach (var option in DefaultActivityOptions)
         {
-            DefaultActivityOptions.Clear();
-            DefaultActivityOptions.Add(FirstAvailableActivityOption);
-            foreach (var option in others)
-            {
-                DefaultActivityOptions.Add(option);
-            }
+            option.RefreshLabel();
+        }
+    }
 
-            SelectedDefaultActivity = selected;
-        }
-        finally
+    /// <summary>The choice for this activity, added when it is new; no name stands for the first available one.</summary>
+    private ActivityOption GetActivityOption(string? name)
+    {
+        name = string.IsNullOrWhiteSpace(name) ? null : name;
+        var option = DefaultActivityOptions.FirstOrDefault(option => option.Name == name);
+        if (option is null)
         {
-            _isApplyingWorkPreferences = false;
+            option = new ActivityOption(name);
+            DefaultActivityOptions.Add(option);
         }
+
+        return option;
     }
 
     [ObservableProperty]
@@ -223,13 +223,7 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
         try
         {
             WeeklyTargetHours = (decimal)WorkTargets.NormalizeWeeklyTargetHours(settings.WeeklyTargetHours);
-            var activity = settings.DefaultActivityName;
-            if (!string.IsNullOrWhiteSpace(activity) && !DefaultActivityOptions.Contains(activity))
-            {
-                DefaultActivityOptions.Add(activity);
-            }
-
-            SelectedDefaultActivity = string.IsNullOrWhiteSpace(activity) ? FirstAvailableActivityOption : activity;
+            SelectedDefaultActivity = GetActivityOption(settings.DefaultActivityName);
         }
         finally
         {
@@ -251,19 +245,18 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        _appSettingsService.Update(settings => settings.WeeklyTargetHours = normalized);
+        _appSettingsService.Update(settings => settings with { WeeklyTargetHours = normalized });
         WorkPreferencesChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    partial void OnSelectedDefaultActivityChanged(string? value)
+    partial void OnSelectedDefaultActivityChanged(ActivityOption? value)
     {
         if (_isApplyingWorkPreferences || _isInitializing || value is null)
         {
             return;
         }
 
-        var stored = value == FirstAvailableActivityOption ? null : value;
-        _appSettingsService.Update(settings => settings.DefaultActivityName = stored);
+        _appSettingsService.Update(settings => settings with { DefaultActivityName = value.Name });
         WorkPreferencesChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -280,14 +273,11 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        _activityOptionsCts?.Cancel();
-        _activityOptionsCts?.Dispose();
-        var cts = new CancellationTokenSource();
-        _activityOptionsCts = cts;
+        using var operation = _activityOptions.Start();
         try
         {
-            var activities = await _timeEntryService.GetActivitiesAsync(settings.BaseUrl, settings.ApiKey, cancellationToken: cts.Token);
-            if (cts.IsCancellationRequested)
+            var activities = await _timeEntryService.GetActivitiesAsync(settings.GetConnection(), cancellationToken: operation.Token);
+            if (!operation.IsCurrent)
             {
                 return;
             }
@@ -298,10 +288,7 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
                 var selected = SelectedDefaultActivity;
                 foreach (var name in activities.Select(a => a.Name).Where(n => !string.IsNullOrWhiteSpace(n)).Distinct().OrderBy(n => n))
                 {
-                    if (!DefaultActivityOptions.Contains(name))
-                    {
-                        DefaultActivityOptions.Add(name);
-                    }
+                    GetActivityOption(name);
                 }
 
                 SelectedDefaultActivity = selected;
@@ -311,7 +298,7 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
                 _isApplyingWorkPreferences = false;
             }
         }
-        catch (OperationCanceledException)
+        catch (Exception) when (!operation.IsCurrent)
         {
             // Superseded by a newer load.
         }
@@ -332,9 +319,9 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
         HasUnsavedChanges = BaseUrl != _savedBaseUrl || ApiKey != _savedApiKey;
         SetSaveStatus(HasUnsavedChanges ? SaveStatusKind.Unsaved : SaveStatusKind.Saved);
 
-        if (_connectionTestCts is not null)
+        if (_connectionTest.IsRunning)
         {
-            CancelConnectionTest();
+            _connectionTest.Cancel();
             SetConnectionStatus(ConnectionStatusKind.InputChangedRetest);
         }
         else if (_lastTestedBaseUrl is not null)
@@ -353,7 +340,7 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
             SaveStatusKind.Unsaved => UiText.Instance[TextKeys.SettingsUnsaved],
             SaveStatusKind.SaveFailed => UiText.Instance[TextKeys.SettingsSaveFailed],
             SaveStatusKind.AddressInvalid => UiText.Instance[TextKeys.ConnectionAddressInvalid],
-            SaveStatusKind.Persistence => _appSettingsService.LastPersistenceError ?? SavedStateMessage(),
+            SaveStatusKind.Persistence => _appSettingsService.LastPersistenceError?.Render() ?? SavedStateMessage(),
             _ => SavedStateMessage()
         };
     }
@@ -367,17 +354,10 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
             ConnectionStatusKind.InputChangedRetest => UiText.Instance[TextKeys.SettingsInputChangedRetest],
             ConnectionStatusKind.Stale => UiText.Instance[TextKeys.SettingsResultStale],
             ConnectionStatusKind.StaleDuringTest => UiText.Instance[TextKeys.SettingsResultStaleDuringTest],
-            ConnectionStatusKind.Result => RenderTestResult(_lastTestResult),
+            ConnectionStatusKind.Result => _lastTestResult?.Message.Render() ?? string.Empty,
             _ => string.Empty
         };
     }
-
-    private static string RenderTestResult(ConnectionTestResult? result) =>
-        result is null
-            ? string.Empty
-            : result.MessageKey is { } key
-                ? UiText.Instance.Get(key, result.MessageArgs)
-                : result.Message;
 
     // Nothing has been saved yet on a fresh install, so don't claim otherwise.
     private string SavedStateMessage() =>
@@ -410,10 +390,10 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
         var savedKey = ApiKey;
         try
         {
-            _appSettingsService.Update(settings =>
+            _appSettingsService.Update(settings => settings with
             {
-                settings.BaseUrl = savedUrl;
-                settings.ApiKey = savedKey;
+                BaseUrl = savedUrl,
+                ApiKey = savedKey
             });
             // The active in-memory identity changes immediately, even if disk persistence later fails.
             SettingsSaved?.Invoke(this, EventArgs.Empty);
@@ -453,14 +433,10 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private async Task RestorePreviousConnectionAsync()
     {
-        var parked = _appSettingsService.Load();
-        if (string.IsNullOrWhiteSpace(parked.SuspendedBaseUrl) && string.IsNullOrEmpty(parked.SuspendedApiKey))
-        {
-            return;
-        }
+        if (_appSettingsService.Load().ParkedConnection is not { } parked) return;
 
-        BaseUrl = parked.SuspendedBaseUrl;
-        ApiKey = parked.SuspendedApiKey;
+        BaseUrl = parked.BaseUrl;
+        ApiKey = parked.ApiKey;
         if (!await PersistConnectionAsync()) return;
         await TestConnectionAsync();
     }
@@ -471,28 +447,22 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private async Task TestConnectionAsync()
     {
-        CancelConnectionTest();
+        _connectionTest.Cancel();
         // The test itself explains an address that cannot be completed.
         TryCompleteAddress();
-        var testCts = BeginConnectionTest();
-        var cancellationToken = testCts.Token;
+        using var operation = _connectionTest.Start();
         var testedBaseUrl = BaseUrl;
         var testedApiKey = ApiKey;
 
         try
         {
-            IsBusy = true;
             SetConnectionStatus(ConnectionStatusKind.Testing);
 
             var result = await _connectionTestService.TestConnectionAsync(
-                new ConnectionTestRequest
-                {
-                    BaseUrl = BaseUrl,
-                    ApiKey = ApiKey
-                },
-                cancellationToken);
+                new RedmineConnection(BaseUrl, ApiKey),
+                operation.Token);
 
-            if (cancellationToken.IsCancellationRequested)
+            if (!operation.IsCurrent)
             {
                 return;
             }
@@ -509,52 +479,16 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
             SetConnectionStatus(ConnectionStatusKind.Result);
             ConnectionState = result.Success;
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (!operation.IsCurrent)
         {
             // A newer connection test superseded this request.
         }
-        finally
-        {
-            CompleteConnectionTest(testCts);
-        }
-    }
-
-    private void CancelConnectionTest()
-    {
-        var testCts = _connectionTestCts;
-        _connectionTestCts = null;
-        if (testCts is not null)
-        {
-            IsBusy = false;
-            testCts.Cancel();
-            testCts.Dispose();
-        }
-    }
-
-    private CancellationTokenSource BeginConnectionTest()
-    {
-        var testCts = new CancellationTokenSource();
-        _connectionTestCts = testCts;
-        return testCts;
-    }
-
-    private void CompleteConnectionTest(CancellationTokenSource testCts)
-    {
-        if (_connectionTestCts != testCts)
-        {
-            return;
-        }
-
-        IsBusy = false;
-        _connectionTestCts = null;
     }
 
     public void Dispose()
     {
-        CancelConnectionTest();
-        _activityOptionsCts?.Cancel();
-        _activityOptionsCts?.Dispose();
-        _activityOptionsCts = null;
+        _connectionTest.Dispose();
+        _activityOptions.Dispose();
         IsApiKeyVisible = false;
         GC.SuppressFinalize(this);
     }

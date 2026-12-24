@@ -9,23 +9,25 @@ using EasyRedmineTool.Core.Diagnostics;
 using EasyRedmineTool.Core.Localization;
 using EasyRedmineTool.Core.Models.TimeEntries;
 using EasyRedmineTool.Core.Models.Tickets;
+using EasyRedmineTool.Core.Services;
 using EasyRedmineTool.Core.Services.Interfaces;
 
-using System.Collections.ObjectModel;
 using System.Globalization;
 
-public partial class TodayTimeEntryRowViewModel : ViewModelBase
+#pragma warning disable CA1001 // A load ends with the form or the connection, so nothing outlives the row.
+public partial class TodayTimeEntryRowViewModel : BookingFormViewModel
+#pragma warning restore CA1001
 {
-    private readonly TimeEntriesViewModel _parent;
+    private readonly IBookingPage _page;
+    private readonly ITodayEntries _today;
     private readonly IAppSettingsService _appSettingsService;
     private readonly ITimeEntryService _timeEntryService;
     private TimeEntryDto _entry;
     private bool _isDeleted;
     private bool _awaitsServerState;
-    private long _editSession;
-    private readonly string _connectionIdentity;
-    private readonly int _connectionVersion;
-    private bool IsCurrentConnection => _connectionVersion == _parent.ConnectionVersion && _connectionIdentity == _parent.CurrentConnectionIdentity();
+    private readonly LatestOperation _formLoad;
+    private readonly CancellationToken _connection;
+    private bool IsCurrentConnection => !_connection.IsCancellationRequested;
 
     // The warning is kept as state and rendered on read, so it follows the active language.
     private LocalizedMessage _warning;
@@ -46,9 +48,6 @@ public partial class TodayTimeEntryRowViewModel : ViewModelBase
     private string comments = string.Empty;
 
     [ObservableProperty]
-    private TimeEntryActivityDto? selectedActivity;
-
-    [ObservableProperty]
     private bool isEditing;
 
     [ObservableProperty]
@@ -58,20 +57,21 @@ public partial class TodayTimeEntryRowViewModel : ViewModelBase
     private bool isBusy;
 
     public TodayTimeEntryRowViewModel(
-        TimeEntriesViewModel parent,
+        IBookingPage page,
+        ITodayEntries today,
         TimeEntryDto entry,
         IssueDto? cachedTicket,
         IAppSettingsService appSettingsService,
-        ITimeEntryService timeEntryService)
+        ITimeEntryService timeEntryService) : base(appSettingsService, timeEntryService)
     {
-        _parent = parent;
+        _page = page;
+        _today = today;
         _entry = entry;
         CachedTicket = cachedTicket;
         _appSettingsService = appSettingsService;
         _timeEntryService = timeEntryService;
-        _connectionVersion = parent.ConnectionVersion;
-        var settings = appSettingsService.Load();
-        _connectionIdentity = ConnectionIdentity.Get(settings.BaseUrl, settings.ApiKey);
+        _connection = appSettingsService.Connection.Token;
+        _formLoad = new(appSettingsService.Connection);
 
         Hours = entry.Hours.ToString("0.##", CultureInfo.InvariantCulture);
         Comments = entry.Comments;
@@ -101,12 +101,6 @@ public partial class TodayTimeEntryRowViewModel : ViewModelBase
 
     public IssueDto? CachedTicket { get; private set; }
 
-    public ObservableCollection<TimeEntryActivityDto> Activities { get; } = [];
-
-    public ObservableCollection<TimeEntryCustomFieldRowViewModel> CustomFields { get; } = [];
-
-    public bool HasCustomFields => CustomFields.Count > 0;
-
     public string TicketLabel
     {
         get
@@ -126,32 +120,30 @@ public partial class TodayTimeEntryRowViewModel : ViewModelBase
     public string HoursDisplay => UiFormats.Hours(_entry.Hours);
 
     public string ActivityName =>
-        _entry.Activity?.Name ?? UiText.Instance.Get(TextKeys.BookingActivityFallback, _entry.Activity_Id);
+        _entry.Activity?.Name ?? UiText.Instance.Get(TextKeys.BookingActivityFallback, _entry.ActivityId);
 
     public string CommentsDisplay =>
         string.IsNullOrWhiteSpace(_entry.Comments) ? "—" : _entry.Comments;
 
     partial void OnIsEditingChanged(bool value)
     {
-        var editSession = ++_editSession;
         if (value)
         {
             Hours = _entry.Hours.ToString("0.##", CultureInfo.InvariantCulture);
             Comments = _entry.Comments;
-            LoadEditFormDataAsync(editSession).Forget();
+            LoadEditFormAsync().Forget();
         }
         else
         {
             IsDeleteConfirmationVisible = false;
-            CustomFields.Clear();
-            OnPropertyChanged(nameof(HasCustomFields));
+            _formLoad.Cancel();
+            ClearCustomFields();
         }
     }
 
     [RelayCommand]
     private void BeginEdit()
     {
-        _parent.EnsureTodayOverviewExpanded();
         IsDeleteConfirmationVisible = false;
         IsEditing = true;
     }
@@ -165,7 +157,6 @@ public partial class TodayTimeEntryRowViewModel : ViewModelBase
     [RelayCommand]
     private void RequestDelete()
     {
-        _parent.EnsureTodayOverviewExpanded();
         IsEditing = false;
         IsDeleteConfirmationVisible = true;
     }
@@ -187,77 +178,75 @@ public partial class TodayTimeEntryRowViewModel : ViewModelBase
 
         if (!TimeEntryHours.TryParsePositive(Hours, out var parsedHours))
         {
-            _parent.SetStatus(LocalizedMessage.FromKey(TextKeys.BookingEntryHoursInvalid, EntryId));
+            _page.SetStatus(LocalizedMessage.FromKey(TextKeys.BookingEntryHoursInvalid, EntryId));
             return;
         }
 
         if (SelectedActivity is null)
         {
-            _parent.SetStatus(LocalizedMessage.FromKey(TextKeys.BookingEntryActivityMissing, EntryId));
+            _page.SetStatus(LocalizedMessage.FromKey(TextKeys.BookingEntryActivityMissing, EntryId));
             return;
         }
 
         var customFieldError = TimeEntryCustomFieldSupport.Validate(CustomFields);
         if (customFieldError is not null)
         {
-            _parent.SetStatus(LocalizedMessage.FromKey(TextKeys.BookingEntryError, EntryId, customFieldError.Value));
+            _page.SetStatus(LocalizedMessage.FromKey(TextKeys.BookingEntryError, EntryId, customFieldError.Value));
             return;
         }
 
         var settings = _appSettingsService.Load();
         if (string.IsNullOrWhiteSpace(settings.ApiKey))
         {
-            _parent.SetStatus(LocalizedMessage.FromKey(TextKeys.BookingApiKeyMissing));
+            _page.SetStatus(LocalizedMessage.FromKey(TextKeys.BookingApiKeyMissing));
             return;
         }
 
         var submittedComments = Comments;
         var submittedActivity = SelectedActivity;
-        var submittedFields = CustomFields.Select(field => new TimeEntryCustomFieldRowViewModel(
-            field.Id, field.Name, field.IsRequired, field.HasPossibleValues, field.PossibleValues.ToList(), field.Value)).ToList();
+        var submittedFields = TimeEntryCustomFieldSupport.Capture(CustomFields);
         try
         {
             IsBusy = true;
-            _parent.SetStatus(LocalizedMessage.FromKey(TextKeys.BookingEntryUpdating, EntryId));
+            _page.SetStatus(LocalizedMessage.FromKey(TextKeys.BookingEntryUpdating, EntryId));
 
             var result = await _timeEntryService.UpdateTimeEntryAsync(
-                settings.BaseUrl,
-                settings.ApiKey,
+                settings.GetConnection(),
                 EntryId,
-                new TimeEntryUpdateRequest
+                new TimeEntryRequest
                 {
                     IssueId = IssueId,
                     Hours = parsedHours,
-                    SpentOn = _entry.Spent_On,
+                    SpentOn = _entry.SpentOn,
                     ActivityId = submittedActivity.Id,
                     Comments = submittedComments,
-                    CustomFields = TimeEntryCustomFieldSupport.BuildValues(submittedFields).ToList()
+                    CustomFields = TimeEntryCustomFields.ToRequest(submittedFields).ToList()
                 });
 
             if (!IsCurrentConnection || _isDeleted) return;
-            _parent.SetStatus(result.Localized);
+            _page.SetStatus(result.Localized);
             if (result.Success)
             {
                 _entry.Hours = parsedHours;
                 _entry.Comments = submittedComments;
                 _entry.Activity = submittedActivity;
-                _entry.Activity_Id = submittedActivity.Id;
-                _entry.Custom_Fields = submittedFields.Select(field => new TimeEntryCustomFieldValueDto
+                _entry.ActivityId = submittedActivity.Id;
+                _entry.CustomFields = submittedFields.Select(field => new TimeEntryCustomFieldValueDto
                 {
-                    Id = field.Id, Name = field.Name, Value = field.Value.Trim()
+                    Id = field.Id, Name = field.Name, Value = field.Value
                 }).ToList();
                 NotifyCommittedValues();
                 IsEditing = false;
                 try
                 {
-                    TimeEntryCustomFieldSupport.SaveDefaults(_appSettingsService, submittedFields);
+                    TimeEntryCustomFields.SaveDefaults(_appSettingsService, submittedFields);
                     await _appSettingsService.FlushAsync();
                 }
                 catch (Exception ex)
                 {
                     ErrorLog.Report(ex);
                     SetWarning(LocalizedMessage.FromKey(TextKeys.BookingEntryDefaultsWarning));
-                    if (IsCurrentConnection) _parent.SetWarningMessage(_warning);
+                    if (IsCurrentConnection) _page.SetWarning(_warning);
                 }
                 if (IsCurrentConnection) await RefreshAfterCommitAsync();
             }
@@ -284,27 +273,26 @@ public partial class TodayTimeEntryRowViewModel : ViewModelBase
         var settings = _appSettingsService.Load();
         if (string.IsNullOrWhiteSpace(settings.ApiKey))
         {
-            _parent.SetStatus(LocalizedMessage.FromKey(TextKeys.BookingApiKeyMissing));
+            _page.SetStatus(LocalizedMessage.FromKey(TextKeys.BookingApiKeyMissing));
             return;
         }
 
         try
         {
             IsBusy = true;
-            _parent.SetStatus(LocalizedMessage.FromKey(TextKeys.BookingEntryDeleting, EntryId));
+            _page.SetStatus(LocalizedMessage.FromKey(TextKeys.BookingEntryDeleting, EntryId));
 
             var result = await _timeEntryService.DeleteTimeEntryAsync(
-                settings.BaseUrl,
-                settings.ApiKey,
+                settings.GetConnection(),
                 EntryId);
 
             if (!IsCurrentConnection || _isDeleted) return;
-            _parent.SetStatus(result.Localized);
+            _page.SetStatus(result.Localized);
             if (result.Success)
             {
                 IsDeleteConfirmationVisible = false;
                 _isDeleted = true;
-                _parent.RemoveCommittedEntry(this);
+                _today.Remove(this);
                 await RefreshAfterCommitAsync();
             }
             else if (result.Outcome == TimeEntryOutcome.Unknown)
@@ -326,7 +314,7 @@ public partial class TodayTimeEntryRowViewModel : ViewModelBase
         _awaitsServerState = true;
         try
         {
-            await _parent.RefreshAfterUnknownOutcomeAsync();
+            await _page.RefreshAfterUnknownOutcomeAsync();
         }
         finally
         {
@@ -336,10 +324,10 @@ public partial class TodayTimeEntryRowViewModel : ViewModelBase
 
     private async Task RefreshAfterCommitAsync()
     {
-        var commitMessage = _parent.Status;
+        var commitMessage = _page.Status;
         try
         {
-            if (await _parent.RefreshTodayCoreAsync()) return;
+            if (await _today.RefreshAsync()) return;
         }
         catch (Exception ex)
         {
@@ -347,68 +335,32 @@ public partial class TodayTimeEntryRowViewModel : ViewModelBase
         }
         if (IsCurrentConnection)
         {
-            _parent.SetStatus(commitMessage);
+            _page.SetStatus(commitMessage);
             SetWarning(LocalizedMessage.FromKey(TextKeys.BookingEntryOverviewWarning));
-            _parent.SetWarningMessage(_warning);
+            _page.SetWarning(_warning);
         }
     }
 
-    private async Task LoadEditFormDataAsync(long editSession)
+    private async Task LoadEditFormAsync()
     {
-        try { await LoadEditFormCoreAsync(editSession); }
+        using var operation = _formLoad.Start();
+        try
+        {
+            await LoadFormAsync(IssueId, CachedTicket?.Project?.Id, operation.Token, _entry.CustomFields);
+        }
+        catch (Exception) when (!operation.IsCurrent)
+        {
+            // The form was closed or opened again.
+        }
         catch (Exception ex)
         {
             ErrorLog.Report(ex);
-            if (IsCurrentEditSession(editSession)) SetWarning(LocalizedMessage.FromKey(TextKeys.BookingEntryFormLoadFailed));
+            SetWarning(LocalizedMessage.FromKey(TextKeys.BookingEntryFormLoadFailed));
         }
     }
 
-    private async Task LoadEditFormCoreAsync(long editSession)
-    {
-        var settings = _appSettingsService.Load();
-        if (string.IsNullOrWhiteSpace(settings.ApiKey))
-        {
-            return;
-        }
-
-        var projectId = CachedTicket?.Project?.Id;
-
-        var loadedActivities = await _timeEntryService.GetActivitiesAsync(
-            settings.BaseUrl,
-            settings.ApiKey,
-            IssueId,
-            projectId);
-
-        if (!IsCurrentEditSession(editSession)) return;
-        Activities.Clear();
-        foreach (var activity in loadedActivities.OrderBy(activity => activity.Name))
-        {
-            Activities.Add(activity);
-        }
-
-        SelectedActivity = Activities.FirstOrDefault(activity => activity.Id == _entry.Activity_Id)
-            ?? Activities.FirstOrDefault(activity => activity.Id == _entry.Activity?.Id)
-            ?? Activities.FirstOrDefault();
-
-        var recentValues = await _timeEntryService.GetRecentCustomFieldValuesAsync(
-            settings.BaseUrl,
-            settings.ApiKey,
-            IssueId,
-            projectId);
-
-        if (!IsCurrentEditSession(editSession)) return;
-        CustomFields.Clear();
-        foreach (var row in TimeEntryCustomFieldSupport.CreateRows(
-                     recentValues,
-                     settings,
-                     _entry.Custom_Fields))
-        {
-            CustomFields.Add(row);
-        }
-
-        OnPropertyChanged(nameof(HasCustomFields));
-    }
-
-    private bool IsCurrentEditSession(long editSession) =>
-        editSession == _editSession && IsCurrentConnection && IsEditing;
+    protected override TimeEntryActivityDto? PickActivity(AppSettings current) =>
+        Activities.FirstOrDefault(activity => activity.Id == _entry.ActivityId)
+        ?? Activities.FirstOrDefault(activity => activity.Id == _entry.Activity?.Id)
+        ?? Activities.FirstOrDefault();
 }

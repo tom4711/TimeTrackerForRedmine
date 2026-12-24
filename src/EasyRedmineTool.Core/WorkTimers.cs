@@ -17,55 +17,49 @@ public static class WorkTimers
     }
 
     /// <summary>Starts or resumes the timer of a ticket and pauses every other one.</summary>
-    public static void Start(List<WorkTimerState> timers, IssueDto ticket, DateTime nowUtc)
+    public static IReadOnlyList<WorkTimerState> Start(IReadOnlyList<WorkTimerState> timers, IssueDto ticket, DateTime nowUtc)
     {
-        foreach (var other in timers.Where(timer => timer.IssueId != ticket.Id)) Pause(other, nowUtc);
-
-        var own = timers.FirstOrDefault(timer => timer.IssueId == ticket.Id);
-        if (own is null)
-        {
-            own = new WorkTimerState
+        var known = timers.Any(timer => timer.IssueId == ticket.Id)
+            ? timers
+            : timers.Append(new WorkTimerState
             {
                 IssueId = ticket.Id, Subject = ticket.Subject,
                 ProjectId = ticket.Project?.Id, ProjectName = ticket.Project?.Name
-            };
-            timers.Add(own);
-        }
-
-        own.RunningSinceUtc ??= nowUtc;
-        own.AppClosedUtc = null;
+            });
+        return
+        [
+            .. known.Select(timer => timer.IssueId == ticket.Id
+                ? timer with { RunningSinceUtc = timer.RunningSinceUtc ?? nowUtc, AppClosedUtc = null }
+                : Pause(timer, nowUtc))
+        ];
     }
 
-    public static void Pause(List<WorkTimerState> timers, int issueId, DateTime nowUtc)
-    {
-        if (timers.FirstOrDefault(timer => timer.IssueId == issueId) is { } timer) Pause(timer, nowUtc);
-    }
+    public static IReadOnlyList<WorkTimerState> Pause(IReadOnlyList<WorkTimerState> timers, int issueId, DateTime nowUtc) =>
+        [.. timers.Select(timer => timer.IssueId == issueId ? Pause(timer, nowUtc) : timer)];
 
-    public static void MarkClosed(List<WorkTimerState> timers, DateTime nowUtc)
-    {
-        foreach (var timer in timers.Where(timer => timer.RunningSinceUtc.HasValue)) timer.AppClosedUtc = nowUtc;
-    }
+    public static IReadOnlyList<WorkTimerState> MarkClosed(IReadOnlyList<WorkTimerState> timers, DateTime nowUtc) =>
+        [.. timers.Select(timer => timer.RunningSinceUtc.HasValue ? timer with { AppClosedUtc = nowUtc } : timer)];
 
-    public static void ClearClosed(List<WorkTimerState> timers)
-    {
-        foreach (var timer in timers) timer.AppClosedUtc = null;
-    }
+    public static IReadOnlyList<WorkTimerState> ClearClosed(IReadOnlyList<WorkTimerState> timers) =>
+        [.. timers.Select(timer => timer with { AppClosedUtc = null })];
 
-    public static void Discard(List<WorkTimerState> timers, int issueId) =>
-        timers.RemoveAll(timer => timer.IssueId == issueId);
+    public static IReadOnlyList<WorkTimerState> Discard(IReadOnlyList<WorkTimerState> timers, int issueId) =>
+        [.. timers.Where(timer => timer.IssueId != issueId)];
 
     /// <summary>
     /// Takes booked time off a timer. A paused timer with nothing left is removed; time measured after
     /// the hours were taken over stays.
     /// </summary>
-    public static void Consume(List<WorkTimerState> timers, int issueId, TimeSpan booked, DateTime nowUtc)
-    {
-        if (timers.FirstOrDefault(timer => timer.IssueId == issueId) is not { } timer) return;
-        var remaining = Elapsed(timer, nowUtc) - booked;
-        timer.AccumulatedSeconds = Math.Max(0, remaining.TotalSeconds);
-        if (timer.RunningSinceUtc is not null) timer.RunningSinceUtc = nowUtc;
-        else if (timer.AccumulatedSeconds < 1) timers.Remove(timer);
-    }
+    public static IReadOnlyList<WorkTimerState> Consume(IReadOnlyList<WorkTimerState> timers, int issueId, TimeSpan booked, DateTime nowUtc) =>
+    [
+        .. timers
+            .Select(timer => timer.IssueId != issueId ? timer : timer with
+            {
+                AccumulatedSeconds = Math.Max(0, (Elapsed(timer, nowUtc) - booked).TotalSeconds),
+                RunningSinceUtc = timer.RunningSinceUtc is null ? null : nowUtc
+            })
+            .Where(timer => timer.IssueId != issueId || timer.RunningSinceUtc is not null || timer.AccumulatedSeconds >= 1)
+    ];
 
     /// <summary>Hours to book for a measured time, rounded to two decimals and never zero.</summary>
     public static double ToHours(TimeSpan elapsed) =>
@@ -74,11 +68,7 @@ public static class WorkTimers
     public static string Format(TimeSpan elapsed) => string.Create(CultureInfo.InvariantCulture,
         $"{(int)elapsed.TotalHours}:{elapsed.Minutes:D2}:{elapsed.Seconds:D2}");
 
-    private static void Pause(WorkTimerState timer, DateTime nowUtc)
-    {
-        if (timer.RunningSinceUtc is null) return;
-        timer.AccumulatedSeconds = Elapsed(timer, nowUtc).TotalSeconds;
-        timer.RunningSinceUtc = null;
-        timer.AppClosedUtc = null;
-    }
+    private static WorkTimerState Pause(WorkTimerState timer, DateTime nowUtc) => timer.RunningSinceUtc is null
+        ? timer
+        : timer with { AccumulatedSeconds = Elapsed(timer, nowUtc).TotalSeconds, RunningSinceUtc = null, AppClosedUtc = null };
 }

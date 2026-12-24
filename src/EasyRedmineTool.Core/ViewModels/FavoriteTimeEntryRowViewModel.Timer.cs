@@ -14,12 +14,12 @@ public partial class FavoriteTimeEntryRowViewModel
     [ObservableProperty]
     private bool isTimerDiscardConfirmationVisible;
 
-    public bool HasTimer => _parent.TimerFor(Ticket.Id) is not null;
-    public bool IsTimerRunning => _parent.TimerFor(Ticket.Id)?.RunningSinceUtc is not null;
+    public bool HasTimer => _timers.ElapsedFor(Ticket.Id) is not null;
+    public bool IsTimerRunning => _timers.IsRunning(Ticket.Id);
     public bool IsTimerPaused => HasTimer && !IsTimerRunning;
 
-    public string TimerElapsedText => _parent.TimerFor(Ticket.Id) is { } timer
-        ? WorkTimers.Format(WorkTimers.Elapsed(timer, _parent.UtcNow))
+    public string TimerElapsedText => _timers.ElapsedFor(Ticket.Id) is { } elapsed
+        ? WorkTimers.Format(elapsed)
         : string.Empty;
 
     internal void NotifyElapsed() => OnPropertyChanged(nameof(TimerElapsedText));
@@ -41,13 +41,13 @@ public partial class FavoriteTimeEntryRowViewModel
     [RelayCommand]
     private void StartTimer()
     {
-        if (IsCurrentConnection) _parent.ChangeTimers((timers, now) => WorkTimers.Start(timers, Ticket, now));
+        if (IsCurrentConnection) _timers.Change((timers, now) => WorkTimers.Start(timers, Ticket, now));
     }
 
     [RelayCommand]
     private void PauseTimer()
     {
-        if (IsCurrentConnection) _parent.ChangeTimers((timers, now) => WorkTimers.Pause(timers, Ticket.Id, now));
+        if (IsCurrentConnection) _timers.Change((timers, now) => WorkTimers.Pause(timers, Ticket.Id, now));
     }
 
     /// <summary>Stops the timer and writes its time into the hours field; the timer goes away once that is booked.</summary>
@@ -56,9 +56,7 @@ public partial class FavoriteTimeEntryRowViewModel
     {
         if (!IsCurrentConnection) return;
         PauseTimer();
-        if (_parent.TimerFor(Ticket.Id) is not { } timer) return;
-        var elapsed = WorkTimers.Elapsed(timer, _parent.UtcNow);
-        if (elapsed <= TimeSpan.Zero) return;
+        if (_timers.ElapsedFor(Ticket.Id) is not { } elapsed || elapsed <= TimeSpan.Zero) return;
         _takenTimerTime = elapsed;
         Hours = UiFormats.HoursInput(WorkTimers.ToHours(elapsed));
     }
@@ -73,13 +71,13 @@ public partial class FavoriteTimeEntryRowViewModel
     private void DiscardTimer()
     {
         IsTimerDiscardConfirmationVisible = false;
-        if (IsCurrentConnection) _parent.ChangeTimers((timers, _) => WorkTimers.Discard(timers, Ticket.Id));
+        if (IsCurrentConnection) _timers.Change((timers, _) => WorkTimers.Discard(timers, Ticket.Id));
     }
 
     private void ConsumeTakenTimerTime(TimeSpan taken)
     {
         if (taken <= TimeSpan.Zero) return;
         _takenTimerTime = TimeSpan.Zero;
-        _parent.ChangeTimers((timers, now) => WorkTimers.Consume(timers, Ticket.Id, taken, now));
+        _timers.Change((timers, now) => WorkTimers.Consume(timers, Ticket.Id, taken, now));
     }
 }

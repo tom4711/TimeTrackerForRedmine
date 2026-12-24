@@ -1,5 +1,7 @@
 namespace EasyRedmineTool.Core.Api;
 
+using EasyRedmineTool.Core.Configuration;
+
 /// <summary>
 /// The built-in demo: a connection with these values never leaves the device and is served by
 /// <see cref="DemoRedmineApiClient"/>. Meant for App Store review and for trying the app without a Redmine server.
@@ -10,6 +12,8 @@ public static class DemoMode
     public const string BaseUrl = "https://demo.invalid";
 
     public const string ApiKey = "demo";
+
+    public static RedmineConnection Connection { get; } = new(BaseUrl, ApiKey);
 
     private const string DemoHost = "demo.invalid";
 

@@ -1,7 +1,9 @@
 namespace EasyRedmineTool.Core.Services.Interfaces;
 
+using EasyRedmineTool.Core.Localization;
+
 /// <summary>A displayable persistence error that never includes credentials or serialized settings.</summary>
-public sealed class PersistenceFailedEventArgs(string message) : EventArgs
+public sealed class PersistenceFailedEventArgs(LocalizedMessage message) : EventArgs
 {
-    public string Message { get; } = message;
+    public LocalizedMessage Message { get; } = message;
 }

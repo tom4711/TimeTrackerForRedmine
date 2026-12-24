@@ -7,6 +7,7 @@ using EasyRedmineTool.Core.Models.Tickets;
 using EasyRedmineTool.Core.Services;
 using EasyRedmineTool.Core.Services.Interfaces;
 using EasyRedmineTool.Core.ViewModels;
+using EasyRedmineTool.Testing;
 
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -28,7 +29,7 @@ public class TicketListViewModelTests
             LastLoadedTicketIds = [10, 20]
         });
 
-        var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService);
+        var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService, new RecordingLinkOpener());
 
         Assert.Equal(2, viewModel.Tickets.Count);
         Assert.Equal(2, viewModel.FilteredTickets.Count);
@@ -71,7 +72,7 @@ public class TicketListViewModelTests
             LastLoadedTicketIds = [30]
         });
 
-        var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService);
+        var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService, new RecordingLinkOpener());
 
         viewModel.TicketFilterText = "missing";
 
@@ -97,7 +98,7 @@ public class TicketListViewModelTests
         });
         context.TicketService.NextLoadException = new InvalidOperationException("API down");
 
-        var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService);
+        var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService, new RecordingLinkOpener());
         viewModel.TicketFilterText = "cached";
 
         Assert.Single(viewModel.FilteredTickets);
@@ -121,9 +122,9 @@ public class TicketListViewModelTests
             CachedTickets = [new IssueDto { Id = 1, Subject = "Listed" }, new IssueDto { Id = 2, Subject = "Not in the last load" }],
             LastLoadedTicketIds = [1]
         });
-        context.TicketService.NextLoadException = new RedmineTimeoutException(new TaskCanceledException());
+        context.TicketService.NextLoadException = RedmineApiException.Timeout("issues.json", new TaskCanceledException());
         context.TicketService.NextIssue = new IssueDto { Id = 7, Subject = "Added" };
-        var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService);
+        var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService, new RecordingLinkOpener());
 
         await viewModel.LoadTicketsCommand.ExecuteAsync(null);
         var statusAfterTimeout = viewModel.StatusMessage;
@@ -141,7 +142,7 @@ public class TicketListViewModelTests
         using var context = TestContext.Create();
         context.SettingsService.Save(new AppSettings { BaseUrl = "https://redmine.example/", ApiKey = "secret" });
         context.TicketService.NextLoadResult = new TicketListLoadResult { Tickets = [new IssueDto { Id = 1 }], MissingTicketCount = 2 };
-        var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService);
+        var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService, new RecordingLinkOpener());
 
         await viewModel.LoadTicketsCommand.ExecuteAsync(null);
 
@@ -160,11 +161,9 @@ public class TicketListViewModelTests
         context.TicketService.NextLoadResult = new TicketListLoadResult
         {
             Tickets = [new IssueDto { Id = 10, Subject = "Loaded Ticket" }],
-            OpenTicketCount = 1,
-            TimeEntryTicketCount = 0
         };
 
-        var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService);
+        var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService, new RecordingLinkOpener());
         await viewModel.LoadTicketsCommand.ExecuteAsync(null);
 
         Assert.Single(viewModel.Tickets);
@@ -189,7 +188,7 @@ public class TicketListViewModelTests
         });
         context.TicketService.NextIssue = new IssueDto { Id = 42, Subject = "Added Ticket" };
 
-        var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService)
+        var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService, new RecordingLinkOpener())
         {
             TicketIdToAdd = "42"
         };
@@ -218,18 +217,14 @@ public class TicketListViewModelTests
         context.TicketService.NextLoadResult = new TicketListLoadResult
         {
             Tickets = [new IssueDto { Id = 2, Subject = "New load" }],
-            OpenTicketCount = 1,
-            TimeEntryTicketCount = 0
         };
 
         context.TicketService.LatestLoadResult = new TicketListLoadResult
         {
             Tickets = [new IssueDto { Id = 3, Subject = "Later load" }],
-            OpenTicketCount = 1,
-            TimeEntryTicketCount = 0
         };
 
-        var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService);
+        var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService, new RecordingLinkOpener());
 
         await viewModel.LoadTicketsCommand.ExecuteAsync(null);
 
@@ -269,7 +264,7 @@ public class TicketListViewModelTests
             LastLoadedTicketIds = [2]
         });
 
-        var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService);
+        var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService, new RecordingLinkOpener());
 
         Assert.Equal([1, 2], viewModel.Tickets.Select(ticket => ticket.Ticket.Id).Order());
         Assert.True(viewModel.Tickets.Single(ticket => ticket.Ticket.Id == 1).IsFavorite);
@@ -290,11 +285,9 @@ public class TicketListViewModelTests
         context.TicketService.NextLoadResult = new TicketListLoadResult
         {
             Tickets = [],
-            OpenTicketCount = 0,
-            TimeEntryTicketCount = 0
         };
 
-        var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService);
+        var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService, new RecordingLinkOpener());
         viewModel.SelectedAssigneeFilter = viewModel.AssigneeFilterOptions.First(option => option.Value == TicketAssigneeFilter.Unassigned);
         viewModel.SelectedStatusFilter = viewModel.StatusFilterOptions.First(option => option.Value.Kind == TicketStatusFilterKind.Specific);
         viewModel.OnlyTimeEntryTickets = true;
@@ -326,7 +319,7 @@ public class TicketListViewModelTests
             TicketLoadTimeEntryLookbackMonths = 6
         });
 
-        var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService);
+        var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService, new RecordingLinkOpener());
 
         var settings = context.SettingsService.Load();
         Assert.Equal(TicketStatusFilterKind.Specific, settings.TicketLoadStatusFilterKind);
@@ -358,11 +351,9 @@ public class TicketListViewModelTests
         context.TicketService.NextLoadResult = new TicketListLoadResult
         {
             Tickets = [],
-            OpenTicketCount = 0,
-            TimeEntryTicketCount = 0
         };
 
-        var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService);
+        var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService, new RecordingLinkOpener());
 
         var selected = viewModel.StatusFilterOptions.First(option => option.Value.StatusId == 3);
         viewModel.SelectedStatusFilter = selected;
@@ -387,15 +378,13 @@ public class TicketListViewModelTests
         context.TicketService.NextLoadResult = new TicketListLoadResult
         {
             Tickets = [new IssueDto { Id = 1, Subject = "Old" }],
-            OpenTicketCount = 1
         };
         context.TicketService.LatestLoadResult = new TicketListLoadResult
         {
             Tickets = [new IssueDto { Id = 2, Subject = "New" }],
-            OpenTicketCount = 1
         };
 
-        var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService);
+        var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService, new RecordingLinkOpener());
 
         var firstCall = viewModel.LoadTicketsCommand.ExecuteAsync(null);
         await viewModel.LoadTicketsCommand.ExecuteAsync(null);
@@ -424,7 +413,7 @@ public class TicketListViewModelTests
             FavoriteTicketIds = [1]
         });
 
-        var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService);
+        var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService, new RecordingLinkOpener());
 
         Assert.True(viewModel.IsViewAll);
         Assert.Equal(3, viewModel.AllTicketCount);
@@ -458,7 +447,7 @@ public class TicketListViewModelTests
             LastLoadedTicketIds = [77]
         });
 
-        var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService);
+        var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService, new RecordingLinkOpener());
         int? requested = null;
         viewModel.BookTicketRequested += (_, id) => requested = id;
 
@@ -479,11 +468,9 @@ public class TicketListViewModelTests
         context.TicketService.NextLoadResult = new TicketListLoadResult
         {
             Tickets = [new IssueDto { Id = 10, Subject = "Loaded Ticket", LastTimeEntryOn = new DateTime(2026, 3, 4) }],
-            OpenTicketCount = 1,
-            TimeEntryTicketCount = 0
         };
 
-        var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService);
+        var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService, new RecordingLinkOpener());
         try
         {
             UiLanguages.Use("de");
@@ -504,7 +491,6 @@ public class TicketListViewModelTests
             Assert.Equal("Assigned to me", viewModel.AssigneeFilterOptions[0].Label);
             Assert.Equal("All open", viewModel.StatusFilterOptions[1].Label);
             Assert.Equal("4 Mar 2026", viewModel.Tickets[0].LastBookedShort);
-            Assert.Equal("Last booked: 4 Mar 2026", viewModel.Tickets[0].LastTimeEntryLabel);
             Assert.True(labelChanges > 0);
         }
         finally
@@ -558,22 +544,20 @@ public class TicketListViewModelTests
 
         public IReadOnlyList<StatusDto> NextStatuses { get; set; } =
         [
-            new StatusDto { Id = 1, Name = "Neu", Is_Closed = false },
-            new StatusDto { Id = 3, Name = "In Arbeit", Is_Closed = false },
-            new StatusDto { Id = 5, Name = "Erledigt", Is_Closed = true }
+            new StatusDto { Id = 1, Name = "Neu", IsClosed = false },
+            new StatusDto { Id = 3, Name = "In Arbeit", IsClosed = false },
+            new StatusDto { Id = 5, Name = "Erledigt", IsClosed = true }
         ];
 
         public override Task<IReadOnlyList<StatusDto>> GetIssueStatusesAsync(
-            string baseUrl,
-            string apiKey,
+            RedmineConnection connection,
             CancellationToken cancellationToken = default) =>
             Task.FromResult(NextStatuses);
 
         public TicketLoadFilter? LastFilter { get; private set; }
 
         public override async Task<TicketListLoadResult> GetTicketsForListAsync(
-            string baseUrl,
-            string apiKey,
+            RedmineConnection connection,
             TicketLoadFilter filter,
             CancellationToken cancellationToken = default)
         {
@@ -594,8 +578,7 @@ public class TicketListViewModelTests
         }
 
         public override Task<IssueDto?> GetIssueByIdAsync(
-            string baseUrl,
-            string apiKey,
+            RedmineConnection connection,
             int issueId,
             CancellationToken cancellationToken = default) =>
             Task.FromResult(NextIssue);

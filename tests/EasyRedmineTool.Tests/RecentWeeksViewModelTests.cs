@@ -40,7 +40,7 @@ public class RecentWeeksViewModelTests
             WeeklyTargetHours = 40
         });
 
-        var currentMonday = WeeklySummaryViewModel.MondayOf(DateTime.Today);
+        var currentMonday = WorkCalendar.MondayOf(DateTime.Today);
         context.TimeEntries.Entries =
         [
             Entry(currentMonday, 6),
@@ -105,8 +105,8 @@ public class RecentWeeksViewModelTests
 
     private static TimeEntryDto Entry(DateTime day, double hours) => new()
     {
-        Issue_Id = 1,
-        Spent_On = RedmineDates.FormatSpentOn(day),
+        IssueId = 1,
+        SpentOn = RedmineDates.FormatSpentOn(day),
         Hours = hours
     };
 
@@ -147,7 +147,7 @@ public class RecentWeeksViewModelTests
         public bool Fail { get; set; }
 
         public override Task<TimeEntryLoadResult> GetMyTimeEntriesAsync(
-            string baseUrl, string apiKey, DateTime from, DateTime to, CancellationToken cancellationToken = default)
+            RedmineConnection connection, DateTime from, DateTime to, CancellationToken cancellationToken = default)
         {
             LoadCallCount++;
             LastFrom = from;

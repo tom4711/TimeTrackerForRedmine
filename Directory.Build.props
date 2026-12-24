@@ -13,4 +13,10 @@
     <!-- CI turns warnings into errors. A newly published advisory must not break an unrelated change. -->
     <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
   </PropertyGroup>
+
+  <!-- Product code asks the injected TimeProvider for the time, so that tests can choose the day. -->
+  <ItemGroup Condition="!$(MSBuildProjectName.Contains('Test'))">
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" PrivateAssets="all" />
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt" Visible="false" />
+  </ItemGroup>
 </Project>

@@ -52,8 +52,8 @@ public sealed class DemoModeShellTests
         await SettleUntilAsync(() => true, window);
         Capture(window, "demo-2-tickets");
 
-        await SettleUntilAsync(() => shell.TimeEntries.TodayBookedHours > 0);
-        var bookedBefore = shell.TimeEntries.TodayBookedHours;
+        await SettleUntilAsync(() => shell.TimeEntries.TodayEntries.BookedHours > 0);
+        var bookedBefore = shell.TimeEntries.TodayEntries.BookedHours;
         Assert.Equal(2.5, bookedBefore);
 
         var ticket = shell.Tickets.FilteredTickets.Single(item => item.Ticket.Id == 2018);
@@ -64,9 +64,9 @@ public sealed class DemoModeShellTests
         var row = shell.TimeEntries.SelectedRow!;
         row.SetHoursCommand.Execute("1");
         await row.CreateTimeEntryCommand.ExecuteAsync(null);
-        await SettleUntilAsync(() => shell.TimeEntries.TodayBookedHours > bookedBefore);
+        await SettleUntilAsync(() => shell.TimeEntries.TodayEntries.BookedHours > bookedBefore);
 
-        Assert.Equal(3.5, shell.TimeEntries.TodayBookedHours);
+        Assert.Equal(3.5, shell.TimeEntries.TodayEntries.BookedHours);
         shell.ShowTodayCommand.Execute(null);
         await SettleUntilAsync(() => true, window);
         Capture(window, "demo-3-heute");

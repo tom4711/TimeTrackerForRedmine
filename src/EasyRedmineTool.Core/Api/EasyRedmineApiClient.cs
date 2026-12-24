@@ -13,6 +13,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 
 public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiClient>? logger = null) : IEasyRedmineApiClient
 {
@@ -24,45 +25,32 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
     private readonly HttpClient _httpClient = httpClient;
     private readonly ILogger<EasyRedmineApiClient> _logger = logger ?? NullLogger<EasyRedmineApiClient>.Instance;
 
-    public async Task<HttpResponseMessage> GetCurrentUserAsync(string baseUrl, string apiKey, CancellationToken cancellationToken = default)
-    {
-        using var request = CreateRequest(HttpMethod.Get, baseUrl, apiKey, "users/current.json");
-        return await SendAsync(request, cancellationToken);
-    }
-
-    public async Task<int?> GetCurrentUserIdAsync(string baseUrl, string apiKey, CancellationToken cancellationToken = default)
+    public async Task<int?> GetCurrentUserIdAsync(RedmineConnection connection, CancellationToken cancellationToken = default)
     {
         const string endpoint = "users/current.json";
-        using var response = await GetCurrentUserAsync(baseUrl, apiKey, cancellationToken);
-        await EnsureSuccessAsync(response, endpoint, cancellationToken);
-
-        var result = await response.Content.ReadFromJsonAsync(RedmineJson.Context.UserResponse, cancellationToken);
-        return result?.User.Id;
-    }
-
-    public Task<IReadOnlyList<IssueDto>> GetAllMyOpenIssuesAsync(
-        string baseUrl,
-        string apiKey,
-        CancellationToken cancellationToken = default) =>
-        GetIssuesAsync(baseUrl, apiKey, TicketAssigneeFilter.Me, TicketStatusFilterKind.Open, cancellationToken: cancellationToken);
-
-    public async Task<IReadOnlyList<StatusDto>> GetIssueStatusesAsync(
-        string baseUrl,
-        string apiKey,
-        CancellationToken cancellationToken = default)
-    {
-        const string endpoint = "issue_statuses.json";
-        using var request = CreateRequest(HttpMethod.Get, baseUrl, apiKey, endpoint);
+        using var request = CreateRequest(HttpMethod.Get, connection, endpoint);
         using var response = await SendAsync(request, cancellationToken);
         await EnsureSuccessAsync(response, endpoint, cancellationToken);
 
-        var result = await response.Content.ReadFromJsonAsync(RedmineJson.Context.IssueStatusListResponse, cancellationToken);
-        return result?.Issue_Statuses ?? [];
+        var result = await ReadAsync(response, RedmineJson.Context.UserResponse, endpoint, cancellationToken);
+        return result?.User.Id;
+    }
+
+    public async Task<IReadOnlyList<StatusDto>> GetIssueStatusesAsync(
+        RedmineConnection connection,
+        CancellationToken cancellationToken = default)
+    {
+        const string endpoint = "issue_statuses.json";
+        using var request = CreateRequest(HttpMethod.Get, connection, endpoint);
+        using var response = await SendAsync(request, cancellationToken);
+        await EnsureSuccessAsync(response, endpoint, cancellationToken);
+
+        var result = await ReadAsync(response, RedmineJson.Context.IssueStatusListResponse, endpoint, cancellationToken);
+        return result?.IssueStatuses ?? [];
     }
 
     public async Task<IReadOnlyList<IssueDto>> GetIssuesAsync(
-        string baseUrl,
-        string apiKey,
+        RedmineConnection connection,
         TicketAssigneeFilter assigneeFilter,
         TicketStatusFilterKind statusKind,
         int? statusId = null,
@@ -70,14 +58,13 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
     {
         return await GetAllPagesAsync<IssueDto>("issues.json", issue => issue.Id, async offset =>
         {
-            var page = await GetIssuesPageAsync(baseUrl, apiKey, assigneeFilter, statusKind, statusId, PageLimit, offset, cancellationToken);
-            return (page?.Issues ?? [], page?.Total_Count ?? 0, page?.Offset ?? 0, page?.Limit ?? 0);
+            var page = await GetIssuesPageAsync(connection, assigneeFilter, statusKind, statusId, PageLimit, offset, cancellationToken);
+            return (page?.Issues ?? [], page?.TotalCount ?? 0, page?.Offset ?? 0, page?.Limit ?? 0);
         });
     }
 
     private async Task<IssueListResponse?> GetIssuesPageAsync(
-        string baseUrl,
-        string apiKey,
+        RedmineConnection connection,
         TicketAssigneeFilter assigneeFilter,
         TicketStatusFilterKind statusKind,
         int? statusId,
@@ -86,11 +73,11 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
         CancellationToken cancellationToken = default)
     {
         var query = BuildIssuesQuery(assigneeFilter, statusKind, statusId, limit, offset);
-        using var request = CreateRequest(HttpMethod.Get, baseUrl, apiKey, query);
+        using var request = CreateRequest(HttpMethod.Get, connection, query);
         using var response = await SendAsync(request, cancellationToken);
 
         await EnsureSuccessAsync(response, query, cancellationToken);
-        return await response.Content.ReadFromJsonAsync(RedmineJson.Context.IssueListResponse, cancellationToken);
+        return await ReadAsync(response, RedmineJson.Context.IssueListResponse, query, cancellationToken);
     }
 
     internal static string BuildIssuesQuery(
@@ -127,10 +114,10 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
         return $"issues.json?{string.Join('&', parameters)}";
     }
 
-    public async Task<IssueResponse?> GetIssueByIdAsync(string baseUrl, string apiKey, int issueId, CancellationToken cancellationToken = default)
+    public async Task<IssueResponse?> GetIssueByIdAsync(RedmineConnection connection, int issueId, CancellationToken cancellationToken = default)
     {
         var endpoint = $"issues/{issueId}.json";
-        using var request = CreateRequest(HttpMethod.Get, baseUrl, apiKey, endpoint);
+        using var request = CreateRequest(HttpMethod.Get, connection, endpoint);
         using var response = await SendAsync(request, cancellationToken);
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
@@ -139,26 +126,24 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
 
         await EnsureSuccessAsync(response, endpoint, cancellationToken);
 
-        return await response.Content.ReadFromJsonAsync(RedmineJson.Context.IssueResponse, cancellationToken);
+        return await ReadAsync(response, RedmineJson.Context.IssueResponse, endpoint, cancellationToken);
     }
 
     public async Task<IReadOnlyList<TimeEntryDto>> GetAllMyTimeEntriesAsync(
-        string baseUrl,
-        string apiKey,
+        RedmineConnection connection,
         DateTime from,
         DateTime to,
         CancellationToken cancellationToken = default)
     {
         return await GetAllPagesAsync<TimeEntryDto>("time_entries.json", entry => entry.Id, async offset =>
         {
-            var page = await GetMyTimeEntriesPageAsync(baseUrl, apiKey, from, to, PageLimit, offset, cancellationToken);
-            return (page?.Time_Entries ?? [], page?.Total_Count ?? 0, page?.Offset ?? 0, page?.Limit ?? 0);
+            var page = await GetMyTimeEntriesPageAsync(connection, from, to, PageLimit, offset, cancellationToken);
+            return (page?.TimeEntries ?? [], page?.TotalCount ?? 0, page?.Offset ?? 0, page?.Limit ?? 0);
         });
     }
 
     public async Task<IReadOnlyList<IssueDto>> GetIssuesByIdsAsync(
-        string baseUrl,
-        string apiKey,
+        RedmineConnection connection,
         IReadOnlyList<int> issueIds,
         CancellationToken cancellationToken = default)
     {
@@ -170,10 +155,10 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
         var issuesById = new Dictionary<int, IssueDto>();
         foreach (var batch in issueIds.Distinct().Chunk(PageLimit))
         {
-            await LoadIssueBatchAsync(baseUrl, apiKey, batch, issuesById, cancellationToken);
+            await LoadIssueBatchAsync(connection, batch, issuesById, cancellationToken);
         }
 
-        await LoadMissingIssuesAsync(baseUrl, apiKey, issueIds, issuesById, cancellationToken);
+        await LoadMissingIssuesAsync(connection, issueIds, issuesById, cancellationToken);
 
         var unresolvedIds = issueIds.Where(id => !issuesById.ContainsKey(id)).ToList();
         if (unresolvedIds.Count > 0)
@@ -188,8 +173,7 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
     }
 
     private async Task LoadIssueBatchAsync(
-        string baseUrl,
-        string apiKey,
+        RedmineConnection connection,
         int[] batch,
         Dictionary<int, IssueDto> issuesById,
         CancellationToken cancellationToken)
@@ -201,11 +185,11 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
         for (var page = 0; page < batch.Length; page++)
         {
             var endpoint = $"issues.json?issue_id={idsParam}&status_id=*&limit={PageLimit}&offset={offset}";
-            using var request = CreateRequest(HttpMethod.Get, baseUrl, apiKey, endpoint);
+            using var request = CreateRequest(HttpMethod.Get, connection, endpoint);
             using var response = await SendAsync(request, cancellationToken);
             await EnsureSuccessAsync(response, endpoint, cancellationToken);
 
-            var result = await response.Content.ReadFromJsonAsync(RedmineJson.Context.IssueListResponse, cancellationToken);
+            var result = await ReadAsync(response, RedmineJson.Context.IssueListResponse, endpoint, cancellationToken);
             var issues = result?.Issues ?? [];
             foreach (var issue in issues)
             {
@@ -213,7 +197,7 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
             }
 
             offset += issues.Count;
-            if (issues.Count == 0 || offset >= batch.Length || offset >= (result?.Total_Count ?? 0) || batch.All(issuesById.ContainsKey))
+            if (issues.Count == 0 || offset >= batch.Length || offset >= (result?.TotalCount ?? 0) || batch.All(issuesById.ContainsKey))
             {
                 return;
             }
@@ -225,8 +209,7 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
     /// and a server in trouble must not get a request per ticket.
     /// </summary>
     private async Task LoadMissingIssuesAsync(
-        string baseUrl,
-        string apiKey,
+        RedmineConnection connection,
         IReadOnlyList<int> issueIds,
         Dictionary<int, IssueDto> issuesById,
         CancellationToken cancellationToken)
@@ -235,7 +218,7 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
         {
             try
             {
-                var response = await GetIssueByIdAsync(baseUrl, apiKey, issueId, cancellationToken);
+                var response = await GetIssueByIdAsync(connection, issueId, cancellationToken);
                 if (response?.Issue is { } issue)
                 {
                     issuesById[issueId] = issue;
@@ -249,8 +232,7 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
     }
 
     private async Task<TimeEntriesListResponse?> GetMyTimeEntriesPageAsync(
-        string baseUrl,
-        string apiKey,
+        RedmineConnection connection,
         DateTime from,
         DateTime to,
         int limit,
@@ -258,16 +240,15 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
         CancellationToken cancellationToken = default)
     {
         var endpoint = $"time_entries.json?user_id=me&from={RedmineDates.FormatSpentOn(from)}&to={RedmineDates.FormatSpentOn(to)}&limit={limit}&offset={offset}&include=issue";
-        using var request = CreateRequest(HttpMethod.Get, baseUrl, apiKey, endpoint);
+        using var request = CreateRequest(HttpMethod.Get, connection, endpoint);
         using var response = await SendAsync(request, cancellationToken);
 
         await EnsureSuccessAsync(response, endpoint, cancellationToken);
-        return await response.Content.ReadFromJsonAsync(RedmineJson.Context.TimeEntriesListResponse, cancellationToken);
+        return await ReadAsync(response, RedmineJson.Context.TimeEntriesListResponse, endpoint, cancellationToken);
     }
 
     public async Task<IReadOnlyList<TimeEntryActivityDto>> GetTimeEntryActivitiesAsync(
-        string baseUrl,
-        string apiKey,
+        RedmineConnection connection,
         int? issueId = null,
         int? projectId = null,
         CancellationToken cancellationToken = default)
@@ -294,7 +275,7 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
 
         foreach (var endpoint in endpoints)
         {
-            using var request = CreateRequest(HttpMethod.Get, baseUrl, apiKey, endpoint);
+            using var request = CreateRequest(HttpMethod.Get, connection, endpoint);
             using var response = await SendAsync(request, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
@@ -308,8 +289,7 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
             }
 
             hadSuccessfulResponse = true;
-            var json = await response.Content.ReadAsStringAsync(cancellationToken);
-            var parsed = ParseActivities(json);
+            var parsed = ParseActivities(await response.Content.ReadAsStringAsync(cancellationToken), endpoint);
             if (parsed.Count > 0)
             {
                 return parsed;
@@ -325,8 +305,7 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
     }
 
     public async Task<IReadOnlyList<TimeEntryCustomFieldValueDto>> GetRecentTimeEntryCustomFieldValuesAsync(
-        string baseUrl,
-        string apiKey,
+        RedmineConnection connection,
         int? issueId = null,
         int? projectId = null,
         CancellationToken cancellationToken = default)
@@ -350,7 +329,7 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
 
         foreach (var endpoint in endpoints)
         {
-            using var request = CreateRequest(HttpMethod.Get, baseUrl, apiKey, endpoint);
+            using var request = CreateRequest(HttpMethod.Get, connection, endpoint);
             using var response = await SendAsync(request, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
@@ -364,11 +343,11 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
             }
 
             hadSuccessfulResponse = true;
-            var result = await response.Content.ReadFromJsonAsync(RedmineJson.Context.TimeEntriesListResponse, cancellationToken);
-            var entry = result?.Time_Entries?.FirstOrDefault();
-            if (entry?.Custom_Fields is { Count: > 0 })
+            var result = await ReadAsync(response, RedmineJson.Context.TimeEntriesListResponse, endpoint, cancellationToken);
+            var entry = result?.TimeEntries?.FirstOrDefault();
+            if (entry?.CustomFields is { Count: > 0 })
             {
-                return entry.Custom_Fields;
+                return entry.CustomFields;
             }
         }
 
@@ -388,77 +367,63 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
         or HttpStatusCode.ServiceUnavailable
         or HttpStatusCode.GatewayTimeout;
 
-    public async Task<HttpResponseMessage> CreateTimeEntryAsync(
-        string baseUrl,
-        string apiKey,
-        TimeEntryCreateRequest request,
+    public async Task CreateTimeEntryAsync(
+        RedmineConnection connection,
+        TimeEntryRequest request,
         CancellationToken cancellationToken = default)
     {
-        using var message = CreateRequest(HttpMethod.Post, baseUrl, apiKey, "time_entries.json");
+        const string endpoint = "time_entries.json";
+        using var message = CreateRequest(HttpMethod.Post, connection, endpoint);
         message.Content = JsonContent.Create(CreateTimeEntryPayload(request), RedmineJson.Context.TimeEntryPayload);
 
-        return await SendAsync(message, cancellationToken);
+        using var response = await SendAsync(message, cancellationToken);
+        await EnsureSuccessAsync(response, endpoint, cancellationToken);
+
+        // A login or proxy page also answers 200; only 201 says that the entry exists.
+        if (response.StatusCode != HttpStatusCode.Created)
+        {
+            throw CreateStatusException(response, endpoint, mayHaveBeenProcessed: true);
+        }
     }
 
-    public async Task<HttpResponseMessage> UpdateTimeEntryAsync(
-        string baseUrl,
-        string apiKey,
+    public async Task UpdateTimeEntryAsync(
+        RedmineConnection connection,
         int timeEntryId,
-        TimeEntryUpdateRequest request,
+        TimeEntryRequest request,
         CancellationToken cancellationToken = default)
     {
-        using var message = CreateRequest(HttpMethod.Put, baseUrl, apiKey, $"time_entries/{timeEntryId}.json");
+        var endpoint = $"time_entries/{timeEntryId}.json";
+        using var message = CreateRequest(HttpMethod.Put, connection, endpoint);
         message.Content = JsonContent.Create(CreateTimeEntryPayload(request), RedmineJson.Context.TimeEntryPayload);
 
-        return await SendAsync(message, cancellationToken);
+        using var response = await SendAsync(message, cancellationToken);
+        await EnsureSuccessAsync(response, endpoint, cancellationToken);
     }
 
-    public async Task<HttpResponseMessage> DeleteTimeEntryAsync(
-        string baseUrl,
-        string apiKey,
+    public async Task DeleteTimeEntryAsync(
+        RedmineConnection connection,
         int timeEntryId,
         CancellationToken cancellationToken = default)
     {
-        using var message = CreateRequest(HttpMethod.Delete, baseUrl, apiKey, $"time_entries/{timeEntryId}.json");
-        return await SendAsync(message, cancellationToken);
+        var endpoint = $"time_entries/{timeEntryId}.json";
+        using var message = CreateRequest(HttpMethod.Delete, connection, endpoint);
+
+        using var response = await SendAsync(message, cancellationToken);
+        await EnsureSuccessAsync(response, endpoint, cancellationToken);
     }
 
-    private static TimeEntryPayload CreateTimeEntryPayload(TimeEntryCreateRequest request) =>
-        CreateTimeEntryPayload(
-            request.IssueId,
-            request.Hours,
-            request.SpentOn,
-            request.ActivityId,
-            request.Comments,
-            request.CustomFields);
-
-    private static TimeEntryPayload CreateTimeEntryPayload(TimeEntryUpdateRequest request) =>
-        CreateTimeEntryPayload(
-            request.IssueId,
-            request.Hours,
-            request.SpentOn,
-            request.ActivityId,
-            request.Comments,
-            request.CustomFields);
-
-    internal static TimeEntryPayload CreateTimeEntryPayload(
-        int issueId,
-        double hours,
-        string spentOn,
-        int activityId,
-        string comments,
-        List<TimeEntryCustomFieldValue> customFields) => new()
+    internal static TimeEntryPayload CreateTimeEntryPayload(TimeEntryRequest request) => new()
     {
         TimeEntry = new TimeEntryPayloadBody
         {
-            IssueId = issueId,
-            Hours = hours,
-            SpentOn = spentOn,
-            ActivityId = activityId,
-            Comments = comments,
-            CustomFields = customFields.Count == 0
+            IssueId = request.IssueId,
+            Hours = request.Hours,
+            SpentOn = request.SpentOn,
+            ActivityId = request.ActivityId,
+            Comments = request.Comments,
+            CustomFields = request.CustomFields.Count == 0
                 ? null
-                : customFields.Select(field => new TimeEntryPayloadCustomField { Id = field.Id, Value = field.Value }).ToArray()
+                : request.CustomFields.Select(field => new TimeEntryPayloadCustomField { Id = field.Id, Value = field.Value }).ToArray()
         }
     };
 
@@ -472,7 +437,11 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
         }
         catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new RedmineTimeoutException(ex);
+            throw RedmineApiException.Timeout(request.RequestUri!.AbsolutePath, ex);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException)
+        {
+            throw RedmineApiException.Unreachable(request.RequestUri!.AbsolutePath, ex);
         }
 
         if ((int)response.StatusCode is < 300 or > 399 || response.Headers.Location is not { } location)
@@ -487,14 +456,12 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
                 "Redmine API request was redirected: {Endpoint} {StatusCode}",
                 requested.AbsolutePath,
                 (int)response.StatusCode);
-            throw new RedmineApiException(
-                requested.AbsolutePath,
-                (int)response.StatusCode,
-                response.ReasonPhrase,
-                reasonKey: null,
-                responseBody: null,
-                TextKeys.ApiRedirected,
-                [GetRedirectBaseAddress(request, new Uri(requested, location))]);
+            throw new RedmineApiException(requested.AbsolutePath)
+            {
+                StatusCode = (int)response.StatusCode,
+                StatusText = LocalizedMessage.Literal(response.ReasonPhrase),
+                Detail = LocalizedMessage.FromKey(TextKeys.ApiRedirected, GetRedirectBaseAddress(request, new Uri(requested, location)))
+            };
         }
     }
 
@@ -533,30 +500,82 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
             (int)response.StatusCode,
             response.ReasonPhrase);
 
-        return new RedmineApiException(endpoint, (int)response.StatusCode, response.ReasonPhrase, body);
+        return CreateStatusException(
+            response,
+            endpoint,
+            mayHaveBeenProcessed: response.StatusCode is HttpStatusCode.BadGateway or HttpStatusCode.GatewayTimeout,
+            RedmineErrorBody.Parse(body));
     }
 
-    private static HttpRequestMessage CreateRequest(HttpMethod method, string baseUrl, string apiKey, string relativeOrAbsolutePath)
+    private static RedmineApiException CreateStatusException(
+        HttpResponseMessage response,
+        string endpoint,
+        bool mayHaveBeenProcessed,
+        IReadOnlyList<LocalizedMessage>? errors = null) => new(endpoint)
     {
-        if (!ServerAddress.TryNormalize(baseUrl, out var address))
+        StatusCode = (int)response.StatusCode,
+        StatusText = LocalizedMessage.Literal(response.ReasonPhrase),
+        Errors = errors ?? [],
+        MayHaveBeenProcessed = mayHaveBeenProcessed
+    };
+
+    private static async Task<T?> ReadAsync<T>(
+        HttpResponseMessage response,
+        JsonTypeInfo<T> type,
+        string endpoint,
+        CancellationToken cancellationToken)
+    {
+        try
         {
-            throw new UriFormatException(UiText.Instance[TextKeys.ConnectionAddressInvalid]);
+            return await response.Content.ReadFromJsonAsync(type, cancellationToken);
+        }
+        catch (JsonException ex)
+        {
+            throw InvalidResponse(endpoint, ex);
+        }
+    }
+
+    private static JsonDocument ParseJson(string json, string endpoint)
+    {
+        try
+        {
+            return JsonDocument.Parse(json);
+        }
+        catch (JsonException ex)
+        {
+            throw InvalidResponse(endpoint, ex);
+        }
+    }
+
+    /// <summary>Usually a login or proxy page that answers instead of Redmine.</summary>
+    private static RedmineApiException InvalidResponse(string endpoint, JsonException innerException) => new(endpoint, innerException)
+    {
+        Detail = LocalizedMessage.FromKey(TextKeys.ApiInvalidResponse)
+    };
+
+    private static HttpRequestMessage CreateRequest(HttpMethod method, RedmineConnection connection, string relativeOrAbsolutePath)
+    {
+        if (connection.Address is not { } address)
+        {
+            throw new RedmineApiException(relativeOrAbsolutePath)
+            {
+                Detail = LocalizedMessage.FromKey(TextKeys.ConnectionAddressInvalid)
+            };
         }
 
-        var baseUri = new Uri(address.TrimEnd('/') + "/");
-        var targetUri = new Uri(baseUri, relativeOrAbsolutePath);
+        var targetUri = new Uri(address, relativeOrAbsolutePath);
 
         var request = new HttpRequestMessage(method, targetUri);
         request.Options.Set(ApiPathOption, relativeOrAbsolutePath.Split('?')[0]);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-        request.Headers.TryAddWithoutValidation("X-Redmine-API-Key", apiKey);
+        request.Headers.TryAddWithoutValidation("X-Redmine-API-Key", connection.ApiKey);
 
         return request;
     }
 
-    private static List<TimeEntryActivityDto> ParseActivities(string json)
+    private static List<TimeEntryActivityDto> ParseActivities(string json, string endpoint)
     {
-        using var doc = JsonDocument.Parse(json);
+        using var doc = ParseJson(json, endpoint);
         var root = doc.RootElement;
 
         if (TryReadActivitiesArray(root, out var directActivities))
@@ -669,5 +688,10 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
     }
 
     private static RedmineApiException IncompletePagination(string endpoint, string detailKey, params object[] detailArgs) =>
-        new(endpoint, (int)HttpStatusCode.OK, reasonPhrase: null, reasonKey: TextKeys.ApiFetchIncomplete, responseBody: null, detailKey: detailKey, detailArgs: detailArgs);
+        new(endpoint)
+        {
+            StatusCode = (int)HttpStatusCode.OK,
+            StatusText = LocalizedMessage.FromKey(TextKeys.ApiFetchIncomplete),
+            Detail = LocalizedMessage.FromKey(detailKey, detailArgs)
+        };
 }

@@ -2,7 +2,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:EasyRedmineTool.Mobile.ViewModels"
              xmlns:core="using:EasyRedmineTool.Core.ViewModels"
-             xmlns:conv="using:EasyRedmineTool.Mobile.Converters"
+             xmlns:conv="using:EasyRedmineTool.UI.Converters"
+             xmlns:ui="using:EasyRedmineTool.UI"
              xmlns:loc="using:EasyRedmineTool.Core.Localization"
              xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              x:Class="EasyRedmineTool.Mobile.Views.BookView"
@@ -16,16 +17,16 @@
           <Grid ColumnDefinitions="*,*" ColumnSpacing="2">
             <Button Grid.Column="0" Classes="filter-segment" HorizontalAlignment="Stretch"
                     Classes.active="{Binding TimeEntries.ShowFavoritesOnly}"
-                    Content="{Binding [booking.favorites], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
+                    Content="{ui:Text {x:Static loc:TextKeys.BookingFavorites}}"
                     Command="{Binding TimeEntries.ShowFavoritesOnlyViewCommand}" />
             <Button Grid.Column="1" Classes="filter-segment" HorizontalAlignment="Stretch"
                     Classes.active="{Binding !TimeEntries.ShowFavoritesOnly}"
-                    Content="{Binding [mobile.book.allTickets], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
+                    Content="{ui:Text {x:Static loc:TextKeys.MobileBookAllTickets}}"
                     Command="{Binding TimeEntries.ShowAllTicketsViewCommand}" />
           </Grid>
         </Border>
         <TextBox Text="{Binding TimeEntries.FavoriteFilterText}"
-                 PlaceholderText="{Binding [mobile.search.placeholder], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
+                 PlaceholderText="{ui:Text {x:Static loc:TextKeys.MobileSearchPlaceholder}}"
                  AutomationProperties.Name="{Binding TimeEntries.SearchPlaceholder}">
           <TextBox.InnerLeftContent>
             <mi:MaterialIcon Kind="Magnify" Width="18" Height="18" Margin="10,0,0,0" Foreground="{DynamicResource AppMutedTextBrush}" />
@@ -87,14 +88,14 @@
               <TextBlock Text="{Binding Ticket.Subject}" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap" />
             </StackPanel>
             <Button Grid.Column="1" Classes="secondary icon-button" VerticalAlignment="Top"
-                    AutomationProperties.Name="{Binding [booking.openInRedmine], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
+                    AutomationProperties.Name="{ui:Text {x:Static loc:TextKeys.BookingOpenInRedmine}}"
                     Command="{Binding OpenInBrowserCommand}">
               <mi:MaterialIcon Kind="OpenInNew" />
             </Button>
           </Grid>
 
           <StackPanel Spacing="8">
-            <TextBlock Classes="form-label" Text="{Binding [booking.duration], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+            <TextBlock Classes="form-label" Text="{ui:Text {x:Static loc:TextKeys.BookingDuration}}" />
             <ItemsControl ItemsSource="{Binding QuickHours}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
@@ -118,9 +119,9 @@
             <TextBox Text="{Binding Hours}"
                      PlaceholderText="{Binding HoursExamplePlaceholder}"
                      TextInputOptions.ContentType="Number"
-                     AutomationProperties.Name="{Binding [booking.hours], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}">
+                     AutomationProperties.Name="{ui:Text {x:Static loc:TextKeys.BookingHours}}">
               <TextBox.InnerRightContent>
-                <TextBlock Classes="caption" Text="{Binding [booking.hours], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" Margin="0,0,12,0" VerticalAlignment="Center" />
+                <TextBlock Classes="caption" Text="{ui:Text {x:Static loc:TextKeys.BookingHours}}" Margin="0,0,12,0" VerticalAlignment="Center" />
               </TextBox.InnerRightContent>
             </TextBox>
           </StackPanel>
@@ -131,7 +132,7 @@
                     Command="{Binding StartTimerCommand}">
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <mi:MaterialIcon Kind="Play" Width="18" Height="18" />
-                <TextBlock Text="{Binding [timer.start], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+                <TextBlock Text="{ui:Text {x:Static loc:TextKeys.TimerStart}}" />
               </StackPanel>
             </Button>
             <Border Classes="card" Padding="14" IsVisible="{Binding HasTimer}">
@@ -139,31 +140,31 @@
                 <Grid ColumnDefinitions="*,Auto">
                   <StackPanel Grid.Column="0">
                     <TextBlock FontSize="28" FontWeight="Bold" Text="{Binding TimerElapsedText}" />
-                    <TextBlock Classes="caption" IsVisible="{Binding IsTimerRunning}" Text="{Binding [timer.running], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
-                    <TextBlock Classes="caption" IsVisible="{Binding IsTimerPaused}" Text="{Binding [timer.paused], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+                    <TextBlock Classes="caption" IsVisible="{Binding IsTimerRunning}" Text="{ui:Text {x:Static loc:TextKeys.TimerRunning}}" />
+                    <TextBlock Classes="caption" IsVisible="{Binding IsTimerPaused}" Text="{ui:Text {x:Static loc:TextKeys.TimerPaused}}" />
                   </StackPanel>
                   <Button Grid.Column="1" Classes="ghost icon-button" VerticalAlignment="Top"
-                          AutomationProperties.Name="{Binding [timer.discard], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
+                          AutomationProperties.Name="{ui:Text {x:Static loc:TextKeys.TimerDiscard}}"
                           Command="{Binding RequestDiscardTimerCommand}">
                     <mi:MaterialIcon Kind="DeleteOutline" />
                   </Button>
                 </Grid>
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                   <Button Grid.Column="0" Classes="secondary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                          IsVisible="{Binding IsTimerRunning}" Command="{Binding PauseTimerCommand}" Content="{Binding [timer.pause], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+                          IsVisible="{Binding IsTimerRunning}" Command="{Binding PauseTimerCommand}" Content="{ui:Text {x:Static loc:TextKeys.TimerPause}}" />
                   <Button Grid.Column="0" Classes="secondary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                          IsVisible="{Binding IsTimerPaused}" Command="{Binding StartTimerCommand}" Content="{Binding [timer.resume], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+                          IsVisible="{Binding IsTimerPaused}" Command="{Binding StartTimerCommand}" Content="{ui:Text {x:Static loc:TextKeys.TimerResume}}" />
                   <Button Grid.Column="1" Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                          Command="{Binding TakeOverTimerCommand}" Content="{Binding [timer.takeOver], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+                          Command="{Binding TakeOverTimerCommand}" Content="{ui:Text {x:Static loc:TextKeys.TimerTakeOver}}" />
                 </Grid>
                 <Border Classes="notice" IsVisible="{Binding IsTimerDiscardConfirmationVisible}">
                   <StackPanel Spacing="10">
-                    <TextBlock Text="{Binding [timer.discardConfirm], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" TextWrapping="Wrap" />
+                    <TextBlock Text="{ui:Text {x:Static loc:TextKeys.TimerDiscardConfirm}}" TextWrapping="Wrap" />
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                       <Button Grid.Column="0" Classes="secondary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                              Command="{Binding CancelDiscardTimerCommand}" Content="{Binding [booking.cancel], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+                              Command="{Binding CancelDiscardTimerCommand}" Content="{ui:Text {x:Static loc:TextKeys.BookingCancel}}" />
                       <Button Grid.Column="1" Classes="destructive" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                              Command="{Binding DiscardTimerCommand}" Content="{Binding [timer.discardAction], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+                              Command="{Binding DiscardTimerCommand}" Content="{ui:Text {x:Static loc:TextKeys.TimerDiscardAction}}" />
                     </Grid>
                   </StackPanel>
                 </Border>
@@ -172,11 +173,11 @@
           </StackPanel>
 
           <StackPanel Spacing="6">
-            <TextBlock Classes="form-label" Text="{Binding [booking.activity], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+            <TextBlock Classes="form-label" Text="{ui:Text {x:Static loc:TextKeys.BookingActivity}}" />
             <ComboBox HorizontalAlignment="Stretch"
                       ItemsSource="{Binding Activities}"
                       SelectedItem="{Binding SelectedActivity}"
-                      PlaceholderText="{Binding [booking.loading], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}">
+                      PlaceholderText="{ui:Text {x:Static loc:TextKeys.BookingLoading}}">
               <ComboBox.ItemTemplate>
                 <DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate>
               </ComboBox.ItemTemplate>
@@ -184,16 +185,16 @@
           </StackPanel>
 
           <StackPanel Spacing="6">
-            <TextBlock Classes="form-label" Text="{Binding [booking.date], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+            <TextBlock Classes="form-label" Text="{ui:Text {x:Static loc:TextKeys.BookingDate}}" />
             <Border Classes="filter-segment-group">
               <Grid ColumnDefinitions="*,*" ColumnSpacing="2">
                 <Button Grid.Column="0" Classes="filter-segment" HorizontalAlignment="Stretch"
                         Classes.active="{Binding IsSpentOnToday}"
-                        Content="{Binding [booking.today], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
+                        Content="{ui:Text {x:Static loc:TextKeys.BookingToday}}"
                         Command="{Binding SetSpentOnTodayCommand}" />
                 <Button Grid.Column="1" Classes="filter-segment" HorizontalAlignment="Stretch"
                         Classes.active="{Binding IsSpentOnYesterday}"
-                        Content="{Binding [booking.yesterday], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
+                        Content="{ui:Text {x:Static loc:TextKeys.BookingYesterday}}"
                         Command="{Binding SetSpentOnYesterdayCommand}" />
               </Grid>
             </Border>
@@ -206,18 +207,18 @@
                                 CustomDateFormatString="{Binding DatePickerFormat}" />
             <StackPanel Spacing="6" Margin="0,8,0,0">
               <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Grid.Column="0" Classes="form-label" Text="{Binding #BookRoot.((vm:MobileShellViewModel)DataContext).TimeEntries.BookingDayTitle}" TextWrapping="Wrap" />
-                <TextBlock Grid.Column="1" FontWeight="SemiBold" Text="{Binding #BookRoot.((vm:MobileShellViewModel)DataContext).TimeEntries.BookingDayTotal}" />
+                <TextBlock Grid.Column="0" Classes="form-label" Text="{Binding #BookRoot.((vm:MobileShellViewModel)DataContext).TimeEntries.Week.DayTitle}" TextWrapping="Wrap" />
+                <TextBlock Grid.Column="1" FontWeight="SemiBold" Text="{Binding #BookRoot.((vm:MobileShellViewModel)DataContext).TimeEntries.Week.DayTotal}" />
               </Grid>
               <TextBlock Classes="warning-text"
-                         Text="{Binding #BookRoot.((vm:MobileShellViewModel)DataContext).TimeEntries.BookingWeekError}"
+                         Text="{Binding #BookRoot.((vm:MobileShellViewModel)DataContext).TimeEntries.Week.Error}"
                          TextWrapping="Wrap"
-                         IsVisible="{Binding #BookRoot.((vm:MobileShellViewModel)DataContext).TimeEntries.HasBookingWeekError}" />
+                         IsVisible="{Binding #BookRoot.((vm:MobileShellViewModel)DataContext).TimeEntries.Week.HasError}" />
               <TextBlock Classes="caption"
-                         Text="{Binding [booking.dayEmpty], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
+                         Text="{ui:Text {x:Static loc:TextKeys.BookingDayEmpty}}"
                          TextWrapping="Wrap"
-                         IsVisible="{Binding #BookRoot.((vm:MobileShellViewModel)DataContext).TimeEntries.BookingDayIsEmpty}" />
-              <ItemsControl ItemsSource="{Binding #BookRoot.((vm:MobileShellViewModel)DataContext).TimeEntries.BookingDayLines}">
+                         IsVisible="{Binding #BookRoot.((vm:MobileShellViewModel)DataContext).TimeEntries.Week.DayIsEmpty}" />
+              <ItemsControl ItemsSource="{Binding #BookRoot.((vm:MobileShellViewModel)DataContext).TimeEntries.Week.DayLines}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="core:BookingDayLine">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="0,4">
@@ -232,19 +233,19 @@
 
           <StackPanel Spacing="6">
             <StackPanel Orientation="Horizontal" Spacing="6">
-              <TextBlock Classes="form-label" Text="{Binding [booking.comment], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
-              <TextBlock Classes="caption" Text="{Binding [booking.optional], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" VerticalAlignment="Center" />
+              <TextBlock Classes="form-label" Text="{ui:Text {x:Static loc:TextKeys.BookingComment}}" />
+              <TextBlock Classes="caption" Text="{ui:Text {x:Static loc:TextKeys.BookingOptional}}" VerticalAlignment="Center" />
             </StackPanel>
             <TextBox Text="{Binding Comments}"
                      AcceptsReturn="True"
                      TextWrapping="Wrap"
                      MinHeight="80"
                      VerticalContentAlignment="Top"
-                     PlaceholderText="{Binding [booking.commentPlaceholder], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+                     PlaceholderText="{ui:Text {x:Static loc:TextKeys.BookingCommentPlaceholder}}" />
           </StackPanel>
 
           <StackPanel Spacing="10" IsVisible="{Binding HasCustomFields}">
-            <TextBlock Classes="form-label" Text="{Binding [booking.customFields], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+            <TextBlock Classes="form-label" Text="{ui:Text {x:Static loc:TextKeys.BookingCustomFields}}" />
             <ItemsControl ItemsSource="{Binding CustomFields}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="core:TimeEntryCustomFieldRowViewModel">
@@ -254,10 +255,10 @@
                               ItemsSource="{Binding PossibleValues}"
                               SelectedItem="{Binding SelectedValue}"
                               HorizontalAlignment="Stretch"
-                              PlaceholderText="{Binding [booking.pleaseChoose], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+                              PlaceholderText="{ui:Text {x:Static loc:TextKeys.BookingPleaseChoose}}" />
                     <TextBox IsVisible="{Binding !HasPossibleValues}"
                              Text="{Binding Value}"
-                             PlaceholderText="{Binding [booking.enterValue], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+                             PlaceholderText="{ui:Text {x:Static loc:TextKeys.BookingEnterValue}}" />
                   </StackPanel>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
@@ -282,7 +283,7 @@
             <StackPanel Orientation="Horizontal" Spacing="8">
               <mi:MaterialIcon Kind="Plus" Width="18" Height="18" IsVisible="{Binding !IsSubmitting}" />
               <TextBlock Text="{Binding BookActionLabel}" IsVisible="{Binding !IsSubmitting}" />
-              <TextBlock Text="{Binding [booking.submitting], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" IsVisible="{Binding IsSubmitting}" />
+              <TextBlock Text="{ui:Text {x:Static loc:TextKeys.BookingSubmitting}}" IsVisible="{Binding IsSubmitting}" />
             </StackPanel>
           </Button>
         </StackPanel>

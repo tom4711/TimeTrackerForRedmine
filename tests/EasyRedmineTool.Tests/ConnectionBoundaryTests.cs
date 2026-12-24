@@ -1,10 +1,13 @@
 namespace EasyRedmineTool.Tests;
 
 using EasyRedmineTool.Core;
+using EasyRedmineTool.Core.Configuration;
+using EasyRedmineTool.Core.Localization;
 using EasyRedmineTool.Core.Models.Tickets;
 using EasyRedmineTool.Core.Models.TimeEntries;
 using EasyRedmineTool.Core.Services.Interfaces;
 using EasyRedmineTool.Core.ViewModels;
+using EasyRedmineTool.Testing;
 
 public class ConnectionBoundaryTests
 {
@@ -13,10 +16,9 @@ public class ConnectionBoundaryTests
     {
         var settings = BookingLifecycleTests.CreateSettings();
         var service = new PendingTickets();
-        using var vm = new TicketListViewModel(service, settings);
+        using var vm = new TicketListViewModel(service, settings, new RecordingLinkOpener());
         var load = vm.LoadTicketsCommand.ExecuteAsync(null);
-        settings.Value.BaseUrl = "https://other.example/";
-        settings.Value.CachedTickets.Clear();
+        settings.Value = settings.Value with { BaseUrl = "https://other.example/", CachedTickets = [] };
         service.Result.SetResult(new() { Tickets = [new() { Id = 99, Subject = "old server" }] });
         await load;
         Assert.Empty(vm.Tickets);
@@ -28,11 +30,9 @@ public class ConnectionBoundaryTests
     {
         var settings = BookingLifecycleTests.CreateSettings();
         var service = new PendingTickets();
-        using var vm = new TicketListViewModel(service, settings);
+        using var vm = new TicketListViewModel(service, settings, new RecordingLinkOpener());
         var load = vm.LoadTicketsCommand.ExecuteAsync(null);
-        settings.Value.BaseUrl = "https://other.example/";
-        settings.Value.CachedTickets.Clear();
-        vm.ReloadSettings();
+        settings.Value = settings.Value with { BaseUrl = "https://other.example/", CachedTickets = [] };
         Assert.False(vm.IsBusy);
         service.Result.SetResult(new() { Tickets = [new() { Id = 99 }] });
         await load;
@@ -46,8 +46,8 @@ public class ConnectionBoundaryTests
         var service = new BookingLifecycleTests.ControlledTimeService { PendingEntries = new() };
         using var vm = new WeeklySummaryViewModel(settings, service);
         var load = vm.ReloadWeeklySummaryAsync();
-        settings.Value.ApiKey = "different-account";
-        service.PendingEntries.SetResult(new() { Success = true, Entries = [new() { Id = 1, Hours = 7, Spent_On = RedmineDates.TodayKey() }] });
+        settings.Value = settings.Value with { ApiKey = "different-account" };
+        service.PendingEntries.SetResult(new() { Success = true, Entries = [new() { Id = 1, Hours = 7, SpentOn = RedmineDates.FormatSpentOn(DateTime.Today) }] });
         await load;
         Assert.False(vm.HasLoadedData);
         Assert.Empty(vm.WeeklyHours);
@@ -58,13 +58,13 @@ public class ConnectionBoundaryTests
     {
         var settings = BookingLifecycleTests.CreateSettings();
         var service = new BookingLifecycleTests.ControlledTimeService { PendingCreate = new() };
-        using var vm = new TimeEntriesViewModel(settings, service);
+        using var vm = new TimeEntriesViewModel(settings, service, new RecordingLinkOpener());
         vm.ReloadFavorites();
         var old = Assert.Single(vm.FavoriteRows);
         old.SelectedActivity = new() { Id = 1 };
         var create = old.CreateTimeEntryCommand.ExecuteAsync(null);
-        settings.Value.ApiKey = "different-account";
-        settings.Value.CachedTickets = [new() { Id = 42, Subject = "new account" }];
+        settings.Value = settings.Value with { ApiKey = "different-account" };
+        settings.Value = settings.Value with { CachedTickets = [new() { Id = 42, Subject = "new account" }] };
         vm.ReloadFavorites();
         var callsAfterSwitch = service.EntryCalls;
         service.PendingCreate.SetResult(new() { Success = true });
@@ -79,9 +79,9 @@ public class ConnectionBoundaryTests
     {
         var settings = BookingLifecycleTests.CreateSettings();
         var service = new BookingLifecycleTests.ControlledTimeService();
-        using var vm = new TimeEntriesViewModel(settings, service);
-        var row = new TodayTimeEntryRowViewModel(vm, new() { Id = 99 }, null, settings, service);
-        settings.Value.BaseUrl = "https://other.example/";
+        using var vm = new TimeEntriesViewModel(settings, service, new RecordingLinkOpener());
+        var row = new TodayTimeEntryRowViewModel(vm, vm.TodayEntries, new() { Id = 99 }, null, settings, service);
+        settings.Value = settings.Value with { BaseUrl = "https://other.example/" };
         await row.ConfirmDeleteCommand.ExecuteAsync(null);
         Assert.Equal(0, service.DeleteCalls);
     }
@@ -91,15 +91,15 @@ public class ConnectionBoundaryTests
     {
         var settings = BookingLifecycleTests.CreateSettings();
         var service = new BookingLifecycleTests.ControlledTimeService { PendingCreate = new() };
-        using var vm = new TimeEntriesViewModel(settings, service);
+        using var vm = new TimeEntriesViewModel(settings, service, new RecordingLinkOpener());
         vm.ReloadFavorites();
         var old = Assert.Single(vm.FavoriteRows);
         old.SelectedActivity = new() { Id = 1 };
         var create = old.CreateTimeEntryCommand.ExecuteAsync(null);
-        settings.Value.ApiKey = "other";
+        settings.Value = settings.Value with { ApiKey = "other" };
         vm.ReloadFavorites();
-        settings.Value.ApiKey = "key";
-        settings.Value.CachedTickets = [new() { Id = 42 }];
+        settings.Value = settings.Value with { ApiKey = "key" };
+        settings.Value = settings.Value with { CachedTickets = [new() { Id = 42 }] };
         vm.ReloadFavorites();
         var callsAfterSwitch = service.EntryCalls;
         service.PendingCreate.SetResult(new() { Success = true });
@@ -115,14 +115,13 @@ public class ConnectionBoundaryTests
     {
         var settings = BookingLifecycleTests.CreateSettings();
         var service = new PendingTickets();
-        using var vm = new TicketListViewModel(service, settings);
+        using var vm = new TicketListViewModel(service, settings, new RecordingLinkOpener());
         service.PendingStatus = new();
         var old = vm.ReloadStatusFilterOptionsAsync();
-        settings.Value.BaseUrl = "https://other.example/";
-        vm.ReloadSettings();
+        settings.Value = settings.Value with { BaseUrl = "https://other.example/" };
         Assert.Contains(vm.StatusFilterOptions, option => option.Value.StatusId == 7);
         service.PendingStatus.SetException(apiError
-            ? new EasyRedmineTool.Core.Api.RedmineApiException("statuses", 500, "old failure", "")
+            ? new EasyRedmineTool.Core.Api.RedmineApiException("statuses") { StatusCode = 500, StatusText = LocalizedMessage.Literal("old failure") }
             : new InvalidOperationException("old failure"));
         await old;
         Assert.Contains(vm.StatusFilterOptions, option => option.Value.StatusId == 7);
@@ -135,22 +134,22 @@ public class ConnectionBoundaryTests
         var settings = BookingLifecycleTests.CreateSettings();
         var service = new BookingLifecycleTests.ControlledTimeService
         {
-            Entries = [new() { Id = 10, Issue_Id = 42, Hours = 1, Spent_On = RedmineDates.TodayKey() }]
+            Entries = [new() { Id = 10, IssueId = 42, Hours = 1, SpentOn = RedmineDates.FormatSpentOn(DateTime.Today) }]
         };
-        using var vm = new TimeEntriesViewModel(settings, service);
-        await vm.ReloadTodayBookedHoursAsync();
-        var original = Assert.Single(vm.TodayTimeEntries);
-        settings.Value.ApiKey = "other";
-        await vm.ReloadTodayBookedHoursAsync();
-        Assert.NotSame(original, Assert.Single(vm.TodayTimeEntries));
+        using var vm = new TimeEntriesViewModel(settings, service, new RecordingLinkOpener());
+        await vm.TodayEntries.ReloadAsync();
+        var original = Assert.Single(vm.TodayEntries.Entries);
+        settings.Value = settings.Value with { ApiKey = "other" };
+        await vm.TodayEntries.ReloadAsync();
+        Assert.NotSame(original, Assert.Single(vm.TodayEntries.Entries));
     }
 
     private sealed class PendingTickets : TicketServiceStub
     {
         public TaskCompletionSource<TicketListLoadResult> Result { get; } = new();
         public TaskCompletionSource<IReadOnlyList<StatusDto>>? PendingStatus { get; set; }
-        public override Task<TicketListLoadResult> GetTicketsForListAsync(string baseUrl, string apiKey, TicketLoadFilter filter, CancellationToken cancellationToken = default) => Result.Task;
-        public override Task<IReadOnlyList<StatusDto>> GetIssueStatusesAsync(string baseUrl, string apiKey, CancellationToken cancellationToken = default) =>
-            baseUrl.Contains("other", StringComparison.Ordinal) ? Task.FromResult<IReadOnlyList<StatusDto>>([new() { Id = 7, Name = "B status" }]) : PendingStatus?.Task ?? Task.FromResult<IReadOnlyList<StatusDto>>([]);
+        public override Task<TicketListLoadResult> GetTicketsForListAsync(RedmineConnection connection, TicketLoadFilter filter, CancellationToken cancellationToken = default) => Result.Task;
+        public override Task<IReadOnlyList<StatusDto>> GetIssueStatusesAsync(RedmineConnection connection, CancellationToken cancellationToken = default) =>
+            connection.BaseUrl.Contains("other", StringComparison.Ordinal) ? Task.FromResult<IReadOnlyList<StatusDto>>([new() { Id = 7, Name = "B status" }]) : PendingStatus?.Task ?? Task.FromResult<IReadOnlyList<StatusDto>>([]);
     }
 }

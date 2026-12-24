@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using EasyRedmineTool.Core.Configuration;
 using EasyRedmineTool.Core.Localization;
 using EasyRedmineTool.Core.Models.TimeEntries;
+using EasyRedmineTool.Core.Services;
 using EasyRedmineTool.Core.Services.Interfaces;
 
 using System.Collections.ObjectModel;
@@ -16,15 +17,19 @@ public partial class WeekOverviewViewModel : ViewModelBase, IDisposable
 {
     private readonly IAppSettingsService _appSettingsService;
     private readonly ITimeEntryService _timeEntryService;
-    private CancellationTokenSource? _loadCts;
+    private readonly TimeProvider _clock;
+    private readonly LatestOperation _load;
     private IReadOnlyList<TimeEntryDto> _entries = [];
     private LocalizedMessage _error;
 
-    public WeekOverviewViewModel(IAppSettingsService appSettingsService, ITimeEntryService timeEntryService)
+    public WeekOverviewViewModel(IAppSettingsService appSettingsService, ITimeEntryService timeEntryService, TimeProvider? clock = null)
     {
         _appSettingsService = appSettingsService;
         _timeEntryService = timeEntryService;
-        monday = BookingWeek.MondayOf(DateTime.Today);
+        _clock = clock ?? TimeProvider.System;
+        _load = new(appSettingsService.Connection, busy => IsBusy = busy);
+        appSettingsService.Connection.Changed += OnConnectionChanged;
+        monday = WorkCalendar.MondayOf(_clock.Today());
         Publish();
     }
 
@@ -41,8 +46,8 @@ public partial class WeekOverviewViewModel : ViewModelBase, IDisposable
     public ObservableCollection<WeekOverviewDay> Days { get; } = [];
     public ObservableCollection<WeekOverviewTicket> Tickets { get; } = [];
 
-    public bool IsCurrentWeek => Monday == BookingWeek.MondayOf(DateTime.Today);
-    public bool CanShowNextWeek => Monday < BookingWeek.MondayOf(DateTime.Today);
+    public bool IsCurrentWeek => Monday == WorkCalendar.MondayOf(_clock.Today());
+    public bool CanShowNextWeek => Monday < WorkCalendar.MondayOf(_clock.Today());
     public string Title => UiText.Instance.Get(TextKeys.WeekLabel, ISOWeek.GetWeekOfYear(Monday));
     public string RangeLabel => $"{UiFormats.ShortDate(Monday)} – {UiFormats.Date(Monday.AddDays(6))}";
     public double TargetHours => WorkTargets.NormalizeWeeklyTargetHours(_appSettingsService.Load().WeeklyTargetHours);
@@ -76,7 +81,7 @@ public partial class WeekOverviewViewModel : ViewModelBase, IDisposable
     private Task ShowNextWeekAsync() => CanShowNextWeek ? ShowWeekAsync(Monday.AddDays(7)) : Task.CompletedTask;
 
     [RelayCommand]
-    public Task ShowCurrentWeekAsync() => ShowWeekAsync(BookingWeek.MondayOf(DateTime.Today));
+    public Task ShowCurrentWeekAsync() => ShowWeekAsync(WorkCalendar.MondayOf(_clock.Today()));
 
     private Task ShowWeekAsync(DateTime week)
     {
@@ -94,7 +99,6 @@ public partial class WeekOverviewViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     public async Task ReloadAsync()
     {
-        CancelLoad();
         var settings = _appSettingsService.Load();
         if (string.IsNullOrWhiteSpace(settings.ApiKey))
         {
@@ -102,17 +106,13 @@ public partial class WeekOverviewViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        var cts = _loadCts = new CancellationTokenSource();
-        var identity = ConnectionIdentity.Get(settings.BaseUrl, settings.ApiKey);
+        using var operation = _load.Start();
         var week = Monday;
-        IsBusy = true;
         try
         {
             var result = await _timeEntryService.GetMyTimeEntriesAsync(
-                settings.BaseUrl, settings.ApiKey, week, week.AddDays(6), cts.Token);
-            var current = _appSettingsService.Load();
-            if (cts != _loadCts || week != Monday ||
-                identity != ConnectionIdentity.Get(current.BaseUrl, current.ApiKey))
+                settings.GetConnection(), week, week.AddDays(6), operation.Token);
+            if (!operation.IsCurrent)
             {
                 return;
             }
@@ -120,7 +120,7 @@ public partial class WeekOverviewViewModel : ViewModelBase, IDisposable
             if (result.Success)
             {
                 _entries = result.Entries.Where(entry =>
-                    RedmineDates.TryParseSpentOn(entry.Spent_On) is { } date &&
+                    RedmineDates.TryParseSpentOn(entry.SpentOn) is { } date &&
                     date >= week && date <= week.AddDays(6)).ToList();
                 _error = LocalizedMessage.None;
                 IsLoaded = true;
@@ -132,22 +132,20 @@ public partial class WeekOverviewViewModel : ViewModelBase, IDisposable
 
             Publish();
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (!operation.IsCurrent)
         {
             // A newer load replaced this one.
         }
-        finally
-        {
-            if (cts == _loadCts) IsBusy = false;
-        }
     }
 
-    /// <summary>Forgets the loaded entries and returns to the current week, e.g. after the connection changed.</summary>
-    public void Reset()
+    private void OnConnectionChanged(object? sender, EventArgs e) => Reset();
+
+    /// <summary>Forgets the loaded entries and returns to the current week.</summary>
+    private void Reset()
     {
-        CancelLoad();
+        _load.Cancel();
         Clear();
-        Monday = BookingWeek.MondayOf(DateTime.Today);
+        Monday = WorkCalendar.MondayOf(_clock.Today());
         Publish();
     }
 
@@ -165,7 +163,7 @@ public partial class WeekOverviewViewModel : ViewModelBase, IDisposable
         var settings = _appSettingsService.Load();
         var dailyTarget = WorkTargets.DailyTargetHours(settings.WeeklyTargetHours);
         var byDay = _entries
-            .Select(entry => (Date: RedmineDates.TryParseSpentOn(entry.Spent_On), entry.Hours))
+            .Select(entry => (Date: RedmineDates.TryParseSpentOn(entry.SpentOn), entry.Hours))
             .Where(item => item.Date.HasValue)
             .GroupBy(item => item.Date!.Value)
             .ToDictionary(group => group.Key, group => Math.Round(group.Sum(item => item.Hours), 2));
@@ -182,7 +180,7 @@ public partial class WeekOverviewViewModel : ViewModelBase, IDisposable
                 UiFormats.ShortWeekday(date),
                 IsLoaded ? UiFormats.Hours(hours) : "–",
                 scale > 0 ? hours / scale : 0,
-                date == DateTime.Today));
+                date == _clock.Today()));
         }
 
         var subjects = settings.CachedTickets
@@ -191,23 +189,19 @@ public partial class WeekOverviewViewModel : ViewModelBase, IDisposable
         Tickets.Clear();
         foreach (var ticket in WeeklySummaryBuilder.Build(_entries, subjects).SelectMany(row => row.Tickets))
         {
-            Tickets.Add(new WeekOverviewTicket(ticket.IssueId, ticket.Subject, ticket.HoursDisplay));
+            Tickets.Add(new WeekOverviewTicket(
+                ticket.IssueId,
+                ticket.Subject ?? UiText.Instance[TextKeys.SummaryUnknownTicket],
+                UiFormats.Hours(ticket.Hours)));
         }
 
         OnPropertyChanged(string.Empty);
     }
 
-    private void CancelLoad()
-    {
-        _loadCts?.Cancel();
-        _loadCts?.Dispose();
-        _loadCts = null;
-        IsBusy = false;
-    }
-
     public void Dispose()
     {
-        CancelLoad();
+        _appSettingsService.Connection.Changed -= OnConnectionChanged;
+        _load.Dispose();
         GC.SuppressFinalize(this);
     }
 }

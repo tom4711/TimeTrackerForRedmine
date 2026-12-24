@@ -1,5 +1,6 @@
 namespace EasyRedmineTool.Core.Api;
 
+using EasyRedmineTool.Core.Configuration;
 using EasyRedmineTool.Core.Models.TimeEntries;
 using EasyRedmineTool.Core.Models.Tickets;
 
@@ -8,77 +9,60 @@ using TicketStatusFilterKind = EasyRedmineTool.Core.Models.Tickets.TicketStatusF
 
 public interface IEasyRedmineApiClient
 {
-    Task<HttpResponseMessage> GetCurrentUserAsync(string baseUrl, string apiKey, CancellationToken cancellationToken = default);
-
-    Task<int?> GetCurrentUserIdAsync(string baseUrl, string apiKey, CancellationToken cancellationToken = default);
+    Task<int?> GetCurrentUserIdAsync(RedmineConnection connection, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<StatusDto>> GetIssueStatusesAsync(
-        string baseUrl,
-        string apiKey,
+        RedmineConnection connection,
         CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<IssueDto>> GetIssuesAsync(
-        string baseUrl,
-        string apiKey,
+        RedmineConnection connection,
         TicketAssigneeFilter assigneeFilter,
         TicketStatusFilterKind statusKind,
         int? statusId = null,
         CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<IssueDto>> GetAllMyOpenIssuesAsync(
-        string baseUrl,
-        string apiKey,
-        CancellationToken cancellationToken = default);
-
     Task<IssueResponse?> GetIssueByIdAsync(
-        string baseUrl,
-        string apiKey,
+        RedmineConnection connection,
         int issueId,
         CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<TimeEntryDto>> GetAllMyTimeEntriesAsync(
-        string baseUrl,
-        string apiKey,
+        RedmineConnection connection,
         DateTime from,
         DateTime to,
         CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<IssueDto>> GetIssuesByIdsAsync(
-        string baseUrl,
-        string apiKey,
+        RedmineConnection connection,
         IReadOnlyList<int> issueIds,
         CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<TimeEntryActivityDto>> GetTimeEntryActivitiesAsync(
-        string baseUrl,
-        string apiKey,
+        RedmineConnection connection,
         int? issueId = null,
         int? projectId = null,
         CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<TimeEntryCustomFieldValueDto>> GetRecentTimeEntryCustomFieldValuesAsync(
-        string baseUrl,
-        string apiKey,
+        RedmineConnection connection,
         int? issueId = null,
         int? projectId = null,
         CancellationToken cancellationToken = default);
 
-    Task<HttpResponseMessage> CreateTimeEntryAsync(
-        string baseUrl,
-        string apiKey,
-        TimeEntryCreateRequest request,
+    Task CreateTimeEntryAsync(
+        RedmineConnection connection,
+        TimeEntryRequest request,
         CancellationToken cancellationToken = default);
 
-    Task<HttpResponseMessage> UpdateTimeEntryAsync(
-        string baseUrl,
-        string apiKey,
+    Task UpdateTimeEntryAsync(
+        RedmineConnection connection,
         int timeEntryId,
-        TimeEntryUpdateRequest request,
+        TimeEntryRequest request,
         CancellationToken cancellationToken = default);
 
-    Task<HttpResponseMessage> DeleteTimeEntryAsync(
-        string baseUrl,
-        string apiKey,
+    Task DeleteTimeEntryAsync(
+        RedmineConnection connection,
         int timeEntryId,
         CancellationToken cancellationToken = default);
 }

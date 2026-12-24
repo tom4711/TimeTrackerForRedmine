@@ -1,6 +1,7 @@
 namespace EasyRedmineTool.Tests;
 
 using EasyRedmineTool.Core.Api;
+using EasyRedmineTool.Core.Configuration;
 using EasyRedmineTool.Core.Models.TimeEntries;
 using EasyRedmineTool.Core.Models.Tickets;
 using EasyRedmineTool.Core.Services;
@@ -14,10 +15,10 @@ public class TicketServiceCacheTests
         var service = new TicketService(apiClient);
 
         var filter = new TicketLoadFilter { OnlyTimeEntryTickets = true };
-        await service.GetTicketsForListAsync("https://redmine.example/", "secret", filter);
-        await service.GetTicketsForListAsync("https://redmine.example/", "secret", filter);
+        await service.GetTicketsForListAsync(TestConnection.Redmine, filter);
+        await service.GetTicketsForListAsync(TestConnection.Redmine, filter);
         service.InvalidateTimeEntryCache();
-        await service.GetTicketsForListAsync("https://redmine.example/", "secret", filter);
+        await service.GetTicketsForListAsync(TestConnection.Redmine, filter);
 
         Assert.Equal(2, apiClient.TimeEntryRequestCount);
     }
@@ -29,8 +30,7 @@ public class TicketServiceCacheTests
         var service = new TicketService(apiClient);
 
         await service.GetTicketsForListAsync(
-            "https://redmine.example/",
-            "secret",
+            TestConnection.Redmine,
             new TicketLoadFilter { OnlyTimeEntryTickets = false });
 
         Assert.Equal(0, apiClient.TimeEntryRequestCount);
@@ -44,16 +44,16 @@ public class TicketServiceCacheTests
         var api = new CountingTimeEntryApiClient { Load = count => count == 1 ? oldGate.Task : freshGate.Task };
         var service = new TicketService(api);
         var filter = new TicketLoadFilter { OnlyTimeEntryTickets = true };
-        var oldLoad = service.GetTicketsForListAsync("https://redmine.example/", "secret", filter);
+        var oldLoad = service.GetTicketsForListAsync(TestConnection.Redmine, filter);
         service.InvalidateTimeEntryCache();
-        var newLoad = service.GetTicketsForListAsync("https://redmine.example/", "secret", filter);
-        oldGate.SetResult([new() { Issue_Id = 1 }]);
+        var newLoad = service.GetTicketsForListAsync(TestConnection.Redmine, filter);
+        oldGate.SetResult([new() { IssueId = 1 }]);
         await oldLoad;
-        var otherNewReader = service.GetTicketsForListAsync("https://redmine.example/", "secret", filter);
-        freshGate.SetResult([new() { Issue_Id = 2 }]);
+        var otherNewReader = service.GetTicketsForListAsync(TestConnection.Redmine, filter);
+        freshGate.SetResult([new() { IssueId = 2 }]);
         Assert.Equal(2, (await newLoad).Tickets[0].Id);
         Assert.Equal(2, (await otherNewReader).Tickets[0].Id);
-        Assert.Equal(2, (await service.GetTicketsForListAsync("https://redmine.example/", "secret", filter)).Tickets[0].Id);
+        Assert.Equal(2, (await service.GetTicketsForListAsync(TestConnection.Redmine, filter)).Tickets[0].Id);
         Assert.Equal(2, api.TimeEntryRequestCount);
     }
 
@@ -65,8 +65,8 @@ public class TicketServiceCacheTests
         var service = new TicketService(api);
         var filter = new TicketLoadFilter { OnlyTimeEntryTickets = true };
         using var cancellation = new CancellationTokenSource();
-        var first = service.GetTicketsForListAsync("https://redmine.example/", "secret", filter, cancellation.Token);
-        var second = service.GetTicketsForListAsync("https://redmine.example/", "secret", filter);
+        var first = service.GetTicketsForListAsync(TestConnection.Redmine, filter, cancellation.Token);
+        var second = service.GetTicketsForListAsync(TestConnection.Redmine, filter);
         cancellation.Cancel();
         gate.SetResult([]);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
@@ -79,30 +79,24 @@ public class TicketServiceCacheTests
         public int TimeEntryRequestCount { get; private set; }
         public Func<int, Task<IReadOnlyList<TimeEntryDto>>>? Load { get; init; }
 
-        public override Task<int?> GetCurrentUserIdAsync(string baseUrl, string apiKey, CancellationToken cancellationToken = default) =>
+        public override Task<int?> GetCurrentUserIdAsync(RedmineConnection connection, CancellationToken cancellationToken = default) =>
             Task.FromResult<int?>(1);
 
         public override Task<IReadOnlyList<StatusDto>> GetIssueStatusesAsync(
-            string baseUrl,
-            string apiKey,
+            RedmineConnection connection,
             CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<StatusDto>>([]);
 
         public override Task<IReadOnlyList<IssueDto>> GetIssuesAsync(
-            string baseUrl,
-            string apiKey,
+            RedmineConnection connection,
             TicketAssigneeFilter assigneeFilter,
             TicketStatusFilterKind statusKind,
             int? statusId = null,
             CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<IssueDto>>([]);
 
-        public override Task<IReadOnlyList<IssueDto>> GetAllMyOpenIssuesAsync(string baseUrl, string apiKey, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<IssueDto>>([]);
-
         public override Task<IReadOnlyList<TimeEntryDto>> GetAllMyTimeEntriesAsync(
-            string baseUrl,
-            string apiKey,
+            RedmineConnection connection,
             DateTime from,
             DateTime to,
             CancellationToken cancellationToken = default)
@@ -112,8 +106,7 @@ public class TicketServiceCacheTests
         }
 
         public override Task<IReadOnlyList<IssueDto>> GetIssuesByIdsAsync(
-            string baseUrl,
-            string apiKey,
+            RedmineConnection connection,
             IReadOnlyList<int> issueIds,
             CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<IssueDto>>(issueIds.Select(id => new IssueDto { Id = id }).ToList());

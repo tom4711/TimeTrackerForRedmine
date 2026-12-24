@@ -14,6 +14,4 @@ public static class RedmineDates
 
     public static string FormatSpentOn(DateTime date) =>
         date.ToString(SpentOnFormat, CultureInfo.InvariantCulture);
-
-    public static string TodayKey() => FormatSpentOn(DateTime.Today);
 }

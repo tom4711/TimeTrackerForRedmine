@@ -6,12 +6,11 @@ using Microsoft.Extensions.DependencyInjection;
 public sealed class HttpRegistrationTests
 {
     [Fact]
-    public void Redmine_client_does_not_follow_redirects()
+    public void Every_registered_service_can_be_built()
     {
-        using var services = new ServiceCollection().AddEasyRedmineToolMobile(new FallbackMobilePlatform()).BuildServiceProvider();
-        var handler = services.GetRequiredService<IHttpMessageHandlerFactory>().CreateHandler(nameof(EasyRedmineApiClient));
-        while (handler is DelegatingHandler wrapper) handler = wrapper.InnerHandler!;
+        using var services = new ServiceCollection().AddEasyRedmineToolMobile(new FallbackMobilePlatform())
+            .BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
 
-        Assert.False(Assert.IsType<SocketsHttpHandler>(handler).AllowAutoRedirect);
+        Assert.IsType<DemoAwareRedmineApiClient>(services.GetRequiredService<IEasyRedmineApiClient>());
     }
 }

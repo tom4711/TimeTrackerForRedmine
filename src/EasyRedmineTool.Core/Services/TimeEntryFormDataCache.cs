@@ -1,5 +1,6 @@
 namespace EasyRedmineTool.Core.Services;
 
+using EasyRedmineTool.Core.Configuration;
 using EasyRedmineTool.Core.Models.TimeEntries;
 
 using System.Globalization;
@@ -72,8 +73,8 @@ internal sealed class TimeEntryFormDataCache(TimeProvider? clock = null)
     }
 
     /// <summary>Redmine manages activities per project; the ticket only matters while its project is unknown.</summary>
-    public static string BuildActivitiesKey(string baseUrl, string apiKey, int? issueId, int? projectId) =>
+    public static string BuildActivitiesKey(RedmineConnection connection, int? issueId, int? projectId) =>
         projectId is { } project
-            ? $"{baseUrl}|{apiKey}|project:{project.ToString(CultureInfo.InvariantCulture)}"
-            : $"{baseUrl}|{apiKey}|issue:{issueId?.ToString(CultureInfo.InvariantCulture) ?? "-"}";
+            ? $"{connection.Id}|project:{project.ToString(CultureInfo.InvariantCulture)}"
+            : $"{connection.Id}|issue:{issueId?.ToString(CultureInfo.InvariantCulture) ?? "-"}";
 }

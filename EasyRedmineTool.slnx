@@ -3,6 +3,7 @@
     <Project Path="src/EasyRedmineTool.Core/EasyRedmineTool.Core.csproj" />
     <Project Path="src/EasyRedmineTool.Desktop/EasyRedmineTool.Desktop.csproj" />
     <Project Path="src/EasyRedmineTool.Mobile/EasyRedmineTool.Mobile.csproj" />
+    <Project Path="src/EasyRedmineTool.UI/EasyRedmineTool.UI.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/EasyRedmineTool.Testing/EasyRedmineTool.Testing.csproj" />

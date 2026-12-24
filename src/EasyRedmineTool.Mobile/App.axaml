@@ -7,8 +7,8 @@
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <ResourceInclude Source="avares://EasyRedmineTool.Mobile/Styles/Shared/ThemeBrushes.axaml" />
-                <ResourceInclude Source="avares://EasyRedmineTool.Mobile/Styles/Shared/Icons.axaml" />
+                <ResourceInclude Source="avares://EasyRedmineTool.UI/Styles/ThemeBrushes.axaml" />
+                <ResourceInclude Source="avares://EasyRedmineTool.UI/Styles/Icons.axaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>
@@ -16,7 +16,7 @@
     <Application.Styles>
         <FluentTheme />
         <materialIcons:MaterialIconStyles />
-        <StyleInclude Source="avares://EasyRedmineTool.Mobile/Styles/Shared/AppButtons.axaml" />
+        <StyleInclude Source="avares://EasyRedmineTool.UI/Styles/AppButtons.axaml" />
         <StyleInclude Source="avares://EasyRedmineTool.Mobile/Styles/MobileStyles.axaml" />
     </Application.Styles>
 </Application>

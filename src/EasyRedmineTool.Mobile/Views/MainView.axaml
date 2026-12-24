@@ -1,7 +1,9 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:EasyRedmineTool.Mobile.ViewModels"
+             xmlns:ui="using:EasyRedmineTool.UI"
              xmlns:loc="using:EasyRedmineTool.Core.Localization"
+             xmlns:shared="using:EasyRedmineTool.UI.Views"
              xmlns:views="using:EasyRedmineTool.Mobile.Views"
              xmlns:core="using:EasyRedmineTool.Core.ViewModels"
              xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
@@ -16,48 +18,48 @@
                TextWrapping="Wrap"
                VerticalAlignment="Center"
                HorizontalAlignment="Center"
-               Text="{Binding [shell.loading], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
+               Text="{ui:Text {x:Static loc:TextKeys.ShellLoading}}"
                IsVisible="{Binding $parent[UserControl].DataContext, Converter={x:Static ObjectConverters.IsNull}}" />
 
     <Grid RowDefinitions="Auto,Auto,*,Auto"
           IsVisible="{Binding $parent[UserControl].DataContext, Converter={x:Static ObjectConverters.IsNotNull}}"
-          IsEnabled="{Binding !TimeEntries.IsTimerPromptVisible}">
+          IsEnabled="{Binding !TimeEntries.Timers.IsTimerPromptVisible}">
       <!-- Header -->
       <Border Grid.Row="0" Classes="app-header" x:Name="Header">
         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
           <Button Grid.Column="0"
                   Classes="ghost icon-button"
                   IsVisible="{Binding IsDetailOpen}"
-                  AutomationProperties.Name="{Binding [shell.back], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
+                  AutomationProperties.Name="{ui:Text {x:Static loc:TextKeys.ShellBack}}"
                   Command="{Binding CloseDetailCommand}">
             <mi:MaterialIcon Kind="ChevronLeft" Width="26" Height="26" />
           </Button>
           <TextBlock Grid.Column="1" Classes="header-title" Text="{Binding PageTitle}" />
           <StackPanel Grid.Column="2" Spacing="3" VerticalAlignment="Center" Width="120">
-            <TextBlock Classes="caption" HorizontalAlignment="Right" FontWeight="SemiBold" Text="{Binding TodayProgressLabel}" />
+            <TextBlock Classes="caption" HorizontalAlignment="Right" FontWeight="SemiBold" Text="{Binding Status.TodayProgressLabel}" />
             <ProgressBar Minimum="0"
-                         Maximum="{Binding DailyTargetHours}"
-                         Value="{Binding TodayProgressValue}"
+                         Maximum="{Binding Status.DailyTargetHours}"
+                         Value="{Binding Status.TodayProgressValue}"
                          Height="6" MinHeight="6" MinWidth="0" CornerRadius="3" />
           </StackPanel>
         </Grid>
       </Border>
 
       <StackPanel Grid.Row="1">
-        <Border Classes="notice" Margin="16,10,16,0" IsVisible="{Binding HasPersistenceWarning}">
-          <TextBlock Text="{Binding PersistenceWarning}" TextWrapping="Wrap" />
+        <Border Classes="notice" Margin="16,10,16,0" IsVisible="{Binding Status.HasPersistenceWarning}">
+          <TextBlock Text="{Binding Status.PersistenceWarning}" TextWrapping="Wrap" />
         </Border>
-        <Border Classes="notice" Margin="16,10,16,0" IsVisible="{Binding HasUnexpectedError}">
+        <Border Classes="notice" Margin="16,10,16,0" IsVisible="{Binding Status.HasUnexpectedError}">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-            <TextBlock Text="{Binding [shell.unexpectedError], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" TextWrapping="Wrap" VerticalAlignment="Center" />
-            <Button Grid.Column="1" Classes="ghost compact" Content="{Binding [shell.unexpectedError.dismiss], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" Command="{Binding DismissUnexpectedErrorCommand}" />
+            <TextBlock Text="{ui:Text {x:Static loc:TextKeys.ShellUnexpectedError}}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Classes="ghost compact" Content="{ui:Text {x:Static loc:TextKeys.ShellUnexpectedErrorDismiss}}" Command="{Binding Status.DismissUnexpectedErrorCommand}" />
           </Grid>
         </Border>
 
         <!-- Running and paused work timers, visible on every page -->
         <ScrollViewer x:Name="TimerStrip" MaxHeight="96" HorizontalScrollBarVisibility="Disabled"
-                      IsVisible="{Binding TimeEntries.HasActiveTimers}">
-          <ItemsControl ItemsSource="{Binding TimeEntries.ActiveTimers}">
+                      IsVisible="{Binding TimeEntries.Timers.HasActiveTimers}">
+          <ItemsControl ItemsSource="{Binding TimeEntries.Timers.ActiveTimers}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="core:ActiveTimerViewModel">
                 <Border Classes="row-divider" Background="{DynamicResource AppNavActiveBackgroundBrush}">
@@ -95,36 +97,36 @@
           <Button Grid.Column="0" Classes="tab" Classes.active="{Binding IsBookTab}" Command="{Binding ShowBookCommand}">
             <StackPanel Spacing="2">
               <mi:MaterialIcon Kind="TimerPlusOutline" />
-              <TextBlock Text="{Binding [shell.tab.book], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+              <TextBlock Text="{ui:Text {x:Static loc:TextKeys.ShellTabBook}}" />
             </StackPanel>
           </Button>
           <Button Grid.Column="1" Classes="tab" Classes.active="{Binding IsTodayTab}" Command="{Binding ShowTodayCommand}">
             <StackPanel Spacing="2">
               <mi:MaterialIcon Kind="CalendarToday" />
-              <TextBlock Text="{Binding [shell.tab.today], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+              <TextBlock Text="{ui:Text {x:Static loc:TextKeys.ShellTabToday}}" />
             </StackPanel>
           </Button>
           <Button Grid.Column="2" Classes="tab" Classes.active="{Binding IsWeekTab}" Command="{Binding ShowWeekCommand}">
             <StackPanel Spacing="2">
               <mi:MaterialIcon Kind="ChartBar" />
-              <TextBlock Text="{Binding [shell.tab.week], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+              <TextBlock Text="{ui:Text {x:Static loc:TextKeys.ShellTabWeek}}" />
             </StackPanel>
           </Button>
           <Button Grid.Column="3" Classes="tab" Classes.active="{Binding IsTicketsTab}" Command="{Binding ShowTicketsCommand}">
             <StackPanel Spacing="2">
               <mi:MaterialIcon Kind="FormatListBulleted" />
-              <TextBlock Text="{Binding [shell.nav.tickets], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+              <TextBlock Text="{ui:Text {x:Static loc:TextKeys.ShellNavTickets}}" />
             </StackPanel>
           </Button>
           <Button Grid.Column="4" Classes="tab" Classes.active="{Binding IsSettingsTab}" Command="{Binding ShowSettingsCommand}">
             <StackPanel Spacing="2">
               <mi:MaterialIcon Kind="CogOutline" />
-              <TextBlock Text="{Binding [shell.nav.settings], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+              <TextBlock Text="{ui:Text {x:Static loc:TextKeys.ShellNavSettings}}" />
             </StackPanel>
           </Button>
         </Grid>
       </Border>
     </Grid>
-    <views:TimerPromptView DataContext="{Binding TimeEntries}" />
+    <shared:TimerPromptView DataContext="{Binding TimeEntries.Timers}" />
   </Panel>
 </UserControl>

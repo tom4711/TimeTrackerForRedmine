@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:EasyRedmineTool.Mobile.ViewModels"
              xmlns:core="using:EasyRedmineTool.Core.ViewModels"
+             xmlns:ui="using:EasyRedmineTool.UI"
              xmlns:loc="using:EasyRedmineTool.Core.Localization"
              xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              x:Class="EasyRedmineTool.Mobile.Views.WeekView"
@@ -13,7 +14,7 @@
           <StackPanel Spacing="10">
             <Grid ColumnDefinitions="Auto,*,Auto">
               <Button Grid.Column="0" Classes="ghost icon-button"
-                      AutomationProperties.Name="{Binding [mobile.week.previous], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
+                      AutomationProperties.Name="{ui:Text {x:Static loc:TextKeys.MobileWeekPrevious}}"
                       Command="{Binding Week.ShowPreviousWeekCommand}">
                 <mi:MaterialIcon Kind="ChevronLeft" />
               </Button>
@@ -22,7 +23,7 @@
                 <TextBlock Classes="caption" HorizontalAlignment="Center" Text="{Binding Week.RangeLabel}" />
               </StackPanel>
               <Button Grid.Column="2" Classes="ghost icon-button"
-                      AutomationProperties.Name="{Binding [mobile.week.next], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
+                      AutomationProperties.Name="{ui:Text {x:Static loc:TextKeys.MobileWeekNext}}"
                       Command="{Binding Week.ShowNextWeekCommand}"
                       IsEnabled="{Binding Week.CanShowNextWeek}">
                 <mi:MaterialIcon Kind="ChevronRight" />
@@ -31,7 +32,7 @@
             <Grid ColumnDefinitions="44,*,44">
               <TextBlock Grid.Column="1" FontSize="30" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Text="{Binding Week.TotalLabel}" />
               <Button Grid.Column="2" Classes="ghost icon-button"
-                      AutomationProperties.Name="{Binding [summary.refresh], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
+                      AutomationProperties.Name="{ui:Text {x:Static loc:TextKeys.SummaryRefresh}}"
                       Command="{Binding RefreshWeekCommand}">
                 <mi:MaterialIcon Kind="Refresh" />
               </Button>
@@ -66,7 +67,7 @@
         </Border>
 
         <Border Classes="card" Padding="16" IsVisible="{Binding Week.IsEmpty}">
-          <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding [mobile.week.empty], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+          <TextBlock Classes="caption" TextWrapping="Wrap" Text="{ui:Text {x:Static loc:TextKeys.MobileWeekEmpty}}" />
         </Border>
 
         <Border Classes="card" ClipToBounds="True" IsVisible="{Binding Week.HasTickets}">
@@ -94,7 +95,7 @@
                      IsVisible="{Binding RecentWeeks.StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         </Panel>
 
-        <TextBlock Classes="card-title" Text="{Binding [mobile.week.recent], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
+        <TextBlock Classes="card-title" Text="{ui:Text {x:Static loc:TextKeys.MobileWeekRecent}}"
                    IsVisible="{Binding RecentWeeks.HasWeeks}" />
 
         <Border Classes="card" ClipToBounds="True" IsVisible="{Binding RecentWeeks.HasWeeks}">

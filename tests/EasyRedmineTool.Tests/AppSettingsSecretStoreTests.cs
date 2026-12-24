@@ -1,5 +1,6 @@
 namespace EasyRedmineTool.Tests;
 
+using EasyRedmineTool.Core.Localization;
 using EasyRedmineTool.Core.Api;
 using EasyRedmineTool.Core.Configuration;
 using EasyRedmineTool.Core.Models;
@@ -25,8 +26,8 @@ public sealed class AppSettingsSecretStoreTests : IDisposable
     {
         var service = Create();
         await service.InitializeAsync();
-        service.Update(s => { s.BaseUrl = "https://redmine.example"; s.ApiKey = "top-secret"; });
-        service.Update(s => s.FavoriteTicketIds = [7]);
+        service.Update(s => s with { BaseUrl = "https://redmine.example", ApiKey = "top-secret" });
+        service.Update(s => s with { FavoriteTicketIds = [7] });
         await service.FlushAsync();
 
         Assert.True(service.IsApiKeyStoredSecurely);
@@ -46,22 +47,22 @@ public sealed class AppSettingsSecretStoreTests : IDisposable
     {
         var service = Create();
         await service.InitializeAsync();
-        service.Update(s =>
+        service.Update(s => s with
         {
-            s.BaseUrl = "https://redmine.example";
-            s.ApiKey = "top-secret";
+            BaseUrl = "https://redmine.example",
+            ApiKey = "top-secret"
         });
-        service.Update(s =>
+        service.Update(s => s with
         {
-            s.FavoriteTicketIds = [7];
-            s.TimeEntryCustomFieldDefaults = [new TimeEntryCustomFieldDefault { Id = 3, Name = "Ort", Value = "Büro" }];
+            FavoriteTicketIds = [7],
+            TimeEntryCustomFieldDefaults = [new TimeEntryCustomFieldDefault { Id = 3, Name = "Ort", Value = "Büro" }]
         });
         await service.FlushAsync();
 
-        service.Update(s =>
+        service.Update(s => s with
         {
-            s.BaseUrl = DemoMode.BaseUrl;
-            s.ApiKey = DemoMode.ApiKey;
+            BaseUrl = DemoMode.BaseUrl,
+            ApiKey = DemoMode.ApiKey
         });
         await service.FlushAsync();
 
@@ -69,22 +70,22 @@ public sealed class AppSettingsSecretStoreTests : IDisposable
         Assert.Equal(DemoMode.BaseUrl, parked.BaseUrl);
         Assert.Equal(DemoMode.ApiKey, parked.ApiKey);
         Assert.Empty(parked.FavoriteTicketIds);
-        Assert.Equal("https://redmine.example", parked.SuspendedBaseUrl);
-        Assert.Equal("top-secret", parked.SuspendedApiKey);
-        Assert.Equal([7], parked.SuspendedFavoriteTicketIds);
-        Assert.Equal("Büro", Assert.Single(parked.SuspendedTimeEntryCustomFieldDefaults).Value);
+        Assert.Equal("https://redmine.example", parked.ParkedConnection!.BaseUrl);
+        Assert.Equal("top-secret", parked.ParkedConnection!.ApiKey);
+        Assert.Equal([7], parked.ParkedConnection!.FavoriteTicketIds);
+        Assert.Equal("Büro", Assert.Single(parked.ParkedConnection!.TimeEntryCustomFieldDefaults).Value);
         Assert.DoesNotContain("top-secret", await File.ReadAllTextAsync(SettingsPath));
         Assert.Contains("top-secret", _store.Values.Values);
 
         var restarted = Create();
         await restarted.InitializeAsync();
-        Assert.Equal("top-secret", restarted.Load().SuspendedApiKey);
-        Assert.Equal([7], restarted.Load().SuspendedFavoriteTicketIds);
+        Assert.Equal("top-secret", restarted.Load().ParkedConnection!.ApiKey);
+        Assert.Equal([7], restarted.Load().ParkedConnection!.FavoriteTicketIds);
 
-        restarted.Update(s =>
+        restarted.Update(s => s with
         {
-            s.BaseUrl = s.SuspendedBaseUrl;
-            s.ApiKey = s.SuspendedApiKey;
+            BaseUrl = s.ParkedConnection!.BaseUrl,
+            ApiKey = s.ParkedConnection!.ApiKey
         });
         await restarted.FlushAsync();
 
@@ -93,9 +94,7 @@ public sealed class AppSettingsSecretStoreTests : IDisposable
         Assert.Equal("top-secret", restored.ApiKey);
         Assert.Equal([7], restored.FavoriteTicketIds);
         Assert.Equal("Büro", Assert.Single(restored.TimeEntryCustomFieldDefaults).Value);
-        Assert.Equal(string.Empty, restored.SuspendedBaseUrl);
-        Assert.Equal(string.Empty, restored.SuspendedApiKey);
-        Assert.Empty(restored.SuspendedFavoriteTicketIds);
+        Assert.Null(restored.ParkedConnection);
         Assert.DoesNotContain("top-secret", await File.ReadAllTextAsync(SettingsPath));
         Assert.Equal(["top-secret"], _store.Values.Values);
     }
@@ -105,16 +104,16 @@ public sealed class AppSettingsSecretStoreTests : IDisposable
     {
         var service = Create();
         await service.InitializeAsync();
-        service.Update(s => { s.BaseUrl = "https://redmine.example"; s.ApiKey = "top-secret"; });
+        service.Update(s => s with { BaseUrl = "https://redmine.example", ApiKey = "top-secret" });
         await service.FlushAsync();
-        service.Update(s => { s.BaseUrl = DemoMode.BaseUrl; s.ApiKey = DemoMode.ApiKey; });
+        service.Update(s => s with { BaseUrl = DemoMode.BaseUrl, ApiKey = DemoMode.ApiKey });
         await service.FlushAsync();
-        service.Update(s => { s.BaseUrl = "https://other.example"; s.ApiKey = "other-key"; });
+        service.Update(s => s with { BaseUrl = "https://other.example", ApiKey = "other-key" });
         await service.FlushAsync();
 
         var current = service.Load();
         Assert.Equal("https://other.example", current.BaseUrl);
-        Assert.Equal(string.Empty, current.SuspendedApiKey);
+        Assert.Null(current.ParkedConnection);
         Assert.Equal(["other-key"], _store.Values.Values);
     }
 
@@ -123,14 +122,14 @@ public sealed class AppSettingsSecretStoreTests : IDisposable
     {
         var service = Create();
         await service.InitializeAsync();
-        service.Update(s => { s.BaseUrl = "https://redmine.example"; s.ApiKey = "first"; });
+        service.Update(s => s with { BaseUrl = "https://redmine.example", ApiKey = "first" });
         await service.FlushAsync();
-        service.Update(s => s.ApiKey = "second");
+        service.Update(s => s with { ApiKey = "second" });
         await service.FlushAsync();
 
         Assert.Equal(["second"], _store.Values.Values);
 
-        service.Update(s => s.ApiKey = string.Empty);
+        service.Update(s => s with { ApiKey = string.Empty });
         await service.FlushAsync();
         Assert.Empty(_store.Values);
 
@@ -145,7 +144,7 @@ public sealed class AppSettingsSecretStoreTests : IDisposable
     {
         var plain = new AppSettingsService(SettingsPath, NullLogger<AppSettingsService>.Instance);
         await plain.InitializeAsync();
-        plain.Update(s => { s.BaseUrl = "https://redmine.example"; s.ApiKey = "legacy"; });
+        plain.Update(s => s with { BaseUrl = "https://redmine.example", ApiKey = "legacy" });
         await plain.FlushAsync();
         Assert.Contains("legacy", await File.ReadAllTextAsync(SettingsPath));
 
@@ -163,8 +162,8 @@ public sealed class AppSettingsSecretStoreTests : IDisposable
     {
         var service = Create();
         await service.InitializeAsync();
-        service.Update(s => { s.BaseUrl = "https://redmine.example"; s.ApiKey = "gone"; s.WeeklyTargetHours = 30; });
-        service.Update(s => s.FavoriteTicketIds = [1]);
+        service.Update(s => s with { BaseUrl = "https://redmine.example", ApiKey = "gone", WeeklyTargetHours = 30 });
+        service.Update(s => s with { FavoriteTicketIds = [1] });
         await service.FlushAsync();
         _store.Values.Clear();
 
@@ -177,7 +176,7 @@ public sealed class AppSettingsSecretStoreTests : IDisposable
         Assert.Equal(30, loaded.WeeklyTargetHours);
         Assert.Empty(loaded.FavoriteTicketIds);
 
-        restarted.Update(s => s.ApiKey = "new");
+        restarted.Update(s => s with { ApiKey = "new" });
         await restarted.FlushAsync();
         var again = Create();
         await again.InitializeAsync();
@@ -189,7 +188,7 @@ public sealed class AppSettingsSecretStoreTests : IDisposable
     {
         var service = Create(new FailingSecretStore());
         await service.InitializeAsync();
-        service.Update(s => { s.BaseUrl = "https://redmine.example"; s.ApiKey = "secret"; });
+        service.Update(s => s with { BaseUrl = "https://redmine.example", ApiKey = "secret" });
         await Assert.ThrowsAsync<IOException>(() => service.FlushAsync());
         Assert.NotNull(service.LastPersistenceError);
         Assert.False(File.Exists(SettingsPath) && (await File.ReadAllTextAsync(SettingsPath)).Contains("secret", StringComparison.Ordinal));
@@ -206,8 +205,8 @@ public sealed class AppSettingsSecretStoreTests : IDisposable
 
     private sealed class NoConnectionTest : IConnectionTestService
     {
-        public Task<ConnectionTestResult> TestConnectionAsync(ConnectionTestRequest request, CancellationToken cancellationToken = default) =>
-            Task.FromResult(new ConnectionTestResult { Success = true, Message = "ok" });
+        public Task<ConnectionTestResult> TestConnectionAsync(RedmineConnection connection, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new ConnectionTestResult(true, LocalizedMessage.Literal("ok")));
     }
 
     internal sealed class InMemorySecretStore : ISecretStore

@@ -151,12 +151,17 @@ graph TB
 
 | Projekt | Rolle |
 |---------|-------|
-| `EasyRedmineTool.Desktop` | Avalonia-UI, Styles, Einstiegspunkt |
+| `EasyRedmineTool.Desktop` | Avalonia-UI für den Desktop, Einstiegspunkt |
 | `EasyRedmineTool.Mobile` | Gemeinsame Telefon-Oberfläche |
+| `EasyRedmineTool.UI` | Was Desktop und Telefon gleich zeigen: Farben, Styles, Konverter, Timer-Rückfrage, Tagesfortschritt |
 | `EasyRedmineTool.iOS` | iPhone-Host, nicht Teil der Solution (siehe [docs/ios.md](docs/ios.md)) |
 | `EasyRedmineTool.Core` | ViewModels, Services, API-Client, Modelle |
 | `EasyRedmineTool.Tests` | Unit-Tests für Kernlogik |
 | `EasyRedmineTool.Desktop.Tests` | Avalonia-Headless-Tests für Layout, Binding und Virtualisierung |
+
+In `Core` kennen API, Services, Modelle und Fachlogik weder die ViewModels noch die eingestellte Sprache. Texte geben sie als `LocalizedMessage` (Schlüssel und Werte) zurück, erst die ViewModels machen daraus einen Satz. `LayerTests` prüft das.
+
+`AddEasyRedmineToolCore` registriert alles, was Desktop und Telefon gemeinsam haben, auch den HTTP-Client mit seinen Zeitgrenzen. Die Oberflächen ergänzen nur ihre eigenen Teile.
 
 **Tech-Stack:** Avalonia 12 · CommunityToolkit.Mvvm · Microsoft.Extensions.DependencyInjection / Http / Logging · Material Icons
 
@@ -206,7 +211,9 @@ Der [Release-Workflow](.github/workflows/release.yml) führt Tests aus und verö
 | **Linux x64** | `TimeTrackerForRedmine-v*-linux-x64.tar.gz` |
 | **Linux ARM64** | `TimeTrackerForRedmine-v*-linux-arm64.tar.gz` |
 
-Vorab-Versionen (`v1.0.0-beta.1`) werden als Pre-Release markiert.
+`SHA256SUMS.txt` enthält die Prüfsummen der Pakete.
+
+Vorab-Versionen (`v1.0.0-beta.1`) werden als Pre-Release markiert. Testpakete ohne Tag baut der Workflow [Prerelease (manual)](.github/workflows/prerelease.yml) aus einem beliebigen Stand, ohne Vorgabe aus `main`. Die macOS-Pakete daraus sind nicht signiert.
 
 ### Windows
 
