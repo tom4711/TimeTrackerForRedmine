@@ -70,7 +70,7 @@ public sealed class MobileShellTests
         var (shell, timeEntries, _) = ShellFactory.Create();
         timeEntries.Today.Add(new TimeEntryDto
         {
-            Id = 1, Issue_Id = 4802, Hours = 0.5, Spent_On = RedmineDates.FormatSpentOn(DateTime.Today),
+            Id = 1, IssueId = 4802, Hours = 0.5, SpentOn = RedmineDates.FormatSpentOn(DateTime.Today),
             Activity = new() { Id = 9, Name = "Entwicklung" }
         });
 
@@ -111,7 +111,7 @@ public sealed class MobileShellTests
         var monday = WorkCalendar.MondayOf(DateTime.Today);
         void Add(int id, int issue, double hours, DateTime date) => timeEntries.Today.Add(new TimeEntryDto
         {
-            Id = id, Issue_Id = issue, Hours = hours, Spent_On = RedmineDates.FormatSpentOn(date)
+            Id = id, IssueId = issue, Hours = hours, SpentOn = RedmineDates.FormatSpentOn(date)
         });
         Add(1, 4711, 6.5, monday);
         Add(2, 4802, 1.5, monday);
@@ -321,12 +321,12 @@ public sealed class MobileShellTests
         var (shell, timeEntries, _) = ShellFactory.Create();
         timeEntries.Today.Add(new TimeEntryDto
         {
-            Id = 1, Issue_Id = 4711, Hours = 2.5, Spent_On = RedmineDates.FormatSpentOn(DateTime.Today),
+            Id = 1, IssueId = 4711, Hours = 2.5, SpentOn = RedmineDates.FormatSpentOn(DateTime.Today),
             Activity = new() { Id = 9, Name = "Entwicklung" }, Comments = "SSO-Callback umgebaut"
         });
         timeEntries.Today.Add(new TimeEntryDto
         {
-            Id = 2, Issue_Id = 4802, Hours = 1, Spent_On = RedmineDates.FormatSpentOn(DateTime.Today),
+            Id = 2, IssueId = 4802, Hours = 1, SpentOn = RedmineDates.FormatSpentOn(DateTime.Today),
             Activity = new() { Id = 10, Name = "Besprechung" }
         });
 

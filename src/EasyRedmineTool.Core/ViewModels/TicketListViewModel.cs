@@ -1,4 +1,4 @@
-﻿namespace EasyRedmineTool.Core.ViewModels;
+namespace EasyRedmineTool.Core.ViewModels;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -489,7 +489,7 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
                 () => TicketStatusFilterSelection.Closed.Label.Render(),
                 TicketStatusFilterSelection.Closed));
 
-            foreach (var status in statuses.OrderBy(status => status.Is_Closed).ThenBy(status => status.Name))
+            foreach (var status in statuses.OrderBy(status => status.IsClosed).ThenBy(status => status.Name))
             {
                 StatusFilterOptions.Add(new TicketFilterOption<TicketStatusFilterSelection>(
                     status.Name,

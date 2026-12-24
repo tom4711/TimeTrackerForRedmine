@@ -18,9 +18,8 @@ internal sealed class FakeConnectionTest : IConnectionTestService
 
 internal sealed class FakeTickets(IReadOnlyList<IssueDto> tickets) : TicketServiceStub
 {
-    public override Task<IReadOnlyList<IssueDto>> GetMyOpenIssuesAsync(RedmineConnection connection, CancellationToken cancellationToken = default) => Task.FromResult(tickets);
     public override Task<TicketListLoadResult> GetTicketsForListAsync(RedmineConnection connection, TicketLoadFilter filter, CancellationToken cancellationToken = default) =>
-        Task.FromResult(new TicketListLoadResult { Tickets = tickets, OpenTicketCount = tickets.Count });
+        Task.FromResult(new TicketListLoadResult { Tickets = tickets });
     public override Task<IssueDto?> GetIssueByIdAsync(RedmineConnection connection, int issueId, CancellationToken cancellationToken = default) =>
         Task.FromResult(tickets.FirstOrDefault(ticket => ticket.Id == issueId));
     public override Task<IReadOnlyList<StatusDto>> GetIssueStatusesAsync(RedmineConnection connection, CancellationToken cancellationToken = default) =>
@@ -47,8 +46,8 @@ internal sealed class FakeTimeEntries : TimeEntryServiceStub
         Created.Add(request);
         Today.Add(new TimeEntryDto
         {
-            Id = 1000 + Created.Count, Issue_Id = request.IssueId, Hours = request.Hours, Spent_On = request.SpentOn,
-            Activity_Id = request.ActivityId, Activity = new() { Id = request.ActivityId, Name = "Entwicklung" }, Comments = request.Comments
+            Id = 1000 + Created.Count, IssueId = request.IssueId, Hours = request.Hours, SpentOn = request.SpentOn,
+            ActivityId = request.ActivityId, Activity = new() { Id = request.ActivityId, Name = "Entwicklung" }, Comments = request.Comments
         });
         return Task.FromResult(new TimeEntryOperationResult { Success = true, Message = "Zeit gebucht." });
     }

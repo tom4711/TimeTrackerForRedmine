@@ -1,4 +1,4 @@
-﻿namespace EasyRedmineTool.Core.Models.Tickets;
+namespace EasyRedmineTool.Core.Models.Tickets;
 
 public record NamedEntityDto
 {

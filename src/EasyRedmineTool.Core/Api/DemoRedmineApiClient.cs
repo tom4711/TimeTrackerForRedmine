@@ -33,7 +33,7 @@ public sealed class DemoRedmineApiClient : IEasyRedmineApiClient
     private static readonly StatusDto New = new() { Id = 1, Name = "Neu" };
     private static readonly StatusDto InProgress = new() { Id = 2, Name = "In Bearbeitung" };
     private static readonly StatusDto Feedback = new() { Id = 4, Name = "Feedback" };
-    private static readonly StatusDto Resolved = new() { Id = 5, Name = "Erledigt", Is_Closed = true };
+    private static readonly StatusDto Resolved = new() { Id = 5, Name = "Erledigt", IsClosed = true };
 
     private static readonly IReadOnlyList<StatusDto> Statuses = [New, InProgress, Feedback, Resolved];
 
@@ -95,14 +95,14 @@ public sealed class DemoRedmineApiClient : IEasyRedmineApiClient
             IReadOnlyList<IssueDto> result = _issues
                 .Where(issue => assigneeFilter switch
                 {
-                    TicketAssigneeFilter.Me => issue.Assigned_To?.Id == DemoUserId,
-                    TicketAssigneeFilter.Unassigned => issue.Assigned_To is null,
+                    TicketAssigneeFilter.Me => issue.AssignedTo?.Id == DemoUserId,
+                    TicketAssigneeFilter.Unassigned => issue.AssignedTo is null,
                     _ => true,
                 })
                 .Where(issue => statusKind switch
                 {
-                    TicketStatusFilterKind.Open => issue.Status?.Is_Closed != true,
-                    TicketStatusFilterKind.Closed => issue.Status?.Is_Closed == true,
+                    TicketStatusFilterKind.Open => issue.Status?.IsClosed != true,
+                    TicketStatusFilterKind.Closed => issue.Status?.IsClosed == true,
                     TicketStatusFilterKind.Specific => statusId is null || issue.Status?.Id == statusId,
                     _ => true,
                 })
@@ -111,9 +111,6 @@ public sealed class DemoRedmineApiClient : IEasyRedmineApiClient
             return Task.FromResult(result);
         }
     }
-
-    public Task<IReadOnlyList<IssueDto>> GetAllMyOpenIssuesAsync(RedmineConnection connection, CancellationToken cancellationToken = default) =>
-        GetIssuesAsync(connection, TicketAssigneeFilter.Me, TicketStatusFilterKind.Open, cancellationToken: cancellationToken);
 
     public Task<IssueResponse?> GetIssueByIdAsync(RedmineConnection connection, int issueId, CancellationToken cancellationToken = default)
     {
@@ -133,8 +130,8 @@ public sealed class DemoRedmineApiClient : IEasyRedmineApiClient
         lock (_lock)
         {
             IReadOnlyList<TimeEntryDto> result = _timeEntries
-                .Where(entry => RedmineDates.TryParseSpentOn(entry.Spent_On, out var day) && day >= from.Date && day <= to.Date)
-                .OrderByDescending(entry => entry.Spent_On, StringComparer.Ordinal)
+                .Where(entry => RedmineDates.TryParseSpentOn(entry.SpentOn, out var day) && day >= from.Date && day <= to.Date)
+                .OrderByDescending(entry => entry.SpentOn, StringComparer.Ordinal)
                 .ThenByDescending(entry => entry.Id)
                 .Select(CloneTimeEntry)
                 .ToList();
@@ -304,11 +301,11 @@ public sealed class DemoRedmineApiClient : IEasyRedmineApiClient
         return new TimeEntryDto
         {
             Id = id ?? _nextTimeEntryId++,
-            Issue_Id = issueId,
+            IssueId = issueId,
             Issue = new TimeEntryIssueDto { Id = issueId, Subject = issue.Subject },
             Hours = Math.Round(hours, 2),
-            Spent_On = spentOn,
-            Activity_Id = activityId,
+            SpentOn = spentOn,
+            ActivityId = activityId,
             Activity = new TimeEntryActivityDto { Id = activity.Id, Name = activity.Name },
             Comments = comments ?? string.Empty,
         };
@@ -330,14 +327,14 @@ public sealed class DemoRedmineApiClient : IEasyRedmineApiClient
             Tracker = tracker,
             Status = status,
             Priority = priority,
-            Assigned_To = assignee,
-            Due_Date = dueDate,
+            AssignedTo = assignee,
+            DueDate = dueDate,
         };
 
     private static NamedEntityDto? CloneNamed(NamedEntityDto? value) =>
         value is null ? null : new NamedEntityDto { Id = value.Id, Name = value.Name };
 
-    private static StatusDto CloneStatus(StatusDto value) => new() { Id = value.Id, Name = value.Name, Is_Closed = value.Is_Closed };
+    private static StatusDto CloneStatus(StatusDto value) => new() { Id = value.Id, Name = value.Name, IsClosed = value.IsClosed };
 
     private static IssueDto CloneIssue(IssueDto issue) => new()
     {
@@ -347,18 +344,18 @@ public sealed class DemoRedmineApiClient : IEasyRedmineApiClient
         Tracker = CloneNamed(issue.Tracker),
         Status = issue.Status is null ? null : CloneStatus(issue.Status),
         Priority = CloneNamed(issue.Priority),
-        Assigned_To = CloneNamed(issue.Assigned_To),
-        Due_Date = issue.Due_Date,
+        AssignedTo = CloneNamed(issue.AssignedTo),
+        DueDate = issue.DueDate,
     };
 
     private static TimeEntryDto CloneTimeEntry(TimeEntryDto entry) => new()
     {
         Id = entry.Id,
-        Issue_Id = entry.Issue_Id,
+        IssueId = entry.IssueId,
         Issue = entry.Issue is null ? null : new TimeEntryIssueDto { Id = entry.Issue.Id, Subject = entry.Issue.Subject, Name = entry.Issue.Name },
         Hours = entry.Hours,
-        Spent_On = entry.Spent_On,
-        Activity_Id = entry.Activity_Id,
+        SpentOn = entry.SpentOn,
+        ActivityId = entry.ActivityId,
         Activity = entry.Activity is null ? null : new TimeEntryActivityDto { Id = entry.Activity.Id, Name = entry.Activity.Name },
         Comments = entry.Comments,
     };

@@ -49,8 +49,8 @@ public class WeeklySummaryBuilderTests
     {
         var entry = new TimeEntryDto
         {
-            Issue_Id = 42,
-            Spent_On = "2026-06-02",
+            IssueId = 42,
+            SpentOn = "2026-06-02",
             Issue = new TimeEntryIssueDto { Id = 42, Subject = "Aus API" }
         };
 
@@ -63,7 +63,7 @@ public class WeeklySummaryBuilderTests
     public void A_ticket_nobody_knows_has_no_subject()
     {
         var week = Assert.Single(WeeklySummaryBuilder.Build(
-            [new TimeEntryDto { Issue_Id = 99, Spent_On = "2026-06-02", Hours = 1 }],
+            [new TimeEntryDto { IssueId = 99, SpentOn = "2026-06-02", Hours = 1 }],
             new Dictionary<int, string>()));
 
         Assert.Null(Assert.Single(week.Tickets).Subject);
@@ -73,8 +73,8 @@ public class WeeklySummaryBuilderTests
         new()
         {
             Id = id,
-            Issue_Id = issueId,
-            Spent_On = spentOn,
+            IssueId = issueId,
+            SpentOn = spentOn,
             Hours = hours
         };
 }

@@ -273,16 +273,29 @@ public class SettingsViewModelTests
         Assert.Equal(32.5, context.SettingsService.Load().WeeklyTargetHours);
         Assert.Contains("6,5 h", viewModel.DailyTargetHint, StringComparison.Ordinal);
 
-        viewModel.SelectedDefaultActivity = "Entwicklung";
+        viewModel.SelectedDefaultActivity = new("Entwicklung");
         Assert.Equal("Entwicklung", context.SettingsService.Load().DefaultActivityName);
 
-        viewModel.SelectedDefaultActivity = SettingsViewModel.FirstAvailableActivityOption;
+        viewModel.SelectedDefaultActivity = viewModel.DefaultActivityOptions[0];
         Assert.Null(context.SettingsService.Load().DefaultActivityName);
 
         Assert.Equal(3, raised);
     }
 
     [Fact]
+    public void An_activity_named_like_the_first_available_choice_can_be_selected()
+    {
+        using var context = TestContext.Create();
+        var viewModel = new SettingsViewModel(context.ConnectionTestService, context.SettingsService);
+
+        viewModel.SelectedDefaultActivity = new ActivityOption("Erste verfügbare");
+
+        Assert.Equal("Erste verfügbare", context.SettingsService.Load().DefaultActivityName);
+        var reopened = new SettingsViewModel(context.ConnectionTestService, context.SettingsService);
+        Assert.Equal("Erste verfügbare", reopened.SelectedDefaultActivity?.Name);
+    }
+
+        [Fact]
     public async Task Status_messages_are_rebuilt_when_the_language_changes()
     {
         using var context = TestContext.Create();

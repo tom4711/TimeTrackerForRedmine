@@ -47,10 +47,10 @@ public class TicketServiceCacheTests
         var oldLoad = service.GetTicketsForListAsync(TestConnection.Redmine, filter);
         service.InvalidateTimeEntryCache();
         var newLoad = service.GetTicketsForListAsync(TestConnection.Redmine, filter);
-        oldGate.SetResult([new() { Issue_Id = 1 }]);
+        oldGate.SetResult([new() { IssueId = 1 }]);
         await oldLoad;
         var otherNewReader = service.GetTicketsForListAsync(TestConnection.Redmine, filter);
-        freshGate.SetResult([new() { Issue_Id = 2 }]);
+        freshGate.SetResult([new() { IssueId = 2 }]);
         Assert.Equal(2, (await newLoad).Tickets[0].Id);
         Assert.Equal(2, (await otherNewReader).Tickets[0].Id);
         Assert.Equal(2, (await service.GetTicketsForListAsync(TestConnection.Redmine, filter)).Tickets[0].Id);
@@ -93,9 +93,6 @@ public class TicketServiceCacheTests
             TicketStatusFilterKind statusKind,
             int? statusId = null,
             CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<IssueDto>>([]);
-
-        public override Task<IReadOnlyList<IssueDto>> GetAllMyOpenIssuesAsync(RedmineConnection connection, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<IssueDto>>([]);
 
         public override Task<IReadOnlyList<TimeEntryDto>> GetAllMyTimeEntriesAsync(

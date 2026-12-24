@@ -431,3 +431,6 @@ FodyWeavers.xsd
 
 # Git worktrees (local isolation)
 .worktrees/
+
+# macOS Finder
+.DS_Store

@@ -161,8 +161,6 @@ public class TicketListViewModelTests
         context.TicketService.NextLoadResult = new TicketListLoadResult
         {
             Tickets = [new IssueDto { Id = 10, Subject = "Loaded Ticket" }],
-            OpenTicketCount = 1,
-            TimeEntryTicketCount = 0
         };
 
         var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService, new RecordingLinkOpener());
@@ -219,15 +217,11 @@ public class TicketListViewModelTests
         context.TicketService.NextLoadResult = new TicketListLoadResult
         {
             Tickets = [new IssueDto { Id = 2, Subject = "New load" }],
-            OpenTicketCount = 1,
-            TimeEntryTicketCount = 0
         };
 
         context.TicketService.LatestLoadResult = new TicketListLoadResult
         {
             Tickets = [new IssueDto { Id = 3, Subject = "Later load" }],
-            OpenTicketCount = 1,
-            TimeEntryTicketCount = 0
         };
 
         var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService, new RecordingLinkOpener());
@@ -291,8 +285,6 @@ public class TicketListViewModelTests
         context.TicketService.NextLoadResult = new TicketListLoadResult
         {
             Tickets = [],
-            OpenTicketCount = 0,
-            TimeEntryTicketCount = 0
         };
 
         var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService, new RecordingLinkOpener());
@@ -359,8 +351,6 @@ public class TicketListViewModelTests
         context.TicketService.NextLoadResult = new TicketListLoadResult
         {
             Tickets = [],
-            OpenTicketCount = 0,
-            TimeEntryTicketCount = 0
         };
 
         var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService, new RecordingLinkOpener());
@@ -388,12 +378,10 @@ public class TicketListViewModelTests
         context.TicketService.NextLoadResult = new TicketListLoadResult
         {
             Tickets = [new IssueDto { Id = 1, Subject = "Old" }],
-            OpenTicketCount = 1
         };
         context.TicketService.LatestLoadResult = new TicketListLoadResult
         {
             Tickets = [new IssueDto { Id = 2, Subject = "New" }],
-            OpenTicketCount = 1
         };
 
         var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService, new RecordingLinkOpener());
@@ -480,8 +468,6 @@ public class TicketListViewModelTests
         context.TicketService.NextLoadResult = new TicketListLoadResult
         {
             Tickets = [new IssueDto { Id = 10, Subject = "Loaded Ticket", LastTimeEntryOn = new DateTime(2026, 3, 4) }],
-            OpenTicketCount = 1,
-            TimeEntryTicketCount = 0
         };
 
         var viewModel = new TicketListViewModel(context.TicketService, context.SettingsService, new RecordingLinkOpener());
@@ -505,7 +491,6 @@ public class TicketListViewModelTests
             Assert.Equal("Assigned to me", viewModel.AssigneeFilterOptions[0].Label);
             Assert.Equal("All open", viewModel.StatusFilterOptions[1].Label);
             Assert.Equal("4 Mar 2026", viewModel.Tickets[0].LastBookedShort);
-            Assert.Equal("Last booked: 4 Mar 2026", viewModel.Tickets[0].LastTimeEntryLabel);
             Assert.True(labelChanges > 0);
         }
         finally
@@ -559,9 +544,9 @@ public class TicketListViewModelTests
 
         public IReadOnlyList<StatusDto> NextStatuses { get; set; } =
         [
-            new StatusDto { Id = 1, Name = "Neu", Is_Closed = false },
-            new StatusDto { Id = 3, Name = "In Arbeit", Is_Closed = false },
-            new StatusDto { Id = 5, Name = "Erledigt", Is_Closed = true }
+            new StatusDto { Id = 1, Name = "Neu", IsClosed = false },
+            new StatusDto { Id = 3, Name = "In Arbeit", IsClosed = false },
+            new StatusDto { Id = 5, Name = "Erledigt", IsClosed = true }
         ];
 
         public override Task<IReadOnlyList<StatusDto>> GetIssueStatusesAsync(

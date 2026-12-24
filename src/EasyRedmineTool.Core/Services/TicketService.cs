@@ -1,4 +1,4 @@
-﻿namespace EasyRedmineTool.Core.Services;
+namespace EasyRedmineTool.Core.Services;
 
 using EasyRedmineTool.Core;
 using EasyRedmineTool.Core.Api;
@@ -36,11 +36,6 @@ public class TicketService(IEasyRedmineApiClient apiClient, TimeProvider? clock 
         }
     }
 
-    public async Task<IReadOnlyList<IssueDto>> GetMyOpenIssuesAsync(RedmineConnection connection, CancellationToken cancellationToken = default)
-    {
-        return await _apiClient.GetAllMyOpenIssuesAsync(connection, cancellationToken);
-    }
-
     public async Task<TicketListLoadResult> GetTicketsForListAsync(
         RedmineConnection connection,
         TicketLoadFilter filter,
@@ -55,12 +50,7 @@ public class TicketService(IEasyRedmineApiClient apiClient, TimeProvider? clock 
                 filter.StatusId,
                 cancellationToken);
             var primaryOnly = primaryIssues.OrderBy(ticket => ticket.Id).ToList();
-            return new TicketListLoadResult
-            {
-                Tickets = primaryOnly,
-                OpenTicketCount = primaryOnly.Count,
-                TimeEntryTicketCount = 0
-            };
+            return new TicketListLoadResult { Tickets = primaryOnly };
         }
 
         var to = _clock.Today();
@@ -87,8 +77,6 @@ public class TicketService(IEasyRedmineApiClient apiClient, TimeProvider? clock 
         return new TicketListLoadResult
         {
             Tickets = tickets,
-            OpenTicketCount = 0,
-            TimeEntryTicketCount = tickets.Count,
             MissingTicketCount = issueIds.Count - tickets.Count
         };
     }
@@ -113,7 +101,7 @@ public class TicketService(IEasyRedmineApiClient apiClient, TimeProvider? clock 
             .Select(entry => new
             {
                 IssueId = entry.GetIssueId(),
-                SpentOn = RedmineDates.TryParseSpentOn(entry.Spent_On)
+                SpentOn = RedmineDates.TryParseSpentOn(entry.SpentOn)
             })
             .Where(x => x.IssueId > 0 && x.SpentOn.HasValue)
             .GroupBy(x => x.IssueId)

@@ -180,11 +180,8 @@ public static class TextKeys
     public const string TicketsFilterStatusClosed = "tickets.filter.statusClosed";
     public const string TicketsFilterStatusAll = "tickets.filter.statusAll";
     public const string TicketsRowDue = "tickets.row.due";
-    public const string TicketsRowDueLabel = "tickets.row.dueLabel";
     public const string TicketsRowLastBookedToday = "tickets.row.lastBookedToday";
     public const string TicketsRowLastBookedYesterday = "tickets.row.lastBookedYesterday";
-    public const string TicketsRowLastBookedLabel = "tickets.row.lastBookedLabel";
-    public const string TicketsRowNotBooked = "tickets.row.notBooked";
     public const string TicketsRowFavoriteRemove = "tickets.row.favoriteRemove";
     public const string TicketsRowFavoriteAdd = "tickets.row.favoriteAdd";
     public const string BookingSubtitle = "booking.subtitle";

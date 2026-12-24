@@ -10,7 +10,7 @@ public class WeekOverviewViewModelTests
     private static readonly DateTime Monday = WorkCalendar.MondayOf(DateTime.Today);
 
     private static TimeEntryDto Entry(int issue, double hours, DateTime date) =>
-        new() { Issue_Id = issue, Hours = hours, Spent_On = RedmineDates.FormatSpentOn(date) };
+        new() { IssueId = issue, Hours = hours, SpentOn = RedmineDates.FormatSpentOn(date) };
 
     private static (WeekOverviewViewModel, MemorySettings, BookingLifecycleTests.ControlledTimeService) Create()
     {

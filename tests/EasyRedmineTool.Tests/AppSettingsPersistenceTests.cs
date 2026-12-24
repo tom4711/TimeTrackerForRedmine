@@ -122,7 +122,7 @@ public sealed class AppSettingsPersistenceTests : IDisposable
         Assert.Equal(30, settings.WeeklyTargetHours);
         Assert.Equal(TicketLoadFilterDefaults.DefaultTimeEntryLookbackMonths, settings.TicketLoadTimeEntryLookbackMonths);
         var ticket = Assert.Single(settings.CachedTickets);
-        Assert.Equal((string.Empty, 3, string.Empty, true), (ticket.Subject, ticket.Assigned_To!.Id, ticket.Assigned_To.Name, ticket.Status!.Is_Closed));
+        Assert.Equal((string.Empty, 3, string.Empty, true), (ticket.Subject, ticket.AssignedTo!.Id, ticket.AssignedTo.Name, ticket.Status!.IsClosed));
         var parked = settings.ParkedConnection!;
         Assert.Equal(("https://a.example", "secret"), (parked.BaseUrl, parked.ApiKey));
         Assert.Equal([7], parked.FavoriteTicketIds);

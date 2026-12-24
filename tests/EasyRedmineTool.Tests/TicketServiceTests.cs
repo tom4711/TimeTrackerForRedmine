@@ -46,7 +46,6 @@ public class TicketServiceTests
 
         Assert.Single(result.Tickets);
         Assert.Equal(1, result.Tickets[0].Id);
-        Assert.Equal(0, result.TimeEntryTicketCount);
         Assert.False(apiClient.GetCurrentUserIdCalled);
     }
 
@@ -90,8 +89,6 @@ public class TicketServiceTests
         var result = await service.GetTicketsForListAsync(TestConnection.Redmine, filter);
 
         Assert.Equal([1, 2], result.Tickets.Select(ticket => ticket.Id));
-        Assert.Equal(0, result.OpenTicketCount);
-        Assert.Equal(2, result.TimeEntryTicketCount);
     }
 
     [Fact]
@@ -115,8 +112,8 @@ public class TicketServiceTests
 
     private static TimeEntryDto CreateEntry(int issueId, string spentOn) => new()
     {
-        Issue_Id = issueId,
-        Spent_On = spentOn,
+        IssueId = issueId,
+        SpentOn = spentOn,
     };
 
     private sealed class FilteringTicketApiClient(

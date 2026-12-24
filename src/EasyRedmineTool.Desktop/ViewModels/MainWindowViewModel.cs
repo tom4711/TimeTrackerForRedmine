@@ -1,4 +1,4 @@
-﻿namespace EasyRedmineTool.Desktop.ViewModels;
+namespace EasyRedmineTool.Desktop.ViewModels;
 
 using Avalonia;
 using Avalonia.Styling;

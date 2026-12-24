@@ -7,11 +7,6 @@ using EasyRedmineTool.Core.Services.Interfaces;
 /// <summary>Every request succeeds without data.</summary>
 public class TicketServiceStub : ITicketService
 {
-    public virtual Task<IReadOnlyList<IssueDto>> GetMyOpenIssuesAsync(
-        RedmineConnection connection,
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<IssueDto>>([]);
-
     public virtual Task<TicketListLoadResult> GetTicketsForListAsync(
         RedmineConnection connection,
         TicketLoadFilter filter,

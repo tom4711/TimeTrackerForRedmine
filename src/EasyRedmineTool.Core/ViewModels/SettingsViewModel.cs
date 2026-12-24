@@ -60,17 +60,14 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
     private decimal? weeklyTargetHours = (decimal)WorkTargets.DefaultWeeklyTargetHours;
 
     [ObservableProperty]
-    private string? selectedDefaultActivity;
+    private ActivityOption? selectedDefaultActivity;
 
     /// <summary>null = not tested yet, true = last test succeeded, false = last test failed.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasConnectionState), nameof(IsConnectionOk), nameof(IsConnectionFailed), nameof(ConnectionStateLabel))]
     private bool? connectionState;
 
-    /// <summary>Stable in-memory marker for "no default activity"; never persisted. The UI shows <see cref="TextKeys.SettingsFirstActivity"/> for it.</summary>
-    public const string FirstAvailableActivityOption = "Erste verf\u00fcgbare";
-
-    public ObservableCollection<string> DefaultActivityOptions { get; } = [FirstAvailableActivityOption];
+    public ObservableCollection<ActivityOption> DefaultActivityOptions { get; } = [new(name: null)];
 
     public bool HasConnectionState => ConnectionState.HasValue;
 
@@ -171,25 +168,24 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
         SetSaveStatus(_saveStatusKind);
         SetConnectionStatus(_connectionStatusKind);
 
-        var selected = SelectedDefaultActivity;
-        var others = DefaultActivityOptions.Where(o => o != FirstAvailableActivityOption).ToList();
-
-        _isApplyingWorkPreferences = true;
-        try
+        foreach (var option in DefaultActivityOptions)
         {
-            DefaultActivityOptions.Clear();
-            DefaultActivityOptions.Add(FirstAvailableActivityOption);
-            foreach (var option in others)
-            {
-                DefaultActivityOptions.Add(option);
-            }
+            option.RefreshLabel();
+        }
+    }
 
-            SelectedDefaultActivity = selected;
-        }
-        finally
+    /// <summary>The choice for this activity, added when it is new; no name stands for the first available one.</summary>
+    private ActivityOption GetActivityOption(string? name)
+    {
+        name = string.IsNullOrWhiteSpace(name) ? null : name;
+        var option = DefaultActivityOptions.FirstOrDefault(option => option.Name == name);
+        if (option is null)
         {
-            _isApplyingWorkPreferences = false;
+            option = new ActivityOption(name);
+            DefaultActivityOptions.Add(option);
         }
+
+        return option;
     }
 
     [ObservableProperty]
@@ -227,13 +223,7 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
         try
         {
             WeeklyTargetHours = (decimal)WorkTargets.NormalizeWeeklyTargetHours(settings.WeeklyTargetHours);
-            var activity = settings.DefaultActivityName;
-            if (!string.IsNullOrWhiteSpace(activity) && !DefaultActivityOptions.Contains(activity))
-            {
-                DefaultActivityOptions.Add(activity);
-            }
-
-            SelectedDefaultActivity = string.IsNullOrWhiteSpace(activity) ? FirstAvailableActivityOption : activity;
+            SelectedDefaultActivity = GetActivityOption(settings.DefaultActivityName);
         }
         finally
         {
@@ -259,15 +249,14 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
         WorkPreferencesChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    partial void OnSelectedDefaultActivityChanged(string? value)
+    partial void OnSelectedDefaultActivityChanged(ActivityOption? value)
     {
         if (_isApplyingWorkPreferences || _isInitializing || value is null)
         {
             return;
         }
 
-        var stored = value == FirstAvailableActivityOption ? null : value;
-        _appSettingsService.Update(settings => settings with { DefaultActivityName = stored });
+        _appSettingsService.Update(settings => settings with { DefaultActivityName = value.Name });
         WorkPreferencesChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -299,10 +288,7 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
                 var selected = SelectedDefaultActivity;
                 foreach (var name in activities.Select(a => a.Name).Where(n => !string.IsNullOrWhiteSpace(n)).Distinct().OrderBy(n => n))
                 {
-                    if (!DefaultActivityOptions.Contains(name))
-                    {
-                        DefaultActivityOptions.Add(name);
-                    }
+                    GetActivityOption(name);
                 }
 
                 SelectedDefaultActivity = selected;

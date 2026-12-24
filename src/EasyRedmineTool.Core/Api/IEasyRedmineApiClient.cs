@@ -22,10 +22,6 @@ public interface IEasyRedmineApiClient
         int? statusId = null,
         CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<IssueDto>> GetAllMyOpenIssuesAsync(
-        RedmineConnection connection,
-        CancellationToken cancellationToken = default);
-
     Task<IssueResponse?> GetIssueByIdAsync(
         RedmineConnection connection,
         int issueId,

@@ -16,7 +16,7 @@ public class BookingPartsTests
     private readonly MemorySettings _settings = BookingLifecycleTests.CreateSettings();
     private readonly BookingLifecycleTests.ControlledTimeService _service = new()
     {
-        Entries = [new() { Id = 1, Issue_Id = 42, Hours = 2, Spent_On = RedmineDates.FormatSpentOn(Thursday) }]
+        Entries = [new() { Id = 1, IssueId = 42, Hours = 2, SpentOn = RedmineDates.FormatSpentOn(Thursday) }]
     };
 
     [Fact]

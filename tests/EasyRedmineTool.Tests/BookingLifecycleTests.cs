@@ -103,7 +103,7 @@ public class BookingLifecycleTests
         using var vm = new TimeEntriesViewModel(settings, service, new RecordingLinkOpener());
         var task = vm.TodayEntries.ReloadAsync();
         settings.Value = settings.Value with { BaseUrl = "https://other.example/" };
-        service.PendingEntries.SetResult(new() { Success = true, Entries = [new() { Id = 7, Hours = 3, Spent_On = RedmineDates.FormatSpentOn(DateTime.Today) }] });
+        service.PendingEntries.SetResult(new() { Success = true, Entries = [new() { Id = 7, Hours = 3, SpentOn = RedmineDates.FormatSpentOn(DateTime.Today) }] });
         await task;
         Assert.Empty(vm.TodayEntries.Entries);
         Assert.Equal(0, vm.TodayEntries.BookedHours);
@@ -132,7 +132,7 @@ public class BookingLifecycleTests
         var settings = CreateSettings(failUpdate: true);
         var service = new ControlledTimeService();
         using var vm = new TimeEntriesViewModel(settings, service, new RecordingLinkOpener());
-        var row = new TodayTimeEntryRowViewModel(vm, vm.TodayEntries, new() { Id = 5, Issue_Id = 42, Hours = 2 }, null, settings, service);
+        var row = new TodayTimeEntryRowViewModel(vm, vm.TodayEntries, new() { Id = 5, IssueId = 42, Hours = 2 }, null, settings, service);
         row.BeginEditCommand.Execute(null);
         row.SelectedActivity = new() { Id = 1 };
         row.CustomFields.Add(new(1, "Field", false, false, [], "value"));
@@ -183,7 +183,7 @@ public class BookingLifecycleTests
     public async Task Today_reload_preserves_edit_draft_and_row_identity()
     {
         var settings = CreateSettings();
-        var service = new ControlledTimeService { Entries = [new() { Id = 10, Issue_Id = 42, Hours = 1, Spent_On = RedmineDates.FormatSpentOn(DateTime.Today) }] };
+        var service = new ControlledTimeService { Entries = [new() { Id = 10, IssueId = 42, Hours = 1, SpentOn = RedmineDates.FormatSpentOn(DateTime.Today) }] };
         using var vm = new TimeEntriesViewModel(settings, service, new RecordingLinkOpener());
         await vm.TodayEntries.ReloadAsync();
         var row = Assert.Single(vm.TodayEntries.Entries);
@@ -199,7 +199,7 @@ public class BookingLifecycleTests
     public async Task Refresh_failure_after_edit_preserves_success_and_warns_without_removing_entry()
     {
         var settings = CreateSettings();
-        var service = new ControlledTimeService { Entries = [new() { Id = 10, Issue_Id = 42, Hours = 1, Spent_On = RedmineDates.FormatSpentOn(DateTime.Today) }] };
+        var service = new ControlledTimeService { Entries = [new() { Id = 10, IssueId = 42, Hours = 1, SpentOn = RedmineDates.FormatSpentOn(DateTime.Today) }] };
         using var vm = new TimeEntriesViewModel(settings, service, new RecordingLinkOpener());
         await vm.TodayEntries.ReloadAsync();
         var row = Assert.Single(vm.TodayEntries.Entries);
@@ -219,8 +219,8 @@ public class BookingLifecycleTests
         var settings = CreateSettings();
         var service = new ControlledTimeService
         {
-            Entries = [new() { Id = 10, Issue_Id = 42, Hours = 1, Spent_On = RedmineDates.FormatSpentOn(DateTime.Today),
-                Custom_Fields = [new() { Id = 17, Name = "Field", Value = "old" }] }]
+            Entries = [new() { Id = 10, IssueId = 42, Hours = 1, SpentOn = RedmineDates.FormatSpentOn(DateTime.Today),
+                CustomFields = [new() { Id = 17, Name = "Field", Value = "old" }] }]
         };
         using var vm = new TimeEntriesViewModel(settings, service, new RecordingLinkOpener());
         await vm.TodayEntries.ReloadAsync();
@@ -239,7 +239,7 @@ public class BookingLifecycleTests
         var settings = CreateSettings();
         var service = new ControlledTimeService
         {
-            Entries = [new() { Id = 10, Issue_Id = 42, Hours = 1, Spent_On = RedmineDates.FormatSpentOn(DateTime.Today) }],
+            Entries = [new() { Id = 10, IssueId = 42, Hours = 1, SpentOn = RedmineDates.FormatSpentOn(DateTime.Today) }],
             PendingUpdate = new()
         };
         using var vm = new TimeEntriesViewModel(settings, service, new RecordingLinkOpener());
@@ -264,7 +264,7 @@ public class BookingLifecycleTests
         var settings = CreateSettings();
         var service = new ControlledTimeService
         {
-            Entries = [new() { Id = 10, Issue_Id = 42, Hours = 1, Spent_On = RedmineDates.FormatSpentOn(DateTime.Today) }]
+            Entries = [new() { Id = 10, IssueId = 42, Hours = 1, SpentOn = RedmineDates.FormatSpentOn(DateTime.Today) }]
         };
         using var vm = new TimeEntriesViewModel(settings, service, new RecordingLinkOpener());
         await vm.TodayEntries.ReloadAsync();
@@ -288,7 +288,7 @@ public class BookingLifecycleTests
         row.SelectedActivity = new() { Id = 1 };
         row.Comments = "Notiz";
         var booking = row.CreateTimeEntryCommand.ExecuteAsync(null);
-        service.Entries = [new() { Id = 10, Issue_Id = 42, Hours = 1, Spent_On = RedmineDates.FormatSpentOn(DateTime.Today) }];
+        service.Entries = [new() { Id = 10, IssueId = 42, Hours = 1, SpentOn = RedmineDates.FormatSpentOn(DateTime.Today) }];
 
         service.PendingCreate.SetResult(new() { Outcome = TimeEntryOutcome.Unknown, Message = "unclear" });
         await booking;
@@ -305,7 +305,7 @@ public class BookingLifecycleTests
     {
         var service = new ControlledTimeService
         {
-            Entries = [new() { Id = 10, Issue_Id = 42, Hours = 1, Spent_On = RedmineDates.FormatSpentOn(DateTime.Today) }],
+            Entries = [new() { Id = 10, IssueId = 42, Hours = 1, SpentOn = RedmineDates.FormatSpentOn(DateTime.Today) }],
             DeleteResult = new() { Outcome = TimeEntryOutcome.Unknown, Message = "unclear" }
         };
         using var vm = new TimeEntriesViewModel(CreateSettings(), service, new RecordingLinkOpener());
@@ -325,7 +325,7 @@ public class BookingLifecycleTests
     {
         var service = new ControlledTimeService
         {
-            Entries = [new() { Id = 10, Issue_Id = 42, Hours = 1, Spent_On = RedmineDates.FormatSpentOn(DateTime.Today) }],
+            Entries = [new() { Id = 10, IssueId = 42, Hours = 1, SpentOn = RedmineDates.FormatSpentOn(DateTime.Today) }],
             PendingUpdate = new()
         };
         using var vm = new TimeEntriesViewModel(CreateSettings(), service, new RecordingLinkOpener());
@@ -335,7 +335,7 @@ public class BookingLifecycleTests
         row.SelectedActivity = new() { Id = 1 };
         row.Hours = "3";
         var saving = row.SaveEditCommand.ExecuteAsync(null);
-        service.Entries = [new() { Id = 10, Issue_Id = 42, Hours = 3, Spent_On = RedmineDates.FormatSpentOn(DateTime.Today) }];
+        service.Entries = [new() { Id = 10, IssueId = 42, Hours = 3, SpentOn = RedmineDates.FormatSpentOn(DateTime.Today) }];
 
         service.PendingUpdate.SetResult(new() { Outcome = TimeEntryOutcome.Unknown, Message = "unclear" });
         await saving;
@@ -353,7 +353,7 @@ public class BookingLifecycleTests
         var settings = CreateSettings(failUpdate: true);
         var service = new ControlledTimeService
         {
-            Entries = [new() { Id = 10, Issue_Id = 42, Hours = 1, Spent_On = RedmineDates.FormatSpentOn(DateTime.Today) }]
+            Entries = [new() { Id = 10, IssueId = 42, Hours = 1, SpentOn = RedmineDates.FormatSpentOn(DateTime.Today) }]
         };
         using var vm = new TimeEntriesViewModel(settings, service, new RecordingLinkOpener());
         await vm.TodayEntries.ReloadAsync();

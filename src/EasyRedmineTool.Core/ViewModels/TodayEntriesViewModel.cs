@@ -123,7 +123,7 @@ public partial class TodayEntriesViewModel(
         var tickets = settings.Load().CachedTickets;
         var todayKey = RedmineDates.FormatSpentOn(clock.Today());
         var today = entries
-            .Where(entry => !_deletedIds.Contains(entry.Id) && string.Equals(entry.Spent_On, todayKey, StringComparison.Ordinal))
+            .Where(entry => !_deletedIds.Contains(entry.Id) && string.Equals(entry.SpentOn, todayKey, StringComparison.Ordinal))
             .OrderByDescending(entry => entry.Hours)
             .ThenBy(entry => entry.GetIssueId())
             .ToList();

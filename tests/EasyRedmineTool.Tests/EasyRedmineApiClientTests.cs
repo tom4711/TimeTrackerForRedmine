@@ -14,7 +14,7 @@ using System.Text.Json;
 public class EasyRedmineApiClientTests
 {
     [Fact]
-    public async Task GetAllMyOpenIssuesAsync_fetches_all_pages()
+    public async Task GetIssuesAsync_fetches_all_pages()
     {
         var requestCount = 0;
         var handler = new CountingHandler(_ =>
@@ -34,7 +34,7 @@ public class EasyRedmineApiClientTests
         });
 
         var client = new EasyRedmineApiClient(new HttpClient(handler));
-        var issues = await client.GetAllMyOpenIssuesAsync(TestConnection.Redmine);
+        var issues = await client.GetIssuesAsync(TestConnection.Redmine, TicketAssigneeFilter.Me, TicketStatusFilterKind.Open);
 
         Assert.Equal(2, requestCount);
         Assert.Equal(150, issues.Count);
@@ -43,7 +43,7 @@ public class EasyRedmineApiClientTests
     }
 
     [Fact]
-    public async Task GetAllMyOpenIssuesAsync_reports_incomplete_fetch_at_safety_limit()
+    public async Task GetIssuesAsync_reports_incomplete_fetch_at_safety_limit()
     {
         var requestCount = 0;
         var handler = new CountingHandler(_ =>
@@ -59,7 +59,7 @@ public class EasyRedmineApiClientTests
 
         var client = new EasyRedmineApiClient(new HttpClient(handler));
         var error = await Assert.ThrowsAsync<RedmineApiException>(() =>
-            client.GetAllMyOpenIssuesAsync(TestConnection.Redmine));
+            client.GetIssuesAsync(TestConnection.Redmine, TicketAssigneeFilter.Me, TicketStatusFilterKind.Open));
 
         Assert.Equal(100, requestCount);
         Assert.Contains("unvollständig", error.Message, StringComparison.OrdinalIgnoreCase);
@@ -362,7 +362,7 @@ public class EasyRedmineApiClientTests
 
         var ids = timeEntries
             ? (await client.GetAllMyTimeEntriesAsync(TestConnection.Redmine, DateTime.Today, DateTime.Today)).Select(x => x.Id)
-            : (await client.GetAllMyOpenIssuesAsync(TestConnection.Redmine)).Select(x => x.Id);
+            : (await client.GetIssuesAsync(TestConnection.Redmine, TicketAssigneeFilter.Me, TicketStatusFilterKind.Open)).Select(x => x.Id);
 
         Assert.Equal(Enumerable.Range(1, 80), ids);
         Assert.Equal([0, 25, 50, 75], offsets);
@@ -410,7 +410,7 @@ public class EasyRedmineApiClientTests
         var client = new EasyRedmineApiClient(new HttpClient(handler));
         var count = timeEntries
             ? (await client.GetAllMyTimeEntriesAsync(TestConnection.Redmine, DateTime.Today, DateTime.Today)).Count
-            : (await client.GetAllMyOpenIssuesAsync(TestConnection.Redmine)).Count;
+            : (await client.GetIssuesAsync(TestConnection.Redmine, TicketAssigneeFilter.Me, TicketStatusFilterKind.Open)).Count;
         Assert.Equal(100, count);
         Assert.Equal(2, requests);
     }
@@ -435,7 +435,7 @@ public class EasyRedmineApiClientTests
         await Assert.ThrowsAsync<RedmineApiException>(async () =>
         {
             if (timeEntries) await client.GetAllMyTimeEntriesAsync(TestConnection.Redmine, DateTime.Today, DateTime.Today);
-            else await client.GetAllMyOpenIssuesAsync(TestConnection.Redmine);
+            else await client.GetIssuesAsync(TestConnection.Redmine, TicketAssigneeFilter.Me, TicketStatusFilterKind.Open);
         });
         Assert.Equal(2, requests);
     }
@@ -475,7 +475,7 @@ public class EasyRedmineApiClientTests
         return new IssueListResponse
         {
             Issues = issues,
-            Total_Count = total ?? 0,
+            TotalCount = total ?? 0,
             Offset = offset,
             Limit = 100
         };
