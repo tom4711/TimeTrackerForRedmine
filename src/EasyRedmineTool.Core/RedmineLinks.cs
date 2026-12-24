@@ -1,5 +1,7 @@
 namespace EasyRedmineTool.Core;
 
+using EasyRedmineTool.Core.Diagnostics;
+
 using System.Diagnostics;
 
 public static class RedmineLinks
@@ -16,22 +18,32 @@ public static class RedmineLinks
     public static string BuildIssueUrl(string baseUrl, int issueId)
     {
         // The built-in demo has no web pages to open.
-        if (string.IsNullOrWhiteSpace(baseUrl) || Api.DemoMode.IsDemo(baseUrl))
+        if (Api.DemoMode.IsDemo(baseUrl) || !Configuration.ServerAddress.TryNormalize(baseUrl, out var address))
         {
             return string.Empty;
         }
 
-        return $"{baseUrl.TrimEnd('/')}/issues/{issueId}";
+        return $"{address.TrimEnd('/')}/issues/{issueId}";
     }
 
-    public static void OpenIssueInBrowser(string baseUrl, int issueId)
+    /// <summary>False when the ticket's page could not be opened, for example without a default browser.</summary>
+    public static bool OpenIssueInBrowser(string baseUrl, int issueId)
     {
         var url = BuildIssueUrl(baseUrl, issueId);
-        if (string.IsNullOrWhiteSpace(url))
-        {
-            return;
-        }
+        return string.IsNullOrWhiteSpace(url) || TryOpen(url);
+    }
 
-        UrlOpener(url);
+    public static bool TryOpen(string target)
+    {
+        try
+        {
+            UrlOpener(target);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            ErrorLog.Report(ex);
+            return false;
+        }
     }
 }

@@ -36,27 +36,10 @@ public class TimeEntryService(
         CancellationToken cancellationToken = default)
     {
         var cacheKey = TimeEntryFormDataCache.BuildActivitiesKey(baseUrl, apiKey, issueId, projectId);
-
-        try
-        {
-            return await _formDataCache.GetOrLoadActivitiesAsync(
-                cacheKey,
-                token => _apiClient.GetTimeEntryActivitiesAsync(baseUrl, apiKey, issueId, projectId, token),
-                cancellationToken);
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (RedmineApiException)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Zeiteintrag-Aktivitäten konnten nicht geladen werden (Issue {IssueId}, Projekt {ProjectId}).", issueId, projectId);
-            return [];
-        }
+        return await _formDataCache.GetOrLoadActivitiesAsync(
+            cacheKey,
+            token => _apiClient.GetTimeEntryActivitiesAsync(baseUrl, apiKey, issueId, projectId, token),
+            cancellationToken);
     }
 
     public async Task<TimeEntryLoadResult> GetMyTimeEntriesAsync(
@@ -73,7 +56,7 @@ public class TimeEntryService(
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Zeiteinträge konnten nicht geladen werden ({From:yyyy-MM-dd} bis {To:yyyy-MM-dd}).", from, to);
+            _logger.LogError(ex, "Time entries could not be loaded ({From:yyyy-MM-dd} to {To:yyyy-MM-dd}).", from, to);
             return new TimeEntryLoadResult
             {
                 Success = false,
@@ -132,7 +115,6 @@ public class TimeEntryService(
             if (isConfirmed?.Invoke(response) ?? response.IsSuccessStatusCode)
             {
                 _ticketService.InvalidateTimeEntryCache();
-                _formDataCache.Invalidate();
 
                 return new TimeEntryOperationResult
                 {
@@ -143,7 +125,7 @@ public class TimeEntryService(
 
             if (response.IsSuccessStatusCode || response.StatusCode is HttpStatusCode.BadGateway or HttpStatusCode.GatewayTimeout)
             {
-                _logger.LogWarning("Zeiteintrag-Änderung ohne Bestätigung: {StatusCode} {ReasonPhrase}", (int)response.StatusCode, response.ReasonPhrase);
+                _logger.LogWarning("Time entry change was not confirmed: {StatusCode} {ReasonPhrase}", (int)response.StatusCode, response.ReasonPhrase);
                 return UnknownOutcome($"{(int)response.StatusCode} {response.ReasonPhrase}".Trim());
             }
 
@@ -151,7 +133,7 @@ public class TimeEntryService(
             if (issueId.HasValue)
             {
                 _logger.LogWarning(
-                    "Zeiteintrag für Issue {IssueId} fehlgeschlagen: {StatusCode} {ReasonPhrase}",
+                    "Time entry for issue {IssueId} failed: {StatusCode} {ReasonPhrase}",
                     issueId.Value,
                     (int)response.StatusCode,
                     response.ReasonPhrase);
@@ -159,7 +141,7 @@ public class TimeEntryService(
             else
             {
                 _logger.LogWarning(
-                    "Zeiteintrag-Änderung fehlgeschlagen: {StatusCode} {ReasonPhrase}",
+                    "Time entry change failed: {StatusCode} {ReasonPhrase}",
                     (int)response.StatusCode,
                     response.ReasonPhrase);
             }
@@ -176,11 +158,11 @@ public class TimeEntryService(
         {
             if (issueId.HasValue)
             {
-                _logger.LogError(ex, "Zeiteintrag für Issue {IssueId} konnte nicht verarbeitet werden.", issueId.Value);
+                _logger.LogError(ex, "Time entry for issue {IssueId} could not be processed.", issueId.Value);
             }
             else
             {
-                _logger.LogError(ex, "Zeiteintrag konnte nicht verarbeitet werden.");
+                _logger.LogError(ex, "Time entry could not be processed.");
             }
 
             return MayHaveReachedServer(ex)
@@ -196,7 +178,6 @@ public class TimeEntryService(
     private TimeEntryOperationResult UnknownOutcome(object detail)
     {
         _ticketService.InvalidateTimeEntryCache();
-        _formDataCache.Invalidate();
 
         return new TimeEntryOperationResult
         {
@@ -208,7 +189,7 @@ public class TimeEntryService(
     /// <summary>A timeout or a lost connection says nothing about whether the server already saved the change.</summary>
     private static bool MayHaveReachedServer(Exception exception) => exception switch
     {
-        OperationCanceledException or IOException => true,
+        OperationCanceledException or RedmineTimeoutException or IOException => true,
         HttpRequestException request => request.HttpRequestError is not (
             HttpRequestError.NameResolutionError
             or HttpRequestError.ConnectionError

@@ -79,6 +79,11 @@
           <StackPanel Spacing="6">
             <TextBlock Classes="form-label" Text="{Binding [settings.baseUrl], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
             <TextBox Text="{Binding BaseUrl}" PlaceholderText="https://redmine.example.com/" />
+            <TextBlock Classes="caption"
+                       Foreground="{DynamicResource AppWarningSoftForegroundBrush}"
+                       TextWrapping="Wrap"
+                       IsVisible="{Binding IsAddressInsecure}"
+                       Text="{Binding [settings.insecureAddress], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
           </StackPanel>
 
           <StackPanel Spacing="6">

@@ -33,26 +33,42 @@ public class TimeEntryFormDataCacheTests
     }
 
     [Fact]
-    public async Task Invalidate_detaches_old_load_and_prevents_stale_publication()
+    public async Task Activities_are_loaded_again_after_their_lifetime()
+    {
+        var clock = new ManualClock();
+        var cache = new TimeEntryFormDataCache(clock);
+        var loads = 0;
+        Task<IReadOnlyList<TimeEntryActivityDto>> Loader(CancellationToken _) =>
+            Task.FromResult<IReadOnlyList<TimeEntryActivityDto>>([new() { Id = ++loads }]);
+
+        await cache.GetOrLoadActivitiesAsync("key", Loader, default);
+        clock.Now += TimeEntryFormDataCache.Lifetime - TimeSpan.FromSeconds(1);
+        Assert.Equal(1, (await cache.GetOrLoadActivitiesAsync("key", Loader, default))[0].Id);
+        clock.Now += TimeSpan.FromSeconds(1);
+        Assert.Equal(2, (await cache.GetOrLoadActivitiesAsync("key", Loader, default))[0].Id);
+    }
+
+    [Fact]
+    public async Task An_empty_answer_and_a_failure_are_not_remembered()
     {
         var cache = new TimeEntryFormDataCache();
-        var oldGate = new TaskCompletionSource<IReadOnlyList<TimeEntryActivityDto>>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var freshGate = new TaskCompletionSource<IReadOnlyList<TimeEntryActivityDto>>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var count = 0;
-        Task<IReadOnlyList<TimeEntryActivityDto>> Loader(CancellationToken _) => ++count == 1 ? oldGate.Task : freshGate.Task;
-        var oldLoad = cache.GetOrLoadActivitiesAsync("key", Loader, default);
-        cache.Invalidate();
-        var newLoad = cache.GetOrLoadActivitiesAsync("key", Loader, default);
-        var loadsAfterInvalidate = count;
-        oldGate.SetResult([new() { Id = 1 }]);
-        await oldLoad;
-        var otherNewReader = cache.GetOrLoadActivitiesAsync("key", Loader, default);
-        freshGate.SetResult([new() { Id = 2 }]);
-        Assert.Equal(2, loadsAfterInvalidate);
-        Assert.Equal(2, (await newLoad)[0].Id);
-        Assert.Equal(2, (await otherNewReader)[0].Id);
-        Assert.Equal(2, (await cache.GetOrLoadActivitiesAsync("key", Loader, default))[0].Id);
-        Assert.Equal(2, count);
+        var loads = 0;
+        Task<IReadOnlyList<TimeEntryActivityDto>> Loader(CancellationToken _) => ++loads switch
+        {
+            1 => Task.FromResult<IReadOnlyList<TimeEntryActivityDto>>([]),
+            2 => Task.FromException<IReadOnlyList<TimeEntryActivityDto>>(new HttpRequestException()),
+            _ => Task.FromResult<IReadOnlyList<TimeEntryActivityDto>>([new() { Id = 3 }])
+        };
+
+        Assert.Empty(await cache.GetOrLoadActivitiesAsync("key", Loader, default));
+        await Assert.ThrowsAsync<HttpRequestException>(() => cache.GetOrLoadActivitiesAsync("key", Loader, default));
+        Assert.Equal(3, Assert.Single(await cache.GetOrLoadActivitiesAsync("key", Loader, default)).Id);
+    }
+
+    private sealed class ManualClock : TimeProvider
+    {
+        public DateTimeOffset Now = new(2026, 12, 24, 9, 0, 0, TimeSpan.Zero);
+        public override DateTimeOffset GetUtcNow() => Now;
     }
 
     private static async Task<IReadOnlyList<TimeEntryActivityDto>> WaitForGateAsync(
