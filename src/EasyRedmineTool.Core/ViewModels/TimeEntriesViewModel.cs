@@ -133,7 +133,8 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
         SelectedRow?.SpentOn is { } selected &&
         _loadedWeekMonday == BookingWeek.MondayOf(selected);
 
-    internal Task BookingWeekTask { get; private set; } = Task.CompletedTask;
+    /// <summary>True when the latest request replaced the week that is shown.</summary>
+    internal Task<bool> BookingWeekTask { get; private set; } = Task.FromResult(false);
 
     public string BookingSectionTitle => UiText.Instance[ShowFavoritesOnly ? TextKeys.BookingTitleFavorites : TextKeys.BookingTitleTickets];
 
@@ -200,22 +201,21 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
         }
 
         ApplyFavoriteFilter();
-        RequestBookingWeek(force: true);
-        try
-        {
-            await BookingWeekTask;
-        }
-        catch (Exception)
-        {
-            row.AddWarning(TextKeys.BookingSavedOverviewWarning);
-        }
-
         var commitMessage = Status;
-        if (!await RefreshTodayCoreAsync() && row.IsCurrentConnection)
+        if (!await ReloadWeekAndTodayAsync() && row.IsCurrentConnection)
         {
             SetStatus(commitMessage);
             row.AddWarning(TextKeys.BookingSavedOverviewWarning);
         }
+    }
+
+    /// <summary>The shown week already contains today in most cases; only then is one request enough.</summary>
+    private async Task<bool> ReloadWeekAndTodayAsync()
+    {
+        RequestBookingWeek(force: true);
+        var weekLoaded = await BookingWeekTask;
+        return weekLoaded && _loadedWeekMonday == BookingWeek.MondayOf(Today)
+            || await RefreshTodayCoreAsync();
     }
 
     /// <summary>Shows what the server really has, and keeps the message that asks the user to check it.</summary>
@@ -223,9 +223,7 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
     {
         var message = Status;
         var version = ConnectionVersion;
-        RequestBookingWeek(force: true);
-        await BookingWeekTask;
-        await RefreshTodayCoreAsync();
+        await ReloadWeekAndTodayAsync();
         if (version == ConnectionVersion) SetStatus(message);
     }
 
@@ -380,6 +378,12 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
             }
 
             PublishTodayEntries(result.Entries, settings);
+            if (_weekReady && _loadedWeekMonday == monday && _loadedWeekIdentity == requestIdentity)
+            {
+                _weekEntries = result.Entries.ToList();
+                PublishBookingWeek();
+            }
+
             return true;
         }
         catch (OperationCanceledException)
@@ -660,12 +664,12 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
         SelectedRow.SpentOn = date.Date.AddDays(days);
     }
 
-    private async Task LoadBookingWeekAsync(int request, bool force)
+    private async Task<bool> LoadBookingWeekAsync(int request, bool force)
     {
         var selected = SelectedRow?.SpentOn?.Date;
         if (selected is null)
         {
-            return;
+            return false;
         }
 
         var settings = _appSettingsService.Load();
@@ -679,12 +683,12 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
             _projectedDate = selected;
             _weekError = LocalizedMessage.None;
             PublishBookingWeek();
-            return;
+            return false;
         }
 
         if (string.IsNullOrWhiteSpace(settings.ApiKey))
         {
-            return;
+            return false;
         }
 
         CancelBookingWeekLoad();
@@ -701,14 +705,14 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
                 cancellationToken.IsCancellationRequested ||
                 identity != CurrentConnectionIdentity())
             {
-                return;
+                return false;
             }
 
             if (!result.Success)
             {
                 _weekError = result.Localized;
                 NotifyBookingWeek();
-                return;
+                return false;
             }
 
             _weekEntries = result.Entries.ToList();
@@ -722,19 +726,23 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
             {
                 PublishTodayEntries(_weekEntries, settings);
             }
+
+            return true;
         }
         catch (OperationCanceledException)
         {
+            return false;
         }
         catch (Exception ex)
         {
             if (request != _bookingWeekRequest)
             {
-                return;
+                return false;
             }
 
             _weekError = LocalizedMessage.FromKey(TextKeys.TimeEntriesLoadFailed, ex.Message);
             NotifyBookingWeek();
+            return false;
         }
     }
 

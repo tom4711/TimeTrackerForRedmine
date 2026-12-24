@@ -93,6 +93,43 @@ public class EasyRedmineApiClientTests
     }
 
     [Fact]
+    public async Task GetTimeEntryActivitiesAsync_asks_the_documented_project_endpoint_first()
+    {
+        var paths = new List<string>();
+        var client = new EasyRedmineApiClient(new HttpClient(new CountingHandler(request =>
+        {
+            paths.Add(request.RequestUri!.PathAndQuery);
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"project\":{\"id\":5,\"time_entry_activities\":[{\"id\":9,\"name\":\"Dev\"}]}}") };
+        })));
+
+        var activities = await client.GetTimeEntryActivitiesAsync("https://redmine.example/", "secret", issueId: 1, projectId: 5);
+
+        Assert.Equal(9, Assert.Single(activities).Id);
+        Assert.Equal("/projects/5.json?include=time_entry_activities", Assert.Single(paths));
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized, 1)]
+    [InlineData(HttpStatusCode.TooManyRequests, 1)]
+    [InlineData(HttpStatusCode.ServiceUnavailable, 1)]
+    [InlineData(HttpStatusCode.NotFound, 5)]
+    [InlineData(HttpStatusCode.Forbidden, 5)]
+    public async Task GetTimeEntryActivitiesAsync_tries_other_endpoints_only_when_that_can_help(HttpStatusCode statusCode, int expectedRequests)
+    {
+        var requests = 0;
+        var client = new EasyRedmineApiClient(new HttpClient(new CountingHandler(_ =>
+        {
+            requests++;
+            return new HttpResponseMessage(statusCode);
+        })));
+
+        await Assert.ThrowsAsync<RedmineApiException>(() =>
+            client.GetTimeEntryActivitiesAsync("https://redmine.example/", "secret", issueId: 1, projectId: 5));
+
+        Assert.Equal(expectedRequests, requests);
+    }
+
+    [Fact]
     public async Task DeleteTimeEntryAsync_completes_successfully()
     {
         var handler = new CountingHandler(_ => new HttpResponseMessage(HttpStatusCode.NoContent));

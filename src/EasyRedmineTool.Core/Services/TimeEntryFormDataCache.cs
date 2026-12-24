@@ -4,13 +4,16 @@ using EasyRedmineTool.Core.Models.TimeEntries;
 
 using System.Globalization;
 
-internal sealed class TimeEntryFormDataCache
+/// <summary>Activities rarely change and booking never changes them, so they only expire by time.</summary>
+internal sealed class TimeEntryFormDataCache(TimeProvider? clock = null)
 {
+    internal static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(30);
+
+    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
     private readonly object _sync = new();
-    private readonly Dictionary<string, IReadOnlyList<TimeEntryActivityDto>> _activities = new();
-    private readonly Dictionary<string, Lazy<Task<IReadOnlyList<TimeEntryActivityDto>>>> _activitiesInflight = new();
+    private readonly Dictionary<string, (IReadOnlyList<TimeEntryActivityDto> Items, DateTimeOffset Expires)> _activities = [];
+    private readonly Dictionary<string, Lazy<Task<IReadOnlyList<TimeEntryActivityDto>>>> _activitiesInflight = [];
     private static readonly SemaphoreSlim LoadSlots = new(4, 4);
-    private long _generation;
 
     public async Task<IReadOnlyList<TimeEntryActivityDto>> GetOrLoadActivitiesAsync(
         string cacheKey,
@@ -21,15 +24,14 @@ internal sealed class TimeEntryFormDataCache
         Lazy<Task<IReadOnlyList<TimeEntryActivityDto>>> load;
         lock (_sync)
         {
-            if (_activities.TryGetValue(cacheKey, out var cachedActivities))
+            if (_activities.TryGetValue(cacheKey, out var cached) && _clock.GetUtcNow() < cached.Expires)
             {
-                return cachedActivities;
+                return cached.Items;
             }
 
             if (!_activitiesInflight.TryGetValue(cacheKey, out load!))
             {
-                var generation = _generation;
-                load = new(() => LoadActivitiesAsync(cacheKey, generation, loader));
+                load = new(() => LoadActivitiesAsync(cacheKey, loader));
                 _activitiesInflight.Add(cacheKey, load);
             }
         }
@@ -40,18 +42,19 @@ internal sealed class TimeEntryFormDataCache
 
     private async Task<IReadOnlyList<TimeEntryActivityDto>> LoadActivitiesAsync(
         string cacheKey,
-        long generation,
         Func<CancellationToken, Task<IReadOnlyList<TimeEntryActivityDto>>> loader)
     {
         await LoadSlots.WaitAsync().ConfigureAwait(false);
         try
         {
             var loaded = await loader(CancellationToken.None);
-            lock (_sync)
+
+            // Nothing can be booked without activities, so an empty answer is asked for again.
+            if (loaded.Count > 0)
             {
-                if (_generation == generation)
+                lock (_sync)
                 {
-                    _activities[cacheKey] = loaded;
+                    _activities[cacheKey] = (loaded, _clock.GetUtcNow() + Lifetime);
                 }
             }
 
@@ -61,25 +64,16 @@ internal sealed class TimeEntryFormDataCache
         {
             lock (_sync)
             {
-                if (_generation == generation)
-                {
-                    _activitiesInflight.Remove(cacheKey);
-                }
+                _activitiesInflight.Remove(cacheKey);
             }
+
             LoadSlots.Release();
         }
     }
 
-    public void Invalidate()
-    {
-        lock (_sync)
-        {
-            _generation++;
-            _activities.Clear();
-            _activitiesInflight.Clear();
-        }
-    }
-
+    /// <summary>Redmine manages activities per project; the ticket only matters while its project is unknown.</summary>
     public static string BuildActivitiesKey(string baseUrl, string apiKey, int? issueId, int? projectId) =>
-        $"{baseUrl}|{apiKey}|issue:{issueId?.ToString(CultureInfo.InvariantCulture) ?? "-"}|project:{projectId?.ToString(CultureInfo.InvariantCulture) ?? "-"}";
+        projectId is { } project
+            ? $"{baseUrl}|{apiKey}|project:{project.ToString(CultureInfo.InvariantCulture)}"
+            : $"{baseUrl}|{apiKey}|issue:{issueId?.ToString(CultureInfo.InvariantCulture) ?? "-"}";
 }
