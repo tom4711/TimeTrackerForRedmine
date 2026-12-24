@@ -15,7 +15,9 @@ using System.Globalization;
 
 public partial class FavoriteTimeEntryRowViewModel : BookingFormViewModel
 {
-    private readonly TimeEntriesViewModel _parent;
+    private readonly IBookingRowHost _page;
+    private readonly WorkTimerCoordinator _timers;
+    private readonly TimeProvider _clock;
     private readonly IAppSettingsService _appSettingsService;
     private readonly ITimeEntryService _timeEntryService;
     private readonly ILinkOpener _links;
@@ -116,18 +118,22 @@ public partial class FavoriteTimeEntryRowViewModel : BookingFormViewModel
     private bool isFocused;
 
     public FavoriteTimeEntryRowViewModel(
-        TimeEntriesViewModel parent,
+        IBookingRowHost page,
         IssueDto ticket,
         IAppSettingsService appSettingsService,
         ITimeEntryService timeEntryService,
-        ILinkOpener links) : base(appSettingsService, timeEntryService)
+        ILinkOpener links,
+        WorkTimerCoordinator timers,
+        TimeProvider clock) : base(appSettingsService, timeEntryService)
     {
-        _parent = parent;
+        _page = page;
+        _timers = timers;
+        _clock = clock;
         Ticket = ticket;
         _appSettingsService = appSettingsService;
         _timeEntryService = timeEntryService;
         _links = links;
-        SpentOn = parent.Today;
+        SpentOn = clock.Today();
         _connection = appSettingsService.Connection.Token;
     }
 
@@ -141,9 +147,9 @@ public partial class FavoriteTimeEntryRowViewModel : BookingFormViewModel
 
     public async Task EnsureFormLoadedAsync(CancellationToken cancellationToken = default)
     {
-        while (!_formReady && IsCurrentConnection && !_parent.IsClosed && !cancellationToken.IsCancellationRequested)
+        while (!_formReady && IsCurrentConnection && !_page.IsClosed && !cancellationToken.IsCancellationRequested)
         {
-            var task = _formLoadTask ??= _parent.LoadRowFormAsync(this, cancellationToken);
+            var task = _formLoadTask ??= _page.LoadRowFormAsync(this, cancellationToken);
             try
             {
                 await task.WaitAsync(cancellationToken);
@@ -175,9 +181,9 @@ public partial class FavoriteTimeEntryRowViewModel : BookingFormViewModel
     /// <summary>Date pattern of the active UI language for the booking date picker's custom format.</summary>
     public string DatePickerFormat => UiLanguages.Current.DatePattern;
 
-    public bool IsSpentOnToday => SpentOn?.Date == _parent.Today;
+    public bool IsSpentOnToday => SpentOn?.Date == _clock.Today();
 
-    public bool IsSpentOnYesterday => SpentOn?.Date == _parent.Today.AddDays(-1);
+    public bool IsSpentOnYesterday => SpentOn?.Date == _clock.Today().AddDays(-1);
 
     public bool IsSpentOnOtherDate => SpentOn.HasValue && !IsSpentOnToday && !IsSpentOnYesterday;
 
@@ -233,7 +239,7 @@ public partial class FavoriteTimeEntryRowViewModel : BookingFormViewModel
 
         OnPropertyChanged(nameof(SelectedDateLabel));
         SetValidation(LocalizedMessage.None);
-        _parent.BookingDateChanged(this);
+        _page.BookingDateChanged(this);
     }
 
     partial void OnHoursChanged(string value)
@@ -277,13 +283,13 @@ public partial class FavoriteTimeEntryRowViewModel : BookingFormViewModel
     [RelayCommand]
     private void SetSpentOnToday()
     {
-        SetSpentOnDate(_parent.Today);
+        SetSpentOnDate(_clock.Today());
     }
 
     [RelayCommand]
     private void SetSpentOnYesterday()
     {
-        SetSpentOnDate(_parent.Today.AddDays(-1));
+        SetSpentOnDate(_clock.Today().AddDays(-1));
     }
 
     private void SetSpentOnDate(DateTime date)
@@ -343,7 +349,7 @@ public partial class FavoriteTimeEntryRowViewModel : BookingFormViewModel
         var settings = _appSettingsService.Load();
         if (string.IsNullOrWhiteSpace(settings.ApiKey))
         {
-            _parent.SetStatus(LocalizedMessage.FromKey(TextKeys.BookingApiKeyMissing));
+            _page.SetStatus(LocalizedMessage.FromKey(TextKeys.BookingApiKeyMissing));
             return;
         }
 
@@ -374,7 +380,7 @@ public partial class FavoriteTimeEntryRowViewModel : BookingFormViewModel
             SetRowStatus(result.Success
                 ? LocalizedMessage.FromKey(TextKeys.BookingBooked, parsedHours, submittedDate)
                 : result.Localized);
-            _parent.SetStatus(result.Localized);
+            _page.SetStatus(result.Localized);
             if (!result.Success && TimeEntryCustomFieldSupport.MentionsField(result.Message, CustomFields))
             {
                 AreDetailsExpanded = true;
@@ -395,7 +401,7 @@ public partial class FavoriteTimeEntryRowViewModel : BookingFormViewModel
                     AddWarning(TextKeys.BookingSavedDefaultsWarning);
                 }
                 if (!IsCurrentConnection) return;
-                try { await _parent.HandleEntryCreatedAsync(this, submittedDate); }
+                try { await _page.HandleEntryCreatedAsync(this, submittedDate); }
                 catch (Exception ex)
                 {
                     ErrorLog.Report(ex);
@@ -404,14 +410,14 @@ public partial class FavoriteTimeEntryRowViewModel : BookingFormViewModel
             }
             else if (result.Outcome == TimeEntryOutcome.Unknown)
             {
-                await _parent.RefreshAfterUnknownOutcomeAsync();
+                await _page.RefreshAfterUnknownOutcomeAsync();
             }
         }
         catch (Exception ex)
         {
             if (!IsCurrentConnection) return;
             SetRowStatus(LocalizedMessage.FromException(ex));
-            _parent.SetStatus(LocalizedMessage.FromKey(TextKeys.BookingTicketError, Ticket.Id, ex));
+            _page.SetStatus(LocalizedMessage.FromKey(TextKeys.BookingTicketError, Ticket.Id, ex));
         }
         finally
         {

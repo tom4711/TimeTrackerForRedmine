@@ -104,12 +104,12 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         SettingsViewModel.WorkPreferencesChanged += OnWorkPreferencesChanged;
         WeeklySummaryViewModel.OpenTimeEntryRequested += OnOpenTimeEntryFromSummary;
         TicketListViewModel.BookTicketRequested += OnOpenTimeEntryFromSummary;
-        TimeEntriesViewModel.PropertyChanged += OnTimeEntriesPropertyChanged;
+        TimeEntriesViewModel.TodayEntries.PropertyChanged += OnTodayEntriesPropertyChanged;
         RefreshDailyTarget();
 
         ApplyThemeFromSettings();
         ShowInitialView();
-        TimeEntriesViewModel.ShowTimerReminder();
+        TimeEntriesViewModel.Timers.ShowTimerReminder();
         CheckForUpdatesOnStartupAsync().Forget();
     }
 
@@ -131,16 +131,16 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
 
     public string DailyTargetDisplay => UiText.Instance.Get(TextKeys.ShellDailyTarget, UiFormats.Hours(DailyTargetHours));
 
-    public string TodayBookedDisplay => TimeEntriesViewModel.TodayBookedHoursDisplay;
+    public string TodayBookedDisplay => TimeEntriesViewModel.TodayEntries.BookedHoursDisplay;
 
-    public double TodayProgressValue => Math.Min(TimeEntriesViewModel.TodayBookedHours, DailyTargetHours);
+    public double TodayProgressValue => Math.Min(TimeEntriesViewModel.TodayEntries.BookedHours, DailyTargetHours);
 
     public string TodayProgressSummary
     {
         get
         {
-            var remaining = DailyTargetHours - TimeEntriesViewModel.TodayBookedHours;
-            var entries = TimeEntriesViewModel.TodayEntriesSummary;
+            var remaining = DailyTargetHours - TimeEntriesViewModel.TodayEntries.BookedHours;
+            var entries = TimeEntriesViewModel.TodayEntries.Summary;
             return remaining > 0
                 ? UiText.Instance.Get(TextKeys.ShellProgressRemaining, entries, UiFormats.Hours(Math.Round(remaining, 2)))
                 : UiText.Instance.Get(TextKeys.ShellProgressReached, entries);
@@ -172,11 +172,11 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(TodayProgressSummary));
     }
 
-    private void OnTimeEntriesPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    private void OnTodayEntriesPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(TimeEntriesViewModel.TodayBookedHours)
-            or nameof(TimeEntriesViewModel.TodayBookedHoursDisplay)
-            or nameof(TimeEntriesViewModel.TodayEntriesSummary))
+        if (e.PropertyName is nameof(TodayEntriesViewModel.BookedHours)
+            or nameof(TodayEntriesViewModel.BookedHoursDisplay)
+            or nameof(TodayEntriesViewModel.Summary))
         {
             NotifyTodayProgress();
         }
@@ -259,7 +259,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         TimeEntriesViewModel.ClearFocusedIssue();
         TimeEntriesViewModel.ShowFavoritesOnly = true;
         TimeEntriesViewModel.ReloadFavorites();
-        TimeEntriesViewModel.ReloadTodayBookedHoursAsync().Forget();
+        TimeEntriesViewModel.TodayEntries.ReloadAsync().Forget();
         ShowTimeEntries();
     }
 
@@ -267,7 +267,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     private void OpenTimer(int issueId)
     {
         TimeEntriesViewModel.SelectTimerTicket(issueId);
-        TimeEntriesViewModel.ReloadTodayBookedHoursAsync().Forget();
+        TimeEntriesViewModel.TodayEntries.ReloadAsync().Forget();
         ShowTimeEntries();
     }
 
@@ -349,7 +349,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     private void OnOpenTimeEntryFromSummary(object? sender, int issueId)
     {
         TimeEntriesViewModel.PrepareForIssue(issueId);
-        TimeEntriesViewModel.ReloadTodayBookedHoursAsync().Forget();
+        TimeEntriesViewModel.TodayEntries.ReloadAsync().Forget();
         ShowTimeEntries();
     }
 
@@ -365,13 +365,13 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         if (HasUsableFavorites(settings))
         {
             TimeEntriesViewModel.ReloadFavorites();
-            TimeEntriesViewModel.ReloadTodayBookedHoursAsync().Forget();
+            TimeEntriesViewModel.TodayEntries.ReloadAsync().Forget();
             ShowTimeEntries();
             return;
         }
 
         ShowTicketList();
-        TimeEntriesViewModel.ReloadTodayBookedHoursAsync().Forget();
+        TimeEntriesViewModel.TodayEntries.ReloadAsync().Forget();
     }
 
     private static bool HasUsableFavorites(AppSettings settings) =>
@@ -449,7 +449,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         SettingsViewModel.WorkPreferencesChanged -= OnWorkPreferencesChanged;
         WeeklySummaryViewModel.OpenTimeEntryRequested -= OnOpenTimeEntryFromSummary;
         TicketListViewModel.BookTicketRequested -= OnOpenTimeEntryFromSummary;
-        TimeEntriesViewModel.PropertyChanged -= OnTimeEntriesPropertyChanged;
+        TimeEntriesViewModel.TodayEntries.PropertyChanged -= OnTodayEntriesPropertyChanged;
 
         SettingsViewModel.Dispose();
         TicketListViewModel.Dispose();

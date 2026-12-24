@@ -28,10 +28,10 @@ public class ConnectionChangeTests
     {
         using var vm = new TimeEntriesViewModel(_settings, _service, new RecordingLinkOpener());
         vm.ReloadFavorites();
-        await vm.ReloadTodayBookedHoursAsync();
+        await vm.TodayEntries.ReloadAsync();
         vm.SelectedRow = Assert.Single(vm.FavoriteRows);
-        await vm.BookingWeekTask;
-        Assert.Equal(1, vm.TodayBookedHours);
+        await vm.Week.LoadTask;
+        Assert.Equal(1, vm.TodayEntries.BookedHours);
 
         var requests = _service.EntryCalls;
 
@@ -40,9 +40,9 @@ public class ConnectionChangeTests
         Assert.Equal(requests, _service.EntryCalls);
         Assert.Empty(vm.FavoriteRows);
         Assert.Null(vm.SelectedRow);
-        Assert.Empty(vm.TodayTimeEntries);
-        Assert.Empty(vm.BookingWeekdays);
-        Assert.Equal(0, vm.TodayBookedHours);
+        Assert.Empty(vm.TodayEntries.Entries);
+        Assert.Empty(vm.Week.Weekdays);
+        Assert.Equal(0, vm.TodayEntries.BookedHours);
         vm.ReloadFavorites();
         Assert.Equal(7, Assert.Single(vm.FavoriteRows).Ticket.Id);
     }

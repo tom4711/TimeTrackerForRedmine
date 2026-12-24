@@ -363,25 +363,25 @@
                           Classes="ghost icon-button"
                           ToolTip.Tip="{Binding [booking.week.previous], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
                           AutomationProperties.Name="{Binding [booking.week.previous], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
-                          Command="{Binding ShowPreviousBookingWeekCommand}">
+                          Command="{Binding Week.ShowPreviousCommand}">
                     <materialIcons:MaterialIcon Kind="ChevronLeft" />
                   </Button>
                   <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
-                    <TextBlock Classes="card-title" Text="{Binding BookingDayTitle}" />
-                    <TextBlock FontWeight="SemiBold" Text="{Binding BookingDayTotal}" VerticalAlignment="Center" />
+                    <TextBlock Classes="card-title" Text="{Binding Week.DayTitle}" />
+                    <TextBlock FontWeight="SemiBold" Text="{Binding Week.DayTotal}" VerticalAlignment="Center" />
                   </StackPanel>
                   <Button Grid.Column="2"
                           Classes="ghost icon-button"
                           ToolTip.Tip="{Binding [booking.week.next], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
                           AutomationProperties.Name="{Binding [booking.week.next], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
-                          Command="{Binding ShowNextBookingWeekCommand}">
+                          Command="{Binding Week.ShowNextCommand}">
                     <materialIcons:MaterialIcon Kind="ChevronRight" />
                   </Button>
                 </Grid>
               </Border>
 
               <Border Classes="filter-segment-group" Margin="16,12,16,0">
-                <ItemsControl ItemsSource="{Binding BookingWeekdays}">
+                <ItemsControl ItemsSource="{Binding Week.Weekdays}">
                   <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                       <UniformGrid Columns="5" />
@@ -393,7 +393,7 @@
                               HorizontalAlignment="Stretch"
                               Classes.active="{Binding IsSelected}"
                               Content="{Binding Label}"
-                              Command="{Binding $parent[UserControl].((vm:TimeEntriesViewModel)DataContext).SelectBookingDateCommand}"
+                              Command="{Binding $parent[UserControl].((vm:TimeEntriesViewModel)DataContext).Week.SelectDateCommand}"
                               CommandParameter="{Binding Date}" />
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
@@ -402,19 +402,19 @@
 
               <TextBlock Classes="caption"
                          Margin="16,8,16,0"
-                         Text="{Binding BookingWeekendHint}"
-                         IsVisible="{Binding HasBookingWeekendHint}" />
+                         Text="{Binding Week.WeekendHint}"
+                         IsVisible="{Binding Week.HasWeekendHint}" />
               <TextBlock Classes="warning-text"
                          Margin="16,8,16,0"
-                         Text="{Binding BookingWeekError}"
+                         Text="{Binding Week.Error}"
                          TextWrapping="Wrap"
-                         IsVisible="{Binding HasBookingWeekError}" />
+                         IsVisible="{Binding Week.HasError}" />
               <TextBlock Classes="caption"
                          Margin="16,12,16,16"
                          Text="{Binding [booking.dayEmpty], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
-                         IsVisible="{Binding BookingDayIsEmpty}" />
+                         IsVisible="{Binding Week.DayIsEmpty}" />
 
-              <ItemsControl ItemsSource="{Binding BookingDayLines}" Margin="0,4,0,8">
+              <ItemsControl ItemsSource="{Binding Week.DayLines}" Margin="0,4,0,8">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:BookingDayLine">
                     <Border Classes="list-row" Padding="20,10">

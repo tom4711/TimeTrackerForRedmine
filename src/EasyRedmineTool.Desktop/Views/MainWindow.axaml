@@ -17,7 +17,7 @@
         Title="{Binding WindowTitle}">
 
   <Panel>
-  <Grid ColumnDefinitions="232,*" IsEnabled="{Binding !TimeEntriesViewModel.IsTimerPromptVisible}">
+  <Grid ColumnDefinitions="232,*" IsEnabled="{Binding !TimeEntriesViewModel.Timers.IsTimerPromptVisible}">
     <!-- Sidebar -->
     <Border Grid.Column="0"
             Background="{DynamicResource AppSidebarBackgroundBrush}"
@@ -95,10 +95,10 @@
           </Border>
 
           <!-- Running and paused work timers -->
-          <StackPanel Spacing="4" Margin="0,12,0,0" IsVisible="{Binding TimeEntriesViewModel.HasActiveTimers}">
+          <StackPanel Spacing="4" Margin="0,12,0,0" IsVisible="{Binding TimeEntriesViewModel.Timers.HasActiveTimers}">
             <TextBlock Classes="caption" FontWeight="Medium" Margin="4,0" Text="{Binding [timer.list], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
             <ScrollViewer MaxHeight="150" HorizontalScrollBarVisibility="Disabled">
-              <ItemsControl ItemsSource="{Binding TimeEntriesViewModel.ActiveTimers}">
+              <ItemsControl ItemsSource="{Binding TimeEntriesViewModel.Timers.ActiveTimers}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="core:ActiveTimerViewModel">
                     <Button Classes="sidebar-nav" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
@@ -244,7 +244,7 @@
       </Panel>
     </Grid>
   </Grid>
-  <views:TimerPromptView DataContext="{Binding TimeEntriesViewModel}" />
+  <views:TimerPromptView DataContext="{Binding TimeEntriesViewModel.Timers}" />
   </Panel>
 
 </Window>

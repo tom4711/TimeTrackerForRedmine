@@ -5,10 +5,77 @@ using CommunityToolkit.Mvvm.Input;
 
 using EasyRedmineTool.Core.Configuration;
 using EasyRedmineTool.Core.Localization;
+using EasyRedmineTool.Core.Services.Interfaces;
 
-/// <summary>Questions about a running timer, so that a forgotten one does not quietly collect hours.</summary>
-public partial class TimeEntriesViewModel
+using System.Collections.ObjectModel;
+
+/// <summary>
+/// The work timers: the stored state, the list outside the booking form, and the questions about a running timer,
+/// so that a forgotten one does not quietly collect hours.
+/// </summary>
+public partial class WorkTimerCoordinator : ViewModelBase
 {
+    private readonly IAppSettingsService _settings;
+    private readonly TimeProvider _clock;
+    private IReadOnlyList<WorkTimerState> _timers = [];
+
+    public WorkTimerCoordinator(IAppSettingsService settings, TimeProvider clock)
+    {
+        _settings = settings;
+        _clock = clock;
+        Refresh();
+    }
+
+    /// <summary>A timer was started, stopped or removed.</summary>
+    public event EventHandler? Changed;
+
+    public ObservableCollection<ActiveTimerViewModel> ActiveTimers { get; } = [];
+
+    public bool HasActiveTimers => ActiveTimers.Count > 0;
+
+    private DateTime Now => _clock.GetUtcNow().UtcDateTime;
+
+    public bool IsRunning(int issueId) => For(issueId)?.RunningSinceUtc is not null;
+
+    /// <summary>Null when the ticket has no timer.</summary>
+    public TimeSpan? ElapsedFor(int issueId) => For(issueId) is { } timer ? WorkTimers.Elapsed(timer, Now) : null;
+
+    private WorkTimerState? For(int issueId) => _timers.FirstOrDefault(timer => timer.IssueId == issueId);
+
+    /// <summary>Reads the stored timers again and updates everything that shows them.</summary>
+    public void Refresh()
+    {
+        _timers = _settings.Load().WorkTimers;
+        ActiveTimers.Clear();
+        foreach (var timer in _timers.OrderByDescending(timer => timer.RunningSinceUtc.HasValue))
+        {
+            ActiveTimers.Add(new ActiveTimerViewModel(timer.IssueId, timer.Subject, timer.RunningSinceUtc.HasValue));
+        }
+
+        if (RunningTimer is null) IsTimerReminderVisible = IsQuitQuestionVisible = false;
+        NotifyPrompt();
+        Tick();
+        OnPropertyChanged(nameof(HasActiveTimers));
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Updates the elapsed times.</summary>
+    public void Tick()
+    {
+        if (IsTimerPromptVisible) OnPropertyChanged(nameof(PromptElapsedText));
+        foreach (var item in ActiveTimers)
+        {
+            if (ElapsedFor(item.IssueId) is { } elapsed) item.ElapsedText = WorkTimers.Format(elapsed);
+        }
+    }
+
+    public void Change(Func<IReadOnlyList<WorkTimerState>, DateTime, IReadOnlyList<WorkTimerState>> change)
+    {
+        var now = Now;
+        _settings.Update(settings => settings with { WorkTimers = change(settings.WorkTimers, now) });
+        Refresh();
+    }
+
     /// <summary>An app that stayed in the background this long asks again when it comes back.</summary>
     internal static readonly TimeSpan LongAbsence = TimeSpan.FromHours(4);
 
@@ -33,11 +100,11 @@ public partial class TimeEntriesViewModel
     public string PromptTicket => RunningTimer is { } timer ? $"#{timer.IssueId} {timer.Subject}" : string.Empty;
 
     public string PromptElapsedText => RunningTimer is { } timer
-        ? WorkTimers.Format(WorkTimers.Elapsed(timer, UtcNow))
+        ? WorkTimers.Format(WorkTimers.Elapsed(timer, Now))
         : string.Empty;
 
     /// <summary>Only offered when the app was closed long enough ago for the two figures to differ.</summary>
-    public bool CanStopAtClose => RunningTimer?.AppClosedUtc is { } closed && UtcNow - closed >= TimeSpan.FromMinutes(1);
+    public bool CanStopAtClose => RunningTimer?.AppClosedUtc is { } closed && Now - closed >= TimeSpan.FromMinutes(1);
 
     public string StopAtCloseLabel => RunningTimer is { AppClosedUtc: { } closed } timer
         ? UiText.Instance.Get(TextKeys.TimerPromptPauseAtClose, WorkTimers.Format(WorkTimers.Elapsed(timer, closed)))
@@ -64,23 +131,23 @@ public partial class TimeEntriesViewModel
     public void MarkAppClosed()
     {
         if (RunningTimer is null || IsTimerReminderVisible) return;
-        ChangeTimers(WorkTimers.MarkClosed);
+        Change(WorkTimers.MarkClosed);
     }
 
     /// <summary>Back from the background (phone): ask only after a long absence.</summary>
     public void OnAppResumed()
     {
-        TickTimers();
+        Tick();
         if (IsTimerReminderVisible || RunningTimer is not { AppClosedUtc: { } closed }) return;
-        if (UtcNow - closed >= LongAbsence) ShowTimerReminder();
-        else ChangeTimers((timers, _) => WorkTimers.ClearClosed(timers));
+        if (Now - closed >= LongAbsence) ShowTimerReminder();
+        else Change((timers, _) => WorkTimers.ClearClosed(timers));
     }
 
     [RelayCommand]
     private void KeepTimerRunning()
     {
         IsTimerReminderVisible = false;
-        ChangeTimers((timers, _) => WorkTimers.ClearClosed(timers));
+        Change((timers, _) => WorkTimers.ClearClosed(timers));
     }
 
     [RelayCommand]
@@ -96,7 +163,7 @@ public partial class TimeEntriesViewModel
     [RelayCommand]
     private void PauseAndQuit()
     {
-        if (RunningTimer is { } running) ChangeTimers((timers, now) => WorkTimers.Pause(timers, running.IssueId, now));
+        if (RunningTimer is { } running) Change((timers, now) => WorkTimers.Pause(timers, running.IssueId, now));
         KeepAndQuit();
     }
 
@@ -111,14 +178,14 @@ public partial class TimeEntriesViewModel
     private void CancelQuit()
     {
         IsQuitQuestionVisible = false;
-        ChangeTimers((timers, _) => WorkTimers.ClearClosed(timers));
+        Change((timers, _) => WorkTimers.ClearClosed(timers));
     }
 
     private void AnswerReminder(Func<IReadOnlyList<WorkTimerState>, int, DateTime, IReadOnlyList<WorkTimerState>> answer)
     {
         var running = RunningTimer;
         IsTimerReminderVisible = false;
-        if (running is not null) ChangeTimers((timers, now) => answer(timers, running.IssueId, now));
+        if (running is not null) Change((timers, now) => answer(timers, running.IssueId, now));
     }
 
     private void NotifyPrompt()

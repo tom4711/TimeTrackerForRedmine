@@ -21,7 +21,7 @@
 
     <Grid RowDefinitions="Auto,Auto,*,Auto"
           IsVisible="{Binding $parent[UserControl].DataContext, Converter={x:Static ObjectConverters.IsNotNull}}"
-          IsEnabled="{Binding !TimeEntries.IsTimerPromptVisible}">
+          IsEnabled="{Binding !TimeEntries.Timers.IsTimerPromptVisible}">
       <!-- Header -->
       <Border Grid.Row="0" Classes="app-header" x:Name="Header">
         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
@@ -56,8 +56,8 @@
 
         <!-- Running and paused work timers, visible on every page -->
         <ScrollViewer x:Name="TimerStrip" MaxHeight="96" HorizontalScrollBarVisibility="Disabled"
-                      IsVisible="{Binding TimeEntries.HasActiveTimers}">
-          <ItemsControl ItemsSource="{Binding TimeEntries.ActiveTimers}">
+                      IsVisible="{Binding TimeEntries.Timers.HasActiveTimers}">
+          <ItemsControl ItemsSource="{Binding TimeEntries.Timers.ActiveTimers}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="core:ActiveTimerViewModel">
                 <Border Classes="row-divider" Background="{DynamicResource AppNavActiveBackgroundBrush}">
@@ -125,6 +125,6 @@
         </Grid>
       </Border>
     </Grid>
-    <views:TimerPromptView DataContext="{Binding TimeEntries}" />
+    <views:TimerPromptView DataContext="{Binding TimeEntries.Timers}" />
   </Panel>
 </UserControl>

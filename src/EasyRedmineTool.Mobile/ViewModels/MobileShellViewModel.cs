@@ -74,11 +74,11 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
         Settings.DemoStarted += OnDemoStarted;
         Settings.WorkPreferencesChanged += OnWorkPreferencesChanged;
         Tickets.BookTicketRequested += OnBookTicketRequested;
-        TimeEntries.PropertyChanged += OnTimeEntriesPropertyChanged;
+        TimeEntries.TodayEntries.PropertyChanged += OnTodayEntriesPropertyChanged;
 
         RefreshDailyTarget();
         ShowInitialTab();
-        TimeEntries.ShowTimerReminder();
+        TimeEntries.Timers.ShowTimerReminder();
     }
 
     public SettingsViewModel Settings { get; }
@@ -107,17 +107,17 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
     public string TodayProgressLabel =>
         UiText.Instance.Get(
             TextKeys.ShellProgressLabel,
-            UiFormats.Hours(TimeEntries.TodayBookedHours),
+            UiFormats.Hours(TimeEntries.TodayEntries.BookedHours),
             UiFormats.Hours(DailyTargetHours));
 
-    public double TodayProgressValue => Math.Min(TimeEntries.TodayBookedHours, DailyTargetHours);
+    public double TodayProgressValue => Math.Min(TimeEntries.TodayEntries.BookedHours, DailyTargetHours);
 
     public string TodayProgressSummary
     {
         get
         {
-            var remaining = DailyTargetHours - TimeEntries.TodayBookedHours;
-            var entries = TimeEntries.TodayEntriesSummary;
+            var remaining = DailyTargetHours - TimeEntries.TodayEntries.BookedHours;
+            var entries = TimeEntries.TodayEntries.Summary;
             return remaining > 0
                 ? UiText.Instance.Get(TextKeys.ShellProgressRemaining, entries, UiFormats.Hours(Math.Round(remaining, 2)))
                 : UiText.Instance.Get(TextKeys.ShellProgressReached, entries);
@@ -133,7 +133,7 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
         CloseDetail();
         TimeEntries.ClearFocusedIssue();
         TimeEntries.ReloadFavorites();
-        TimeEntries.ReloadTodayBookedHoursAsync().Forget();
+        TimeEntries.TodayEntries.ReloadAsync().Forget();
         SelectedTab = MobileTab.Book;
     }
 
@@ -141,7 +141,7 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
     private void ShowToday()
     {
         CloseDetail();
-        TimeEntries.ReloadTodayBookedHoursAsync().Forget();
+        TimeEntries.TodayEntries.ReloadAsync().Forget();
         SelectedTab = MobileTab.Today;
     }
 
@@ -182,7 +182,7 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
     {
         CloseDetail();
         TimeEntries.SelectTimerTicket(issueId);
-        TimeEntries.ReloadTodayBookedHoursAsync().Forget();
+        TimeEntries.TodayEntries.ReloadAsync().Forget();
         if (TimeEntries.FilteredFavoriteRows.FirstOrDefault(row => row.Ticket.Id == issueId) is { } row) OpenRow(row);
     }
 
@@ -214,12 +214,12 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
     public void OnResumed()
     {
         TimeEntries.OnAppResumed();
-        TimeEntries.ReloadTodayBookedHoursAsync().Forget();
+        TimeEntries.TodayEntries.ReloadAsync().Forget();
         if (IsWeekTab) RefreshWeek();
     }
 
     /// <summary>Called when the app goes to the background.</summary>
-    public void OnSuspended() => TimeEntries.MarkAppClosed();
+    public void OnSuspended() => TimeEntries.Timers.MarkAppClosed();
 
     private void ShowInitialTab()
     {
@@ -238,13 +238,13 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
         }
 
         ShowTickets();
-        TimeEntries.ReloadTodayBookedHoursAsync().Forget();
+        TimeEntries.TodayEntries.ReloadAsync().Forget();
     }
 
     private void OnBookTicketRequested(object? sender, int issueId)
     {
         TimeEntries.PrepareForIssue(issueId);
-        TimeEntries.ReloadTodayBookedHoursAsync().Forget();
+        TimeEntries.TodayEntries.ReloadAsync().Forget();
         var row = TimeEntries.FilteredFavoriteRows.FirstOrDefault(item => item.Ticket.Id == issueId);
         if (row is null)
         {
@@ -260,7 +260,7 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
         PersistenceWarning = _appSettingsService.LastPersistenceError?.Render() ?? string.Empty;
         TimeEntries.ClearFocusedIssue();
         TimeEntries.ReloadFavorites();
-        TimeEntries.ReloadTodayBookedHoursAsync().Forget();
+        TimeEntries.TodayEntries.ReloadAsync().Forget();
         if (IsWeekTab) RefreshWeek();
     }
 
@@ -282,10 +282,10 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
 
     partial void OnDailyTargetHoursChanged(double value) => NotifyTodayProgress();
 
-    private void OnTimeEntriesPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    private void OnTodayEntriesPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(TimeEntriesViewModel.TodayBookedHours)
-            or nameof(TimeEntriesViewModel.TodayEntriesSummary))
+        if (e.PropertyName is nameof(TodayEntriesViewModel.BookedHours)
+            or nameof(TodayEntriesViewModel.Summary))
         {
             NotifyTodayProgress();
         }
@@ -321,7 +321,7 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
         Settings.DemoStarted -= OnDemoStarted;
         Settings.WorkPreferencesChanged -= OnWorkPreferencesChanged;
         Tickets.BookTicketRequested -= OnBookTicketRequested;
-        TimeEntries.PropertyChanged -= OnTimeEntriesPropertyChanged;
+        TimeEntries.TodayEntries.PropertyChanged -= OnTodayEntriesPropertyChanged;
         Settings.Dispose();
         Tickets.Dispose();
         TimeEntries.Dispose();
