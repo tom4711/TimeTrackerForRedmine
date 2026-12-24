@@ -2,6 +2,7 @@ namespace EasyRedmineTool.Core.Api;
 
 using EasyRedmineTool.Core.Configuration;
 using EasyRedmineTool.Core.Localization;
+using EasyRedmineTool.Core.Models.Projects;
 using EasyRedmineTool.Core.Models.TimeEntries;
 using EasyRedmineTool.Core.Models.Tickets;
 using EasyRedmineTool.Core.Models.Users;
@@ -49,6 +50,37 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
         return result?.IssueStatuses ?? [];
     }
 
+    public async Task<IReadOnlyList<ProjectDto>> GetProjectsAsync(
+        RedmineConnection connection,
+        CancellationToken cancellationToken = default)
+    {
+        return await GetAllPagesAsync<ProjectDto>("projects.json", project => project.Id, async offset =>
+        {
+            // set_filter replaces the server's default query, which may show only a part of the projects.
+            var endpoint = $"projects.json?set_filter=1&status={ProjectDto.StatusActive}|{ProjectDto.StatusClosed}&limit={PageLimit}&offset={offset}";
+            using var request = CreateRequest(HttpMethod.Get, connection, endpoint);
+            using var response = await SendAsync(request, cancellationToken);
+            await EnsureSuccessAsync(response, endpoint, cancellationToken);
+
+            var page = await ReadAsync(response, RedmineJson.Context.ProjectListResponse, endpoint, cancellationToken);
+            return (page?.Projects ?? [], page?.TotalCount ?? 0, page?.Offset ?? 0, page?.Limit ?? 0);
+        });
+    }
+
+    public async Task<IReadOnlyList<IssueDto>> GetProjectIssuesAsync(
+        RedmineConnection connection,
+        int projectId,
+        CancellationToken cancellationToken = default)
+    {
+        return await GetAllPagesAsync<IssueDto>("issues.json", issue => issue.Id, async offset =>
+        {
+            var query = BuildIssuesQuery(TicketAssigneeFilter.All, TicketStatusFilterKind.All, statusId: null, PageLimit, offset)
+                + $"&project_id={projectId}&subproject_id=!*";
+            var page = await GetIssuesPageAsync(connection, query, cancellationToken);
+            return (page?.Issues ?? [], page?.TotalCount ?? 0, page?.Offset ?? 0, page?.Limit ?? 0);
+        });
+    }
+
     public async Task<IReadOnlyList<IssueDto>> GetIssuesAsync(
         RedmineConnection connection,
         TicketAssigneeFilter assigneeFilter,
@@ -58,21 +90,17 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
     {
         return await GetAllPagesAsync<IssueDto>("issues.json", issue => issue.Id, async offset =>
         {
-            var page = await GetIssuesPageAsync(connection, assigneeFilter, statusKind, statusId, PageLimit, offset, cancellationToken);
+            var page = await GetIssuesPageAsync(
+                connection, BuildIssuesQuery(assigneeFilter, statusKind, statusId, PageLimit, offset), cancellationToken);
             return (page?.Issues ?? [], page?.TotalCount ?? 0, page?.Offset ?? 0, page?.Limit ?? 0);
         });
     }
 
     private async Task<IssueListResponse?> GetIssuesPageAsync(
         RedmineConnection connection,
-        TicketAssigneeFilter assigneeFilter,
-        TicketStatusFilterKind statusKind,
-        int? statusId,
-        int limit,
-        int offset,
-        CancellationToken cancellationToken = default)
+        string query,
+        CancellationToken cancellationToken)
     {
-        var query = BuildIssuesQuery(assigneeFilter, statusKind, statusId, limit, offset);
         using var request = CreateRequest(HttpMethod.Get, connection, query);
         using var response = await SendAsync(request, cancellationToken);
 
@@ -114,7 +142,19 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
         return $"issues.json?{string.Join('&', parameters)}";
     }
 
-    public async Task<IssueResponse?> GetIssueByIdAsync(RedmineConnection connection, int issueId, CancellationToken cancellationToken = default)
+    public Task<IssueResponse?> GetIssueByIdAsync(RedmineConnection connection, int issueId, CancellationToken cancellationToken = default) =>
+        GetIssueAsync(connection, issueId, RedmineJson.Context.IssueResponse, cancellationToken);
+
+    public async Task<IssueDetailsDto?> GetIssueDetailsAsync(RedmineConnection connection, int issueId, CancellationToken cancellationToken = default) =>
+        (await GetIssueAsync(connection, issueId, RedmineJson.Context.IssueDetailsResponse, cancellationToken))?.Issue;
+
+    /// <summary>Null when the ticket does not exist.</summary>
+    private async Task<T?> GetIssueAsync<T>(
+        RedmineConnection connection,
+        int issueId,
+        JsonTypeInfo<T> type,
+        CancellationToken cancellationToken)
+        where T : class
     {
         var endpoint = $"issues/{issueId}.json";
         using var request = CreateRequest(HttpMethod.Get, connection, endpoint);
@@ -126,7 +166,7 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
 
         await EnsureSuccessAsync(response, endpoint, cancellationToken);
 
-        return await ReadAsync(response, RedmineJson.Context.IssueResponse, endpoint, cancellationToken);
+        return await ReadAsync(response, type, endpoint, cancellationToken);
     }
 
     public async Task<IReadOnlyList<TimeEntryDto>> GetAllMyTimeEntriesAsync(

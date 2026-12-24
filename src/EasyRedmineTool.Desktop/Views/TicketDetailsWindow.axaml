@@ -1,0 +1,52 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:EasyRedmineTool.Core.ViewModels"
+        xmlns:ui="using:EasyRedmineTool.UI"
+        xmlns:loc="using:EasyRedmineTool.Core.Localization"
+        x:Class="EasyRedmineTool.Desktop.Views.TicketDetailsWindow"
+        x:DataType="vm:TicketDetailsViewModel"
+        Icon="/Assets/app-icon.png"
+        Width="720" Height="640"
+        MinWidth="480" MinHeight="400"
+        Background="{DynamicResource AppPageBackgroundBrush}"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Title="{ui:Text {x:Static loc:TextKeys.TicketDetailsTitle}}">
+  <Grid RowDefinitions="Auto,*,Auto" RowSpacing="16" Margin="24,20">
+    <StackPanel Grid.Row="0" Spacing="2">
+      <TextBlock Classes="caption" FontWeight="SemiBold" Text="{Binding IdLabel}" />
+      <SelectableTextBlock FontSize="20" FontWeight="SemiBold" Text="{Binding Subject}" TextWrapping="Wrap" />
+    </StackPanel>
+
+    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Spacing="16">
+        <Border Classes="card" Padding="16,12">
+          <ItemsControl ItemsSource="{Binding Fields}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:TicketDetailsField">
+                <Grid ColumnDefinitions="150,*" ColumnSpacing="12" Margin="0,4">
+                  <TextBlock Grid.Column="0" Classes="caption" Text="{Binding Label}" />
+                  <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+        <Border Classes="card" Padding="16,12">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="card-title" Text="{ui:Text {x:Static loc:TextKeys.TicketDetailsDescription}}" />
+            <SelectableTextBlock Text="{Binding Description}" TextWrapping="Wrap" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+
+    <Button Grid.Row="2"
+            Classes="secondary"
+            HorizontalAlignment="Right"
+            IsCancel="True"
+            IsDefault="True"
+            Content="{ui:Text {x:Static loc:TextKeys.TicketDetailsClose}}"
+            Click="OnCloseClick" />
+  </Grid>
+</Window>

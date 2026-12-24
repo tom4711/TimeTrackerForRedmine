@@ -48,6 +48,15 @@
             </StackPanel>
           </Button>
           <Button Classes="sidebar-nav"
+                  Classes.active="{Binding IsTeamBoardVisible}"
+                  AutomationProperties.ItemStatus="{Binding IsTeamBoardVisible}"
+                  Command="{Binding OpenTeamBoardCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <materialIcons:MaterialIcon Kind="ViewDashboardOutline" />
+              <TextBlock Text="{ui:Text {x:Static loc:TextKeys.ShellNavTeamBoard}}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="sidebar-nav"
                   Classes.active="{Binding IsTimeEntriesVisible}"
                   AutomationProperties.ItemStatus="{Binding IsTimeEntriesVisible}"
                   Command="{Binding OpenTimeEntriesCommand}">
@@ -226,6 +235,10 @@
 
         <Grid IsVisible="{Binding IsTicketListVisible}">
           <views:TicketListView DataContext="{Binding TicketListViewModel}" />
+        </Grid>
+
+        <Grid IsVisible="{Binding IsTeamBoardVisible}">
+          <views:TeamBoardView DataContext="{Binding TeamBoardViewModel}" />
         </Grid>
 
         <Grid IsVisible="{Binding IsTimeEntriesVisible}">

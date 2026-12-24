@@ -37,6 +37,8 @@ public sealed class DesktopShellTests
 
         shell.OpenTicketListCommand.Execute(null);
         Assert.Equal([MainPage.TicketList], Visible(shell));
+        shell.OpenTeamBoardCommand.Execute(null);
+        Assert.Equal([MainPage.TeamBoard], Visible(shell));
         shell.OpenTimeEntriesCommand.Execute(null);
         Assert.Equal([MainPage.TimeEntries], Visible(shell));
         shell.OpenWeeklySummaryCommand.Execute(null);
@@ -52,6 +54,7 @@ public sealed class DesktopShellTests
         {
             (MainPage.Settings, shell.IsSettingsVisible),
             (MainPage.TicketList, shell.IsTicketListVisible),
+            (MainPage.TeamBoard, shell.IsTeamBoardVisible),
             (MainPage.TimeEntries, shell.IsTimeEntriesVisible),
             (MainPage.WeeklySummary, shell.IsWeeklySummaryVisible),
             (MainPage.SeriesBooking, shell.IsSeriesBookingVisible),

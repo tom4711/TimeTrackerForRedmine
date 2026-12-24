@@ -19,6 +19,7 @@ internal sealed class StoredSettings
     public List<int>? SuspendedLastLoadedTicketIds { get; set; }
     public List<TimeEntryCustomFieldDefault>? SuspendedTimeEntryCustomFieldDefaults { get; set; }
     public List<WorkTimerState>? SuspendedWorkTimers { get; set; }
+    public TeamBoardSelection? SuspendedTeamBoard { get; set; }
     public bool IsDarkMode { get; set; }
     public string? UiLanguage { get; set; }
 
@@ -37,6 +38,7 @@ internal sealed class StoredSettings
     public double WeeklyTargetHours { get; set; } = WorkTargets.DefaultWeeklyTargetHours;
     public string? DefaultActivityName { get; set; }
     public List<WorkTimerState>? WorkTimers { get; set; }
+    public TeamBoardSelection? TeamBoard { get; set; }
 
     public static StoredSettings From(AppSettings settings) => new()
     {
@@ -46,12 +48,14 @@ internal sealed class StoredSettings
         LastLoadedTicketIds = [.. settings.Connection.LastLoadedTicketIds],
         TimeEntryCustomFieldDefaults = [.. settings.Connection.TimeEntryCustomFieldDefaults],
         WorkTimers = [.. settings.Connection.WorkTimers],
+        TeamBoard = settings.Connection.TeamBoard,
         SuspendedBaseUrl = settings.ParkedConnection?.BaseUrl ?? string.Empty,
         SuspendedApiKey = settings.ParkedConnection?.ApiKey ?? string.Empty,
         SuspendedFavoriteTicketIds = [.. settings.ParkedConnection?.FavoriteTicketIds ?? []],
         SuspendedLastLoadedTicketIds = [.. settings.ParkedConnection?.LastLoadedTicketIds ?? []],
         SuspendedTimeEntryCustomFieldDefaults = [.. settings.ParkedConnection?.TimeEntryCustomFieldDefaults ?? []],
         SuspendedWorkTimers = [.. settings.ParkedConnection?.WorkTimers ?? []],
+        SuspendedTeamBoard = settings.ParkedConnection?.TeamBoard,
         CachedTickets = [],
         IsDarkMode = settings.IsDarkMode,
         UiLanguage = settings.UiLanguage,
@@ -75,7 +79,8 @@ internal sealed class StoredSettings
             FavoriteTicketIds = SuspendedFavoriteTicketIds!,
             LastLoadedTicketIds = SuspendedLastLoadedTicketIds!,
             TimeEntryCustomFieldDefaults = SuspendedTimeEntryCustomFieldDefaults!,
-            WorkTimers = SuspendedWorkTimers!
+            WorkTimers = SuspendedWorkTimers!,
+            TeamBoard = SuspendedTeamBoard!
         };
         return new()
         {
@@ -86,7 +91,8 @@ internal sealed class StoredSettings
                 FavoriteTicketIds = FavoriteTicketIds!,
                 LastLoadedTicketIds = LastLoadedTicketIds!,
                 TimeEntryCustomFieldDefaults = TimeEntryCustomFieldDefaults!,
-                WorkTimers = WorkTimers!
+                WorkTimers = WorkTimers!,
+                TeamBoard = TeamBoard!
             },
             ParkedConnection = parked.IsConfigured ? parked : null,
             CachedTickets = CachedTickets!,

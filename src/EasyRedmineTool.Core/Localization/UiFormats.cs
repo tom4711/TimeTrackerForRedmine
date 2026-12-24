@@ -3,6 +3,7 @@ namespace EasyRedmineTool.Core.Localization;
 public static class UiFormats
 {
     public static string Date(DateTime date) => Format(date, UiLanguages.Current.DatePattern);
+    public static string DateAndTime(DateTime moment) => Format(moment, UiLanguages.Current.DatePattern + ", HH:mm");
     public static string ShortDate(DateTime date) => Format(date, UiLanguages.Current.ShortDatePattern);
     public static string DateWithWeekday(DateTime date) => Format(date, UiLanguages.Current.DateWithWeekdayPattern);
     public static string ShortWeekday(DateTime date) => Format(date, UiLanguages.Current.ShortWeekdayPattern);
