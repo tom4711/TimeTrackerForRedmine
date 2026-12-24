@@ -202,7 +202,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
 
         if (!_isApplyingThemeFromSettings)
         {
-            _appSettingsService.Update(settings => settings.IsDarkMode = value);
+            _appSettingsService.Update(settings => settings with { IsDarkMode = value });
         }
     }
 

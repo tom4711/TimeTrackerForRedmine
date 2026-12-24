@@ -49,7 +49,7 @@ public sealed class DesktopSecretStoreTests
         try
         {
             var before = new AppSettingsService(path, logger, secretStore: null);
-            before.Update(settings => { settings.BaseUrl = "https://redmine.example"; settings.ApiKey = apiKey; });
+            before.Update(settings => settings with { BaseUrl = "https://redmine.example", ApiKey = apiKey });
             await before.FlushAsync(token);
             Assert.Contains(apiKey, await File.ReadAllTextAsync(path, token));
 

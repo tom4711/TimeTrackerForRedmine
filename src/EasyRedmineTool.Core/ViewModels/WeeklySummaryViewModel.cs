@@ -227,11 +227,7 @@ public partial class WeeklySummaryViewModel : ViewModelBase, IDisposable
         PrepareView();
     }
 
-    private string CurrentIdentity()
-    {
-        var settings = _appSettingsService.Load();
-        return settings.GetConnection().Id;
-    }
+    private string CurrentIdentity() => _appSettingsService.CurrentConnection.Id;
 
     [RelayCommand]
     private void PreviousQuarter() => SelectedQuarterStart = SelectedQuarterStart.AddMonths(-3);

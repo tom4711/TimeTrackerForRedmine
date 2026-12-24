@@ -45,22 +45,22 @@ public class WorkPreferencesTests
     }
 
     [Fact]
-    public void Normalize_sanitizes_weekly_target_and_default_activity()
+    public void Settings_sanitize_weekly_target_and_default_activity()
     {
-        var normalized = AppSettingsService.Normalize(new AppSettings
+        var normalized = new AppSettings
         {
             WeeklyTargetHours = -1,
             DefaultActivityName = "   "
-        });
+        };
 
         Assert.Equal(WorkTargets.DefaultWeeklyTargetHours, normalized.WeeklyTargetHours);
         Assert.Null(normalized.DefaultActivityName);
 
-        var kept = AppSettingsService.Normalize(new AppSettings
+        var kept = new AppSettings
         {
             WeeklyTargetHours = 30,
             DefaultActivityName = " Entwicklung "
-        });
+        };
 
         Assert.Equal(30, kept.WeeklyTargetHours);
         Assert.Equal("Entwicklung", kept.DefaultActivityName);

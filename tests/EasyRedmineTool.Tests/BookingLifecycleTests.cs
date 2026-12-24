@@ -52,7 +52,7 @@ public class BookingLifecycleTests
     public void Reload_500_tickets_does_not_eagerly_request_form_data()
     {
         var settings = CreateSettings();
-        settings.Value.CachedTickets = Enumerable.Range(1, 500).Select(id => new IssueDto { Id = id, Subject = "Task" }).ToList();
+        settings.Value = settings.Value with { CachedTickets = Enumerable.Range(1, 500).Select(id => new IssueDto { Id = id, Subject = "Task" }).ToList() };
         var service = new ControlledTimeService();
         using var vm = new TimeEntriesViewModel(settings, service) { ShowFavoritesOnly = false };
         vm.ReloadFavorites();
@@ -88,8 +88,8 @@ public class BookingLifecycleTests
         vm.ReloadFavorites();
         var old = Assert.Single(vm.FavoriteRows);
         old.SelectedActivity = new() { Id = 1 };
-        settings.Value.BaseUrl = "https://other.example/";
-        settings.Value.ApiKey = "other-key";
+        settings.Value = settings.Value with { BaseUrl = "https://other.example/" };
+        settings.Value = settings.Value with { ApiKey = "other-key" };
         await old.CreateTimeEntryCommand.ExecuteAsync(null);
         Assert.Empty(service.Created);
     }
@@ -101,7 +101,7 @@ public class BookingLifecycleTests
         var service = new ControlledTimeService { PendingEntries = new() };
         using var vm = new TimeEntriesViewModel(settings, service);
         var task = vm.ReloadTodayBookedHoursAsync();
-        settings.Value.BaseUrl = "https://other.example/";
+        settings.Value = settings.Value with { BaseUrl = "https://other.example/" };
         service.PendingEntries.SetResult(new() { Success = true, Entries = [new() { Id = 7, Hours = 3, Spent_On = EasyRedmineTool.Core.RedmineDates.TodayKey() }] });
         await task;
         Assert.Empty(vm.TodayTimeEntries);
@@ -112,7 +112,7 @@ public class BookingLifecycleTests
     public async Task Visible_form_loads_are_bounded_and_completed_forms_are_reused()
     {
         var settings = CreateSettings();
-        settings.Value.CachedTickets = Enumerable.Range(1, 12).Select(id => new IssueDto { Id = id }).ToList();
+        settings.Value = settings.Value with { CachedTickets = Enumerable.Range(1, 12).Select(id => new IssueDto { Id = id }).ToList() };
         var service = new ControlledTimeService { PendingActivities = new() };
         using var vm = new TimeEntriesViewModel(settings, service) { ShowFavoritesOnly = false };
         vm.ReloadFavorites();

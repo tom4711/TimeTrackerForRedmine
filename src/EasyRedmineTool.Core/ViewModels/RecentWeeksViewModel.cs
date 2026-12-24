@@ -149,11 +149,7 @@ public partial class RecentWeeksViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(HasWeeks));
     }
 
-    private string CurrentIdentity()
-    {
-        var settings = _appSettingsService.Load();
-        return settings.GetConnection().Id;
-    }
+    private string CurrentIdentity() => _appSettingsService.CurrentConnection.Id;
 
     private void SetStatus(LocalizedMessage message)
     {

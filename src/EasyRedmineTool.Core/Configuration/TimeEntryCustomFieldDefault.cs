@@ -1,10 +1,10 @@
 namespace EasyRedmineTool.Core.Configuration;
 
-public class TimeEntryCustomFieldDefault
+public record TimeEntryCustomFieldDefault
 {
-    public int Id { get; set; }
+    public int Id { get; init; }
 
-    public string Name { get; set; } = string.Empty;
+    public string Name { get; init => field = value ?? string.Empty; } = string.Empty;
 
-    public string Value { get; set; } = string.Empty;
+    public string Value { get; init => field = value ?? string.Empty; } = string.Empty;
 }

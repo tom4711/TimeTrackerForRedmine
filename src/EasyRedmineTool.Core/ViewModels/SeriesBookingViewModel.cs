@@ -329,11 +329,7 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(HasCustomFields));
     }
 
-    private string CurrentConnectionIdentity()
-    {
-        var settings = _appSettingsService.Load();
-        return settings.GetConnection().Id;
-    }
+    private string CurrentConnectionIdentity() => _appSettingsService.CurrentConnection.Id;
 
     private bool IsCurrentConnection(string identity, int version) =>
         version == _connectionVersion && identity == _connectionIdentity && identity == CurrentConnectionIdentity();

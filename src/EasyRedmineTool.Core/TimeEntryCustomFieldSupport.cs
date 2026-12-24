@@ -97,7 +97,7 @@ public static class TimeEntryCustomFieldSupport
             return;
         }
 
-        settingsService.Update(settings => settings.TimeEntryCustomFieldDefaults = defaults);
+        settingsService.Update(settings => settings with { TimeEntryCustomFieldDefaults = defaults });
     }
 
     private static void UpsertField(

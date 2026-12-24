@@ -114,7 +114,7 @@ public partial class TimeEntriesViewModel
         ChangeTimers((timers, _) => WorkTimers.ClearClosed(timers));
     }
 
-    private void AnswerReminder(Action<List<WorkTimerState>, int, DateTime> answer)
+    private void AnswerReminder(Func<IReadOnlyList<WorkTimerState>, int, DateTime, IReadOnlyList<WorkTimerState>> answer)
     {
         var running = RunningTimer;
         IsTimerReminderVisible = false;

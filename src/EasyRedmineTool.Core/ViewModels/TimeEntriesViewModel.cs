@@ -188,7 +188,7 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
         {
             if (favoriteRow.Ticket.LastTimeEntryOn is null || spentOn >= favoriteRow.Ticket.LastTimeEntryOn)
             {
-                favoriteRow.Ticket.LastTimeEntryOn = spentOn;
+                favoriteRow.UpdateTicket(favoriteRow.Ticket with { LastTimeEntryOn = spentOn });
             }
         }
 
@@ -568,28 +568,19 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
             || (ticket.Project?.Name?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false);
     }
 
-    private void UpdateCachedTicketLastTimeEntry(int issueId, DateTime spentOn)
-    {
-        _appSettingsService.Update(settings =>
+    private void UpdateCachedTicketLastTimeEntry(int issueId, DateTime spentOn) =>
+        _appSettingsService.Update(settings => settings with
         {
-            var ticket = settings.CachedTickets.FirstOrDefault(t => t.Id == issueId);
-            if (ticket is null)
-            {
-                return;
-            }
-
-            if (ticket.LastTimeEntryOn is null || spentOn >= ticket.LastTimeEntryOn)
-            {
-                ticket.LastTimeEntryOn = spentOn;
-            }
+            CachedTickets =
+            [
+                .. settings.CachedTickets.Select(ticket =>
+                    ticket.Id == issueId && (ticket.LastTimeEntryOn is null || spentOn >= ticket.LastTimeEntryOn)
+                        ? ticket with { LastTimeEntryOn = spentOn }
+                        : ticket)
+            ]
         });
-    }
 
-    internal string CurrentConnectionIdentity()
-    {
-        var settings = _appSettingsService.Load();
-        return settings.GetConnection().Id;
-    }
+    internal string CurrentConnectionIdentity() => _appSettingsService.CurrentConnection.Id;
 
     private void CancelTodayHoursLoad()
     {
