@@ -21,7 +21,9 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
     private CancellationTokenSource? _bookingWeekCts;
     private CancellationTokenSource? _rowLoadCts;
     private int _bookingWeekRequest;
-    private DateTime _bookingDate = DateTime.Today;
+    // Null while the user has not picked another day: the form then stays on today, also after midnight.
+    private DateTime? _chosenBookingDate;
+    private DateTime _shownDay = DateTime.Today;
     private bool _applyingBookingDate;
     private DateTime? _loadedWeekMonday;
     private string? _loadedWeekIdentity;
@@ -304,7 +306,7 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
             _connectionIdentity = identity;
             ConnectionVersion++;
             _rows.Clear();
-            _bookingDate = DateTime.Today;
+            _chosenBookingDate = null;
             SelectedRow = null;
             FavoriteRows.Clear();
             FilteredFavoriteRows.Clear();
@@ -357,7 +359,7 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
                 return false;
             }
 
-            var monday = BookingWeek.MondayOf(DateTime.Today);
+            var monday = BookingWeek.MondayOf(Today);
             var result = await _timeEntryService.GetMyTimeEntriesAsync(
                 settings.BaseUrl,
                 settings.ApiKey,
@@ -466,20 +468,57 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
 
     partial void OnSelectedRowChanged(FavoriteTimeEntryRowViewModel? value)
     {
-        if (value is not null && value.SpentOn?.Date != _bookingDate.Date)
+        if (value is not null)
         {
-            _applyingBookingDate = true;
-            try
-            {
-                value.SpentOn = _bookingDate;
-            }
-            finally
-            {
-                _applyingBookingDate = false;
-            }
+            ApplyBookingDate(value);
         }
 
         RequestBookingWeek(force: false);
+    }
+
+    private void ApplyBookingDate(FavoriteTimeEntryRowViewModel row)
+    {
+        var bookingDate = _chosenBookingDate ?? Today;
+        if (row.SpentOn?.Date == bookingDate)
+        {
+            return;
+        }
+
+        _applyingBookingDate = true;
+        try
+        {
+            row.SpentOn = bookingDate;
+        }
+        finally
+        {
+            _applyingBookingDate = false;
+        }
+    }
+
+    /// <summary>Moves everything that means "today" along when the app stayed open past midnight.</summary>
+    private void FollowCalendar()
+    {
+        var today = Today;
+        if (_shownDay == today)
+        {
+            return;
+        }
+
+        _shownDay = today;
+        if (_chosenBookingDate is null && SelectedRow is { SpentOn: not null } selected)
+        {
+            ApplyBookingDate(selected);
+            RequestBookingWeek(force: false);
+        }
+
+        foreach (var row in _rows.Values)
+        {
+            row.NotifyRelativeDates();
+        }
+
+        // Yesterday's figures must not stay visible as today's while the new day loads.
+        PublishTodayEntries([], _appSettingsService.Load());
+        _ = RefreshTodayCoreAsync();
     }
 
     private void UpdateListScopeSummary()
@@ -584,7 +623,7 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
 
         if (row.SpentOn is { } date)
         {
-            _bookingDate = date.Date;
+            _chosenBookingDate = date.Date == Today ? null : date.Date;
         }
 
         RequestBookingWeek(force: false);
@@ -679,7 +718,7 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
             _weekReady = true;
             _weekError = LocalizedMessage.None;
             PublishBookingWeek();
-            if (DateTime.Today >= monday && DateTime.Today <= monday.AddDays(6))
+            if (Today >= monday && Today <= monday.AddDays(6))
             {
                 PublishTodayEntries(_weekEntries, settings);
             }
@@ -731,7 +770,7 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
 
     private void PublishTodayEntries(IReadOnlyList<TimeEntryDto> entries, AppSettings settings)
     {
-        var todayKey = RedmineDates.TodayKey();
+        var todayKey = RedmineDates.FormatSpentOn(Today);
         var todayEntries = entries
             .Where(entry => !_deletedEntryIds.Contains(entry.Id) && string.Equals(entry.Spent_On, todayKey, StringComparison.Ordinal))
             .OrderByDescending(entry => entry.Hours)
