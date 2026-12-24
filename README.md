@@ -151,14 +151,17 @@ graph TB
 
 | Projekt | Rolle |
 |---------|-------|
-| `EasyRedmineTool.Desktop` | Avalonia-UI, Styles, Einstiegspunkt |
+| `EasyRedmineTool.Desktop` | Avalonia-UI für den Desktop, Einstiegspunkt |
 | `EasyRedmineTool.Mobile` | Gemeinsame Telefon-Oberfläche |
+| `EasyRedmineTool.UI` | Was Desktop und Telefon gleich zeigen: Farben, Styles, Konverter, Timer-Rückfrage, Tagesfortschritt |
 | `EasyRedmineTool.iOS` | iPhone-Host, nicht Teil der Solution (siehe [docs/ios.md](docs/ios.md)) |
 | `EasyRedmineTool.Core` | ViewModels, Services, API-Client, Modelle |
 | `EasyRedmineTool.Tests` | Unit-Tests für Kernlogik |
 | `EasyRedmineTool.Desktop.Tests` | Avalonia-Headless-Tests für Layout, Binding und Virtualisierung |
 
 In `Core` kennen API, Services, Modelle und Fachlogik weder die ViewModels noch die eingestellte Sprache. Texte geben sie als `LocalizedMessage` (Schlüssel und Werte) zurück, erst die ViewModels machen daraus einen Satz. `LayerTests` prüft das.
+
+`AddEasyRedmineToolCore` registriert alles, was Desktop und Telefon gemeinsam haben, auch den HTTP-Client mit seinen Zeitgrenzen. Die Oberflächen ergänzen nur ihre eigenen Teile.
 
 **Tech-Stack:** Avalonia 12 · CommunityToolkit.Mvvm · Microsoft.Extensions.DependencyInjection / Http / Logging · Material Icons
 

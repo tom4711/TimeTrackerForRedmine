@@ -2,7 +2,6 @@
 
 using Avalonia;
 using Avalonia.Styling;
-using Avalonia.Threading;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -14,11 +13,22 @@ using EasyRedmineTool.Core.Localization;
 using EasyRedmineTool.Core.Services;
 using EasyRedmineTool.Core.Services.Interfaces;
 using EasyRedmineTool.Core.ViewModels;
+using EasyRedmineTool.UI.ViewModels;
 
 using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+
+public enum MainPage
+{
+    Settings,
+    TicketList,
+    TimeEntries,
+    WeeklySummary,
+    SeriesBooking,
+    About
+}
 
 public partial class MainWindowViewModel : ViewModelBase, IDisposable
 {
@@ -30,27 +40,10 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     private bool _disposed;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasPersistenceWarning))]
-    private string persistenceWarning = string.Empty;
-    public bool HasPersistenceWarning => !string.IsNullOrWhiteSpace(PersistenceWarning);
-
-    [ObservableProperty]
-    private bool isSettingsVisible;
-
-    [ObservableProperty]
-    private bool isTicketListVisible;
-
-    [ObservableProperty]
-    private bool isTimeEntriesVisible;
-
-    [ObservableProperty]
-    private bool isAboutVisible;
-
-    [ObservableProperty]
-    private bool isWeeklySummaryVisible;
-
-    [ObservableProperty]
-    private bool isSeriesBookingVisible;
+    [NotifyPropertyChangedFor(
+        nameof(IsSettingsVisible), nameof(IsTicketListVisible), nameof(IsTimeEntriesVisible),
+        nameof(IsWeeklySummaryVisible), nameof(IsSeriesBookingVisible), nameof(IsAboutVisible))]
+    private MainPage currentPage;
 
     [ObservableProperty]
     private bool isUpdateAvailable;
@@ -96,16 +89,12 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         _appSettingsService = appSettingsService;
         _updateCheckService = updateCheckService;
         _links = links;
-        PersistenceWarning = _appSettingsService.LastPersistenceError?.Render() ?? string.Empty;
-        _appSettingsService.PersistenceFailed += OnPersistenceFailed;
-        _appSettingsService.PersistenceSucceeded += OnPersistenceSucceeded;
+        Status = new(appSettingsService, timeEntriesViewModel.TodayEntries);
 
         SettingsViewModel.SettingsSaved += OnSettingsSaved;
         SettingsViewModel.WorkPreferencesChanged += OnWorkPreferencesChanged;
         WeeklySummaryViewModel.OpenTimeEntryRequested += OnOpenTimeEntryFromSummary;
         TicketListViewModel.BookTicketRequested += OnOpenTimeEntryFromSummary;
-        TimeEntriesViewModel.TodayEntries.PropertyChanged += OnTodayEntriesPropertyChanged;
-        RefreshDailyTarget();
 
         ApplyThemeFromSettings();
         ShowInitialView();
@@ -119,33 +108,20 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     public WeeklySummaryViewModel WeeklySummaryViewModel { get; }
     public SeriesBookingViewModel SeriesBookingViewModel { get; }
     public AboutViewModel AboutViewModel { get; }
+    public ShellStatusViewModel Status { get; }
+
+    public bool IsSettingsVisible => CurrentPage == MainPage.Settings;
+    public bool IsTicketListVisible => CurrentPage == MainPage.TicketList;
+    public bool IsTimeEntriesVisible => CurrentPage == MainPage.TimeEntries;
+    public bool IsWeeklySummaryVisible => CurrentPage == MainPage.WeeklySummary;
+    public bool IsSeriesBookingVisible => CurrentPage == MainPage.SeriesBooking;
+    public bool IsAboutVisible => CurrentPage == MainPage.About;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsLightMode))]
     private bool _isDarkMode;
 
     public bool IsLightMode => !IsDarkMode;
-
-    [ObservableProperty]
-    private double dailyTargetHours = WorkTargets.DailyTargetHours(WorkTargets.DefaultWeeklyTargetHours);
-
-    public string DailyTargetDisplay => UiText.Instance.Get(TextKeys.ShellDailyTarget, UiFormats.Hours(DailyTargetHours));
-
-    public string TodayBookedDisplay => TimeEntriesViewModel.TodayEntries.BookedHoursDisplay;
-
-    public double TodayProgressValue => Math.Min(TimeEntriesViewModel.TodayEntries.BookedHours, DailyTargetHours);
-
-    public string TodayProgressSummary
-    {
-        get
-        {
-            var remaining = DailyTargetHours - TimeEntriesViewModel.TodayEntries.BookedHours;
-            var entries = TimeEntriesViewModel.TodayEntries.Summary;
-            return remaining > 0
-                ? UiText.Instance.Get(TextKeys.ShellProgressRemaining, entries, UiFormats.Hours(Math.Round(remaining, 2)))
-                : UiText.Instance.Get(TextKeys.ShellProgressReached, entries);
-        }
-    }
 
     public string ConnectionLabel
     {
@@ -156,35 +132,9 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         }
     }
 
-    partial void OnDailyTargetHoursChanged(double value)
-    {
-        OnPropertyChanged(nameof(DailyTargetDisplay));
-        NotifyTodayProgress();
-    }
-
-    private void RefreshDailyTarget() =>
-        DailyTargetHours = WorkTargets.DailyTargetHours(_appSettingsService.Load().WeeklyTargetHours);
-
-    private void NotifyTodayProgress()
-    {
-        OnPropertyChanged(nameof(TodayBookedDisplay));
-        OnPropertyChanged(nameof(TodayProgressValue));
-        OnPropertyChanged(nameof(TodayProgressSummary));
-    }
-
-    private void OnTodayEntriesPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName is nameof(TodayEntriesViewModel.BookedHours)
-            or nameof(TodayEntriesViewModel.BookedHoursDisplay)
-            or nameof(TodayEntriesViewModel.Summary))
-        {
-            NotifyTodayProgress();
-        }
-    }
-
     private void OnWorkPreferencesChanged(object? sender, EventArgs e)
     {
-        RefreshDailyTarget();
+        Status.RefreshDailyTarget();
         WeeklySummaryViewModel.RefreshTargets();
     }
 
@@ -227,13 +177,6 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         UpdateOpenFailed = !_links.TryOpen(UpdateReleaseUrl);
     }
 
-    /// <summary>An error nobody expected; the app goes on, but the last action may not have finished.</summary>
-    [ObservableProperty]
-    private bool hasUnexpectedError;
-
-    [RelayCommand]
-    private void DismissUnexpectedError() => HasUnexpectedError = false;
-
     [RelayCommand]
     private void DismissUpdateNotice()
     {
@@ -250,7 +193,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     private void OpenTicketList()
     {
         TicketListViewModel.ReloadSettings();
-        ShowTicketList();
+        CurrentPage = MainPage.TicketList;
     }
 
     [RelayCommand]
@@ -260,7 +203,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         TimeEntriesViewModel.ShowFavoritesOnly = true;
         TimeEntriesViewModel.ReloadFavorites();
         TimeEntriesViewModel.TodayEntries.ReloadAsync().Forget();
-        ShowTimeEntries();
+        CurrentPage = MainPage.TimeEntries;
     }
 
     [RelayCommand]
@@ -268,27 +211,27 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     {
         TimeEntriesViewModel.SelectTimerTicket(issueId);
         TimeEntriesViewModel.TodayEntries.ReloadAsync().Forget();
-        ShowTimeEntries();
+        CurrentPage = MainPage.TimeEntries;
     }
 
     [RelayCommand]
     private void OpenWeeklySummary()
     {
         WeeklySummaryViewModel.PrepareView();
-        ShowWeeklySummary();
+        CurrentPage = MainPage.WeeklySummary;
     }
 
     [RelayCommand]
     private void OpenSeriesBooking()
     {
         SeriesBookingViewModel.PrepareView();
-        ShowSeriesBooking();
+        CurrentPage = MainPage.SeriesBooking;
     }
 
     [RelayCommand]
     private void OpenAbout()
     {
-        ShowAbout();
+        CurrentPage = MainPage.About;
     }
 
     private async Task CheckForUpdatesOnStartupAsync()
@@ -315,31 +258,9 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         }
     }
 
-    private void OnPersistenceFailed(object? sender, PersistenceFailedEventArgs e)
-    {
-        Dispatcher.UIThread.Post(() =>
-        {
-            if (!_disposed && _appSettingsService.LastPersistenceError is not null)
-            {
-                PersistenceWarning = e.Message.Render();
-            }
-        });
-    }
-
-    private void OnPersistenceSucceeded(object? sender, EventArgs e)
-    {
-        Dispatcher.UIThread.Post(() =>
-        {
-            if (!_disposed && _appSettingsService.LastPersistenceError is null)
-            {
-                PersistenceWarning = string.Empty;
-            }
-        });
-    }
-
     private void OnSettingsSaved(object? sender, EventArgs e)
     {
-        PersistenceWarning = _appSettingsService.LastPersistenceError?.Render() ?? string.Empty;
+        Status.RefreshPersistenceWarning();
         OnPropertyChanged(nameof(ConnectionLabel));
         TimeEntriesViewModel.ClearFocusedIssue();
         TimeEntriesViewModel.ReloadFavorites();
@@ -350,7 +271,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     {
         TimeEntriesViewModel.PrepareForIssue(issueId);
         TimeEntriesViewModel.TodayEntries.ReloadAsync().Forget();
-        ShowTimeEntries();
+        CurrentPage = MainPage.TimeEntries;
     }
 
     private void ShowInitialView()
@@ -366,11 +287,11 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         {
             TimeEntriesViewModel.ReloadFavorites();
             TimeEntriesViewModel.TodayEntries.ReloadAsync().Forget();
-            ShowTimeEntries();
+            CurrentPage = MainPage.TimeEntries;
             return;
         }
 
-        ShowTicketList();
+        CurrentPage = MainPage.TicketList;
         TimeEntriesViewModel.TodayEntries.ReloadAsync().Forget();
     }
 
@@ -387,51 +308,10 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         _isApplyingThemeFromSettings = false;
     }
 
-    private void HideAllViews()
-    {
-        IsSettingsVisible = false;
-        IsTicketListVisible = false;
-        IsTimeEntriesVisible = false;
-        IsWeeklySummaryVisible = false;
-        IsSeriesBookingVisible = false;
-        IsAboutVisible = false;
-    }
-
     private void ShowSettings()
     {
-        HideAllViews();
         SettingsViewModel.PrepareView();
-        IsSettingsVisible = true;
-    }
-
-    private void ShowTicketList()
-    {
-        HideAllViews();
-        IsTicketListVisible = true;
-    }
-
-    private void ShowTimeEntries()
-    {
-        HideAllViews();
-        IsTimeEntriesVisible = true;
-    }
-
-    private void ShowWeeklySummary()
-    {
-        HideAllViews();
-        IsWeeklySummaryVisible = true;
-    }
-
-    private void ShowSeriesBooking()
-    {
-        HideAllViews();
-        IsSeriesBookingVisible = true;
-    }
-
-    private void ShowAbout()
-    {
-        HideAllViews();
-        IsAboutVisible = true;
+        CurrentPage = MainPage.Settings;
     }
 
     public void Dispose()
@@ -442,14 +322,12 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         }
 
         _disposed = true;
-        _appSettingsService.PersistenceFailed -= OnPersistenceFailed;
-        _appSettingsService.PersistenceSucceeded -= OnPersistenceSucceeded;
+        Status.Dispose();
         _updateCheck.Dispose();
         SettingsViewModel.SettingsSaved -= OnSettingsSaved;
         SettingsViewModel.WorkPreferencesChanged -= OnWorkPreferencesChanged;
         WeeklySummaryViewModel.OpenTimeEntryRequested -= OnOpenTimeEntryFromSummary;
         TicketListViewModel.BookTicketRequested -= OnOpenTimeEntryFromSummary;
-        TimeEntriesViewModel.TodayEntries.PropertyChanged -= OnTodayEntriesPropertyChanged;
 
         SettingsViewModel.Dispose();
         TicketListViewModel.Dispose();

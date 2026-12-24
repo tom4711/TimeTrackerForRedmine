@@ -1,4 +1,4 @@
-namespace EasyRedmineTool.Desktop.Views;
+namespace EasyRedmineTool.UI.Views;
 
 using Avalonia.Controls;
 

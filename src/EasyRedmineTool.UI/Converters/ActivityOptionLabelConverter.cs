@@ -1,4 +1,4 @@
-namespace EasyRedmineTool.Mobile.Converters;
+namespace EasyRedmineTool.UI.Converters;
 
 using Avalonia.Data.Converters;
 

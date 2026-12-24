@@ -3,7 +3,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:vm="using:EasyRedmineTool.Core.ViewModels"
     xmlns:loc="using:EasyRedmineTool.Core.Localization"
-    xmlns:conv="using:EasyRedmineTool.Desktop.Converters"
+    xmlns:conv="using:EasyRedmineTool.UI.Converters"
     xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
     x:Class="EasyRedmineTool.Desktop.Views.SettingsView"
     x:DataType="vm:SettingsViewModel">
