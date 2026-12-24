@@ -145,6 +145,18 @@ public class TimeEntryServiceTests
     }
 
     [Fact]
+    public async Task CreateTimeEntryAsync_reports_success_only_when_the_server_confirms_the_new_entry()
+    {
+        var apiClient = new FakeApiClient { CreateResponse = new HttpResponseMessage(HttpStatusCode.OK) };
+        var service = new TimeEntryService(apiClient, new RecordingTicketService(), NullLogger<TimeEntryService>.Instance);
+
+        var result = await service.CreateTimeEntryAsync(
+            "https://redmine.example/", "secret", new TimeEntryCreateRequest { IssueId = 42, Hours = 1, SpentOn = "2026-06-07", ActivityId = 9 });
+
+        Assert.False(result.Success);
+    }
+
+    [Fact]
     public async Task UpdateTimeEntryAsync_invalidates_ticket_cache_on_success()
     {
         var apiClient = new FakeApiClient

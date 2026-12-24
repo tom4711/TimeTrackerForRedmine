@@ -394,6 +394,7 @@ public static class TextKeys
     public const string TimeEntriesDeleteFailed = "timeEntries.deleteFailed";
     public const string SummaryUnknownTicket = "summary.unknownTicket";
     public const string ApiRequestFailed = "api.requestFailed";
+    public const string ApiRedirected = "api.redirected";
     public const string ApiFetchIncomplete = "api.fetchIncomplete";
     public const string ApiPaginationUnexpectedOffset = "api.pagination.unexpectedOffset";
     public const string ApiPaginationNoMoreRecords = "api.pagination.noMoreRecords";

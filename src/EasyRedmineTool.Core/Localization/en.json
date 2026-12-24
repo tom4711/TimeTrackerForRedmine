@@ -388,6 +388,7 @@
   "timeEntries.deleteFailed": "Delete failed: {0}",
   "summary.unknownTicket": "Unknown ticket",
   "api.requestFailed": "Redmine request failed",
+  "api.redirected": "The server redirects to {0}. Please enter this address in the settings.",
   "api.fetchIncomplete": "Fetch incomplete",
   "api.pagination.unexpectedOffset": "The server returned an unexpected page offset.",
   "api.pagination.noMoreRecords": "The server returned no further records despite a higher total.",

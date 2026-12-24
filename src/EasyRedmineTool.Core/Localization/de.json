@@ -388,6 +388,7 @@
   "timeEntries.deleteFailed": "Löschen fehlgeschlagen: {0}",
   "summary.unknownTicket": "Unbekanntes Ticket",
   "api.requestFailed": "Redmine-Anfrage fehlgeschlagen",
+  "api.redirected": "Der Server leitet auf {0} um. Bitte diese Adresse in den Einstellungen eintragen.",
   "api.fetchIncomplete": "Abruf unvollständig",
   "api.pagination.unexpectedOffset": "Der Server liefert einen unerwarteten Seitenoffset.",
   "api.pagination.noMoreRecords": "Der Server liefert keine weiteren Datensätze trotz höherer Gesamtzahl.",
