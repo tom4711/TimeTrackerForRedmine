@@ -95,10 +95,6 @@ public sealed class LocalizedViewTests
         "src/EasyRedmineTool.Core/ViewModels/WeeklyChartModels.cs",
     ];
 
-    private static readonly Regex XamlIndexerKeyPattern = new(
-        @"Binding\s+(?:Path\s*=\s*)?\[(?<key>[^\]]+)\]",
-        RegexOptions.CultureInvariant);
-
     [Fact]
     public void Every_text_key_exists_in_both_catalogs()
     {
@@ -114,29 +110,26 @@ public sealed class LocalizedViewTests
     }
 
     [Fact]
-    public void Every_xaml_indexer_key_exists_in_both_catalogs()
+    public void Every_catalog_entry_has_a_text_key() =>
+        Assert.Empty(ReadEmbeddedCatalog("de").Keys.Except(KnownCatalogKeys));
+
+    /// <summary>Views name texts through <see cref="TextKeys"/>, so the build finds a wrong one.</summary>
+    [Fact]
+    public void Views_have_no_bindings_that_the_build_does_not_check()
     {
-        var german = ReadEmbeddedCatalog("de");
-        var english = ReadEmbeddedCatalog("en");
-        var offenders = new List<string>();
-        var keysSeen = 0;
+        var root = Path.Combine(FindRepoRoot(), "src");
+        var views = Directory.EnumerateFiles(root, "*.axaml", SearchOption.AllDirectories)
+            .Where(file => !Path.GetRelativePath(root, file).Split(Path.DirectorySeparatorChar).Any(part => part is "bin" or "obj"))
+            .ToList();
+        Assert.NotEmpty(views);
 
-        foreach (var relativePath in LocalizedSourceFiles.Where(file => file.EndsWith(".axaml", StringComparison.Ordinal)))
-        {
-            var text = File.ReadAllText(Path.Combine(FindRepoRoot(), relativePath.Replace('/', Path.DirectorySeparatorChar)));
-            foreach (Match match in XamlIndexerKeyPattern.Matches(text))
-            {
-                keysSeen++;
-                var key = match.Groups["key"].Value.Trim();
-                if (!HasTranslation(german, key))
-                    offenders.Add($"{relativePath}: [{key}] missing or empty in de.json");
-                if (!HasTranslation(english, key))
-                    offenders.Add($"{relativePath}: [{key}] missing or empty in en.json");
-            }
-        }
-
-        Assert.True(keysSeen > 0, "No XAML indexer keys found; the scanner pattern no longer matches the views.");
-        Assert.True(offenders.Count == 0, $"XAML keys without catalog entries:{Environment.NewLine}{string.Join(Environment.NewLine, offenders)}");
+        Assert.Empty(views
+            .Where(file => File.ReadAllText(file) is var text
+                && (text.Contains("CompileBindings=\"False\"", StringComparison.Ordinal)
+                    || text.Contains("CompileBindings=False", StringComparison.Ordinal)
+                    || text.Contains("{Binding [", StringComparison.Ordinal)
+                    || text.Contains("ReflectionBinding", StringComparison.Ordinal)))
+            .Select(file => Path.GetRelativePath(root, file)));
     }
 
     [Fact]

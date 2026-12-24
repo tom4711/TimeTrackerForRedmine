@@ -1,8 +1,9 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:EasyRedmineTool.Desktop.ViewModels"
-        xmlns:ui="using:EasyRedmineTool.UI.Views"
+        xmlns:shared="using:EasyRedmineTool.UI.Views"
         xmlns:views="using:EasyRedmineTool.Desktop.Views"
+        xmlns:ui="using:EasyRedmineTool.UI"
         xmlns:loc="using:EasyRedmineTool.Core.Localization"
         xmlns:core="using:EasyRedmineTool.Core.ViewModels"
         xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
@@ -43,7 +44,7 @@
                   Command="{Binding OpenTicketListCommand}">
             <StackPanel Orientation="Horizontal" Spacing="10">
               <materialIcons:MaterialIcon Kind="FormatListBulleted" />
-              <TextBlock Text="{Binding [shell.nav.tickets], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" VerticalAlignment="Center" />
+              <TextBlock Text="{ui:Text {x:Static loc:TextKeys.ShellNavTickets}}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
           <Button Classes="sidebar-nav"
@@ -52,7 +53,7 @@
                   Command="{Binding OpenTimeEntriesCommand}">
             <StackPanel Orientation="Horizontal" Spacing="10">
               <materialIcons:MaterialIcon Kind="ClockOutline" />
-              <TextBlock Text="{Binding [shell.nav.bookTime], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" VerticalAlignment="Center" />
+              <TextBlock Text="{ui:Text {x:Static loc:TextKeys.ShellNavBookTime}}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
           <Button Classes="sidebar-nav"
@@ -61,7 +62,7 @@
                   Command="{Binding OpenSeriesBookingCommand}">
             <StackPanel Orientation="Horizontal" Spacing="10">
               <materialIcons:MaterialIcon Kind="CalendarCheckOutline" />
-              <TextBlock Text="{Binding [shell.nav.seriesBooking], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" VerticalAlignment="Center" />
+              <TextBlock Text="{ui:Text {x:Static loc:TextKeys.ShellNavSeriesBooking}}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
           <Button Classes="sidebar-nav"
@@ -70,7 +71,7 @@
                   Command="{Binding OpenWeeklySummaryCommand}">
             <StackPanel Orientation="Horizontal" Spacing="10">
               <materialIcons:MaterialIcon Kind="ChartBar" />
-              <TextBlock Text="{Binding [shell.nav.summary], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" VerticalAlignment="Center" />
+              <TextBlock Text="{ui:Text {x:Static loc:TextKeys.ShellNavSummary}}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
 
@@ -83,7 +84,7 @@
                   BorderThickness="1">
             <StackPanel Spacing="8">
               <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Grid.Column="0" Classes="caption" FontWeight="Medium" Text="{Binding [shell.todayBooked], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+                <TextBlock Grid.Column="0" Classes="caption" FontWeight="Medium" Text="{ui:Text {x:Static loc:TextKeys.ShellTodayBooked}}" />
                 <TextBlock Grid.Column="1" Classes="caption" Text="{Binding Status.DailyTargetDisplay}" />
               </Grid>
               <TextBlock Classes="kpi-value" Text="{Binding Status.TodayBookedDisplay}" />
@@ -97,7 +98,7 @@
 
           <!-- Running and paused work timers -->
           <StackPanel Spacing="4" Margin="0,12,0,0" IsVisible="{Binding TimeEntriesViewModel.Timers.HasActiveTimers}">
-            <TextBlock Classes="caption" FontWeight="Medium" Margin="4,0" Text="{Binding [timer.list], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+            <TextBlock Classes="caption" FontWeight="Medium" Margin="4,0" Text="{ui:Text {x:Static loc:TextKeys.TimerList}}" />
             <ScrollViewer MaxHeight="150" HorizontalScrollBarVisibility="Disabled">
               <ItemsControl ItemsSource="{Binding TimeEntriesViewModel.Timers.ActiveTimers}">
                 <ItemsControl.ItemTemplate>
@@ -129,7 +130,7 @@
                   Command="{Binding OpenSettingsCommand}">
             <StackPanel Orientation="Horizontal" Spacing="10">
               <materialIcons:MaterialIcon Kind="CogOutline" />
-              <TextBlock Text="{Binding [shell.nav.settings], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" VerticalAlignment="Center" />
+              <TextBlock Text="{ui:Text {x:Static loc:TextKeys.ShellNavSettings}}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
           <Button Classes="sidebar-nav"
@@ -138,27 +139,27 @@
                   Command="{Binding OpenAboutCommand}">
             <StackPanel Orientation="Horizontal" Spacing="10">
               <materialIcons:MaterialIcon Kind="InformationOutline" />
-              <TextBlock Text="{Binding [shell.nav.about], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" VerticalAlignment="Center" />
+              <TextBlock Text="{ui:Text {x:Static loc:TextKeys.ShellNavAbout}}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
           <Border BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="0,1,0,0" Margin="0,8,0,0" Padding="10,10,4,0">
             <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Grid.Column="0" Classes="caption" Text="{Binding [shell.appearance], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="0" Classes="caption" Text="{ui:Text {x:Static loc:TextKeys.ShellAppearance}}" VerticalAlignment="Center" />
               <Border Grid.Column="1" Classes="filter-segment-group" Padding="2">
                 <StackPanel Orientation="Horizontal" Spacing="2">
                   <Button Classes="filter-segment"
                           Classes.active="{Binding IsLightMode}"
                           Padding="8,4" MinHeight="26"
-                          ToolTip.Tip="{Binding [shell.theme.light], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
-                          AutomationProperties.Name="{Binding [shell.theme.lightName], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
+                          ToolTip.Tip="{ui:Text {x:Static loc:TextKeys.ShellThemeLight}}"
+                          AutomationProperties.Name="{ui:Text {x:Static loc:TextKeys.ShellThemeLightName}}"
                           Command="{Binding UseLightThemeCommand}">
                     <materialIcons:MaterialIcon Kind="WhiteBalanceSunny" Width="14" Height="14" />
                   </Button>
                   <Button Classes="filter-segment"
                           Classes.active="{Binding IsDarkMode}"
                           Padding="8,4" MinHeight="26"
-                          ToolTip.Tip="{Binding [shell.theme.dark], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
-                          AutomationProperties.Name="{Binding [shell.theme.darkName], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
+                          ToolTip.Tip="{ui:Text {x:Static loc:TextKeys.ShellThemeDark}}"
+                          AutomationProperties.Name="{ui:Text {x:Static loc:TextKeys.ShellThemeDarkName}}"
                           Command="{Binding UseDarkThemeCommand}">
                     <materialIcons:MaterialIcon Kind="WeatherNight" Width="14" Height="14" />
                   </Button>
@@ -194,12 +195,12 @@
           </StackPanel>
           <Button Grid.Column="1"
                   Classes="secondary compact"
-                  Content="{Binding [shell.update.openRelease], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
+                  Content="{ui:Text {x:Static loc:TextKeys.ShellUpdateOpenRelease}}"
                   Command="{Binding OpenUpdateReleaseCommand}" />
           <Button Grid.Column="2"
                   Classes="ghost compact"
-                  ToolTip.Tip="{Binding [shell.update.dismiss], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
-                  AutomationProperties.Name="{Binding [shell.update.dismiss], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
+                  ToolTip.Tip="{ui:Text {x:Static loc:TextKeys.ShellUpdateDismiss}}"
+                  AutomationProperties.Name="{ui:Text {x:Static loc:TextKeys.ShellUpdateDismiss}}"
                   Command="{Binding DismissUpdateNoticeCommand}">
             <materialIcons:MaterialIcon Kind="Close" Width="16" Height="16" />
           </Button>
@@ -212,8 +213,8 @@
         </Border>
         <Border Classes="notice" Margin="32,12,32,0" IsVisible="{Binding Status.HasUnexpectedError}">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-            <TextBlock Text="{Binding [shell.unexpectedError], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" TextWrapping="Wrap" VerticalAlignment="Center" />
-            <Button Grid.Column="1" Classes="ghost compact" Content="{Binding [shell.unexpectedError.dismiss], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" Command="{Binding Status.DismissUnexpectedErrorCommand}" />
+            <TextBlock Text="{ui:Text {x:Static loc:TextKeys.ShellUnexpectedError}}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Classes="ghost compact" Content="{ui:Text {x:Static loc:TextKeys.ShellUnexpectedErrorDismiss}}" Command="{Binding Status.DismissUnexpectedErrorCommand}" />
           </Grid>
         </Border>
       </StackPanel>
@@ -245,7 +246,7 @@
       </Panel>
     </Grid>
   </Grid>
-  <ui:TimerPromptView DataContext="{Binding TimeEntriesViewModel.Timers}" />
+  <shared:TimerPromptView DataContext="{Binding TimeEntriesViewModel.Timers}" />
   </Panel>
 
 </Window>

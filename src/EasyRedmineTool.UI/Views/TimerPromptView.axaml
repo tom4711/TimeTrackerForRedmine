@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:EasyRedmineTool.Core.ViewModels"
+             xmlns:ui="using:EasyRedmineTool.UI"
              xmlns:loc="using:EasyRedmineTool.Core.Localization"
              x:Class="EasyRedmineTool.UI.Views.TimerPromptView"
              x:DataType="vm:WorkTimerCoordinator">
@@ -12,20 +13,20 @@
       </Border.Background>
       <StackPanel Spacing="16">
         <StackPanel Spacing="4">
-          <TextBlock FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding [timer.prompt.title], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+          <TextBlock FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" Text="{ui:Text {x:Static loc:TextKeys.TimerPromptTitle}}" />
           <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding PromptTicket}" />
           <TextBlock FontSize="30" FontWeight="Bold" Text="{Binding PromptElapsedText}" />
         </StackPanel>
         <StackPanel Spacing="8" IsVisible="{Binding IsTimerReminderVisible}">
-          <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding KeepTimerRunningCommand}" Content="{Binding [timer.prompt.keep], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+          <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding KeepTimerRunningCommand}" Content="{ui:Text {x:Static loc:TextKeys.TimerPromptKeep}}" />
           <Button Classes="secondary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" IsVisible="{Binding CanStopAtClose}" Command="{Binding PauseReminderTimerAtCloseCommand}" Content="{Binding StopAtCloseLabel}" />
-          <Button Classes="secondary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding PauseReminderTimerCommand}" Content="{Binding [timer.prompt.pause], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
-          <Button Classes="destructive" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding DiscardReminderTimerCommand}" Content="{Binding [timer.discard], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+          <Button Classes="secondary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding PauseReminderTimerCommand}" Content="{ui:Text {x:Static loc:TextKeys.TimerPromptPause}}" />
+          <Button Classes="destructive" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding DiscardReminderTimerCommand}" Content="{ui:Text {x:Static loc:TextKeys.TimerDiscard}}" />
         </StackPanel>
           <StackPanel Spacing="8" IsVisible="{Binding IsQuitQuestionVisible}">
-            <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding PauseAndQuitCommand}" Content="{Binding [timer.quit.pause], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
-            <Button Classes="secondary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding KeepAndQuitCommand}" Content="{Binding [timer.quit.keep], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
-            <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding CancelQuitCommand}" Content="{Binding [booking.cancel], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+            <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding PauseAndQuitCommand}" Content="{ui:Text {x:Static loc:TextKeys.TimerQuitPause}}" />
+            <Button Classes="secondary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding KeepAndQuitCommand}" Content="{ui:Text {x:Static loc:TextKeys.TimerQuitKeep}}" />
+            <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding CancelQuitCommand}" Content="{ui:Text {x:Static loc:TextKeys.BookingCancel}}" />
           </StackPanel>
       </StackPanel>
     </Border>
