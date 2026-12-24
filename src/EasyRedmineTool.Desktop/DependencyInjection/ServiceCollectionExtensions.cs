@@ -30,7 +30,7 @@ public static class ServiceCollectionExtensions
             client.Timeout = TimeSpan.FromSeconds(10);
         });
 
-        services.AddTransient<AboutViewModel>();
+        services.AddTransient(provider => new AboutViewModel(provider.GetRequiredService<ILinkOpener>(), LibraryVersions.All));
         services.AddTransient<MainWindowViewModel>();
         services.AddTransient<WeeklySummaryViewModel>();
         services.AddTransient<SeriesBookingViewModel>();
