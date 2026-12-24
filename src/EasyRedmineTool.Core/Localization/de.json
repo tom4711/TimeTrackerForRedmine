@@ -45,6 +45,8 @@
   "settings.inputChangedRetest": "Eingaben während der Prüfung geändert. Bitte erneut testen.",
   "settings.resultStale": "Eingaben geändert. Verbindungsergebnis ist veraltet.",
   "settings.resultStaleDuringTest": "Eingaben während der Prüfung geändert. Verbindungsergebnis ist veraltet.",
+  "connection.addressInvalid": "Die Adresse ist ungültig. Beispiel: https://redmine.example.com",
+  "settings.insecureAddress": "Mit http:// wird der API-Schlüssel unverschlüsselt übertragen. Bitte möglichst https:// verwenden.",
   "connection.baseUrlMissing": "BaseUrl fehlt.",
   "connection.apiKeyMissing": "API-Key fehlt.",
   "connection.failed": "Verbindung fehlgeschlagen: {0} {1}",

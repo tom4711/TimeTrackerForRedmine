@@ -45,6 +45,8 @@
   "settings.inputChangedRetest": "Inputs changed during the check. Please test again.",
   "settings.resultStale": "Inputs changed. The connection result is out of date.",
   "settings.resultStaleDuringTest": "Inputs changed during the check. The connection result is out of date.",
+  "connection.addressInvalid": "The address is not valid. Example: https://redmine.example.com",
+  "settings.insecureAddress": "With http:// the API key is sent unencrypted. Please use https:// if possible.",
   "connection.baseUrlMissing": "Base URL is missing.",
   "connection.apiKeyMissing": "API key is missing.",
   "connection.failed": "Connection failed: {0} {1}",
