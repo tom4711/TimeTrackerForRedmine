@@ -112,6 +112,37 @@ public class DayChangeTests
     }
 
     [Fact]
+    public async Task Booking_reloads_the_current_week_once_for_both_views()
+    {
+        var (vm, service, _) = Create();
+        using var _vm = vm;
+        await vm.BookingWeekTask;
+        vm.SelectedRow!.SelectedActivity = new() { Id = 1 };
+        var calls = service.EntryCalls;
+
+        await vm.SelectedRow.CreateTimeEntryCommand.ExecuteAsync(null);
+
+        Assert.Equal(calls + 1, service.EntryCalls);
+        Assert.Equal(5, vm.TodayBookedHours);
+    }
+
+    [Fact]
+    public async Task Deleting_an_entry_updates_the_week_strip_too()
+    {
+        var (vm, service, _) = Create();
+        using var _vm = vm;
+        await vm.BookingWeekTask;
+        await vm.ReloadTodayBookedHoursAsync();
+        Assert.Single(vm.BookingDayLines);
+        var row = Assert.Single(vm.TodayTimeEntries);
+        service.Entries = [];
+
+        await row.ConfirmDeleteCommand.ExecuteAsync(null);
+
+        Assert.Empty(vm.BookingDayLines);
+    }
+
+    [Fact]
     public void Ticking_within_a_day_loads_nothing()
     {
         var (vm, service, clock) = Create();

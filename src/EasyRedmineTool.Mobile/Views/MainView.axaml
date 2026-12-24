@@ -47,6 +47,12 @@
         <Border Classes="notice" Margin="16,10,16,0" IsVisible="{Binding HasPersistenceWarning}">
           <TextBlock Text="{Binding PersistenceWarning}" TextWrapping="Wrap" />
         </Border>
+        <Border Classes="notice" Margin="16,10,16,0" IsVisible="{Binding HasUnexpectedError}">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <TextBlock Text="{Binding [shell.unexpectedError], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Classes="ghost compact" Content="{Binding [shell.unexpectedError.dismiss], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" Command="{Binding DismissUnexpectedErrorCommand}" />
+          </Grid>
+        </Border>
 
         <!-- Running and paused work timers, visible on every page -->
         <ScrollViewer x:Name="TimerStrip" MaxHeight="96" HorizontalScrollBarVisibility="Disabled"

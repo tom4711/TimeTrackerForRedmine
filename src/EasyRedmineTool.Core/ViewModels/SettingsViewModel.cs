@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 
 using EasyRedmineTool.Core.Api;
 using EasyRedmineTool.Core.Configuration;
+using EasyRedmineTool.Core.Diagnostics;
 using EasyRedmineTool.Core.Localization;
 using EasyRedmineTool.Core.Models;
 using EasyRedmineTool.Core.Services.Interfaces;
@@ -28,11 +29,12 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
     private ConnectionStatusKind _connectionStatusKind = ConnectionStatusKind.None;
     private bool _isInitializing;
 
-    private enum SaveStatusKind { Saved, Unsaved, SaveFailed, Persistence }
+    private enum SaveStatusKind { Saved, Unsaved, SaveFailed, AddressInvalid, Persistence }
 
     private enum ConnectionStatusKind { None, Testing, InputChangedRetest, Stale, StaleDuringTest, Result }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAddressInsecure))]
     private string baseUrl = string.Empty;
 
     [ObservableProperty]
@@ -87,6 +89,8 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
             return !string.IsNullOrWhiteSpace(parked.SuspendedBaseUrl) || !string.IsNullOrEmpty(parked.SuspendedApiKey);
         }
     }
+
+    public bool IsAddressInsecure => ServerAddress.IsInsecure(BaseUrl);
 
     public bool IsConnectionOk => ConnectionState == true;
 
@@ -210,7 +214,7 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
         IsApiKeyVisible = false;
         if (_appSettingsService.LastPersistenceError is not null) SetSaveStatus(SaveStatusKind.Persistence);
         ApplyWorkPreferences(_appSettingsService.Load());
-        _ = LoadDefaultActivityOptionsAsync();
+        LoadDefaultActivityOptionsAsync().Forget();
     }
 
     private void ApplyWorkPreferences(AppSettings settings)
@@ -311,8 +315,9 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
         {
             // Superseded by a newer load.
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            ErrorLog.Report(ex);
             // The list stays usable with the stored value; activities are optional here.
         }
     }
@@ -347,6 +352,7 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
         {
             SaveStatusKind.Unsaved => UiText.Instance[TextKeys.SettingsUnsaved],
             SaveStatusKind.SaveFailed => UiText.Instance[TextKeys.SettingsSaveFailed],
+            SaveStatusKind.AddressInvalid => UiText.Instance[TextKeys.ConnectionAddressInvalid],
             SaveStatusKind.Persistence => _appSettingsService.LastPersistenceError ?? SavedStateMessage(),
             _ => SavedStateMessage()
         };
@@ -382,9 +388,24 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private async Task SaveSettingsAsync() => await PersistConnectionAsync();
 
-    /// <summary>Returns false when the new connection could not be flushed.</summary>
+    /// <summary>Shows the completed address in the form. An empty one is fine here: it clears the connection.</summary>
+    private bool TryCompleteAddress()
+    {
+        if (string.IsNullOrWhiteSpace(BaseUrl)) return true;
+        if (!ServerAddress.TryNormalize(BaseUrl, out var address)) return false;
+        BaseUrl = address;
+        return true;
+    }
+
+    /// <summary>Returns false when the address is unusable or the new connection could not be flushed.</summary>
     private async Task<bool> PersistConnectionAsync()
     {
+        if (!TryCompleteAddress())
+        {
+            SetSaveStatus(SaveStatusKind.AddressInvalid);
+            return false;
+        }
+
         var savedUrl = BaseUrl;
         var savedKey = ApiKey;
         try
@@ -406,8 +427,9 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
             OnPropertyChanged(nameof(IsDemoWithoutPreviousConnection));
             return true;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            ErrorLog.Report(ex);
             SetSaveStatus(SaveStatusKind.SaveFailed);
             HasUnsavedChanges = true;
             return false;
@@ -423,7 +445,7 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
         if (!await PersistConnectionAsync()) return;
         await TestConnectionAsync();
         if (ConnectionState != true) return;
-        _ = LoadDefaultActivityOptionsAsync();
+        LoadDefaultActivityOptionsAsync().Forget();
         DemoStarted?.Invoke(this, EventArgs.Empty);
     }
 
@@ -450,6 +472,8 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
     private async Task TestConnectionAsync()
     {
         CancelConnectionTest();
+        // The test itself explains an address that cannot be completed.
+        TryCompleteAddress();
         var testCts = BeginConnectionTest();
         var cancellationToken = testCts.Token;
         var testedBaseUrl = BaseUrl;

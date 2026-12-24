@@ -4,8 +4,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 using EasyRedmineTool.Core;
-using EasyRedmineTool.Core.Api;
 using EasyRedmineTool.Core.Configuration;
+using EasyRedmineTool.Core.Diagnostics;
 using EasyRedmineTool.Core.Localization;
 using EasyRedmineTool.Core.Models.TimeEntries;
 using EasyRedmineTool.Core.Models.Tickets;
@@ -95,6 +95,10 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
     [NotifyPropertyChangedFor(nameof(CanBook))]
     [NotifyCanExecuteChangedFor(nameof(CancelBookingCommand))]
     private bool isBooking;
+
+    /// <summary>True when activities or additional fields could not be loaded, as opposed to the server having none.</summary>
+    [ObservableProperty]
+    private bool hasFormLoadError;
 
     [ObservableProperty]
     private bool hasPreview;
@@ -292,7 +296,7 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
 
         if (SelectedTicket is not null)
         {
-            _ = LoadTicketDetailsAsync();
+            LoadTicketDetailsAsync().Forget();
         }
     }
 
@@ -337,7 +341,7 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
     partial void OnSelectedTicketChanged(IssueDto? value)
     {
         ClearPreview();
-        _ = LoadTicketDetailsAsync();
+        LoadTicketDetailsAsync().Forget();
     }
 
     partial void OnFromDateChanged(DateTimeOffset? value) => ClearPreview();
@@ -354,7 +358,7 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
 
     partial void OnTicketFilterTextChanged(string value)
     {
-        _ = ReloadTicketsDebouncedAsync();
+        ReloadTicketsDebouncedAsync().Forget();
     }
 
     private async Task ReloadTicketsDebouncedAsync()
@@ -1029,6 +1033,9 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
     private void UpdateTicketScopeSummary(int total, int filtered) =>
         SetScopeSummary(total, filtered, hasSearch: !string.IsNullOrWhiteSpace(TicketFilterText));
 
+    [RelayCommand]
+    private Task ReloadTicketDetailsAsync() => LoadTicketDetailsAsync();
+
     private async Task LoadTicketDetailsAsync()
     {
         var ticket = SelectedTicket;
@@ -1039,6 +1046,11 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
         SelectedActivity = null;
         OnPropertyChanged(nameof(HasCustomFields));
         ClearPreview();
+        if (HasFormLoadError)
+        {
+            HasFormLoadError = false;
+            SetStatus(LocalizedMessage.None);
+        }
 
         if (ticket is null)
         {
@@ -1102,11 +1114,12 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
         catch (OperationCanceledException) when (loadToken.IsCancellationRequested)
         {
         }
-        catch (RedmineApiException ex)
+        catch (Exception ex)
         {
-            if (IsCurrentConnection(connectionIdentity, connectionVersion))
+            if (!ShouldIgnoreTicketDetailsResult(ticketId, connectionIdentity, connectionVersion, loadToken))
             {
-                SetStatus(LocalizedMessage.FromException(ex));
+                HasFormLoadError = true;
+                SetStatus(LocalizedMessage.FromKey(TextKeys.SeriesStatusFormLoadFailed, ex));
             }
         }
     }

@@ -26,7 +26,7 @@ public sealed partial class UpdateCheckService(HttpClient httpClient, ILogger<Up
             if (!response.IsSuccessStatusCode)
             {
                 _logger.LogWarning(
-                    "Update-Check fehlgeschlagen: {StatusCode} {ReasonPhrase}",
+                    "Update check failed: {StatusCode} {ReasonPhrase}",
                     (int)response.StatusCode,
                     response.ReasonPhrase);
                 return UpdateCheckResult.UpToDate;
@@ -59,7 +59,7 @@ public sealed partial class UpdateCheckService(HttpClient httpClient, ILogger<Up
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Update-Check fehlgeschlagen.");
+            _logger.LogWarning(ex, "Update check failed.");
             return UpdateCheckResult.UpToDate;
         }
     }
