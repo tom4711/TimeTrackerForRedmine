@@ -1,6 +1,8 @@
 namespace EasyRedmineTool.Tests;
 
+using EasyRedmineTool.Core;
 using EasyRedmineTool.Core.Configuration;
+using EasyRedmineTool.Core.Localization;
 using EasyRedmineTool.Core.Models.Tickets;
 using EasyRedmineTool.Core.Models.TimeEntries;
 using EasyRedmineTool.Core.Services.Interfaces;
@@ -276,6 +278,75 @@ public class BookingLifecycleTests
     }
 
     [Fact]
+    public async Task Unknown_booking_result_shows_the_entry_that_arrived_and_keeps_the_input()
+    {
+        var service = new ControlledTimeService { PendingCreate = new() };
+        using var vm = new TimeEntriesViewModel(new MemorySettings(), service);
+        vm.ReloadFavorites();
+        var row = Assert.Single(vm.FavoriteRows);
+        row.SelectedActivity = new() { Id = 1 };
+        row.Comments = "Notiz";
+        var booking = row.CreateTimeEntryCommand.ExecuteAsync(null);
+        service.Entries = [new() { Id = 10, Issue_Id = 42, Hours = 1, Spent_On = RedmineDates.TodayKey() }];
+
+        service.PendingCreate.SetResult(new() { Outcome = TimeEntryOutcome.Unknown, Message = "unclear" });
+        await booking;
+
+        Assert.Single(vm.TodayTimeEntries);
+        Assert.Single(vm.BookingDayLines);
+        Assert.Equal("Notiz", row.Comments);
+        Assert.Equal("unclear", row.RowStatusMessage);
+        Assert.Equal("unclear", vm.StatusMessage);
+    }
+
+    [Fact]
+    public async Task Unknown_delete_result_removes_the_row_when_the_server_no_longer_has_it()
+    {
+        var service = new ControlledTimeService
+        {
+            Entries = [new() { Id = 10, Issue_Id = 42, Hours = 1, Spent_On = RedmineDates.TodayKey() }],
+            DeleteResult = new() { Outcome = TimeEntryOutcome.Unknown, Message = "unclear" }
+        };
+        using var vm = new TimeEntriesViewModel(new MemorySettings(), service);
+        await vm.ReloadTodayBookedHoursAsync();
+        var row = Assert.Single(vm.TodayTimeEntries);
+        row.RequestDeleteCommand.Execute(null);
+        service.Entries = [];
+
+        await row.ConfirmDeleteCommand.ExecuteAsync(null);
+
+        Assert.Empty(vm.TodayTimeEntries);
+        Assert.Equal("unclear", vm.StatusMessage);
+    }
+
+    [Fact]
+    public async Task Unknown_update_result_shows_the_hours_the_server_has_and_keeps_the_edit_open()
+    {
+        var service = new ControlledTimeService
+        {
+            Entries = [new() { Id = 10, Issue_Id = 42, Hours = 1, Spent_On = RedmineDates.TodayKey() }],
+            PendingUpdate = new()
+        };
+        using var vm = new TimeEntriesViewModel(new MemorySettings(), service);
+        await vm.ReloadTodayBookedHoursAsync();
+        var row = Assert.Single(vm.TodayTimeEntries);
+        row.BeginEditCommand.Execute(null);
+        row.SelectedActivity = new() { Id = 1 };
+        row.Hours = "3";
+        var saving = row.SaveEditCommand.ExecuteAsync(null);
+        service.Entries = [new() { Id = 10, Issue_Id = 42, Hours = 3, Spent_On = RedmineDates.TodayKey() }];
+
+        service.PendingUpdate.SetResult(new() { Outcome = TimeEntryOutcome.Unknown, Message = "unclear" });
+        await saving;
+
+        Assert.Equal(3, vm.TodayBookedHours);
+        Assert.Equal(UiFormats.Hours(3), row.HoursDisplay);
+        Assert.True(row.IsEditing);
+        Assert.Equal("3", row.Hours);
+        Assert.Equal("unclear", vm.StatusMessage);
+    }
+
+    [Fact]
     public async Task Today_defaults_failure_remains_visible_on_reconciled_row()
     {
         var settings = new MemorySettings { FailWrites = true };
@@ -330,6 +401,7 @@ public class BookingLifecycleTests
         public bool FailEntries { get; set; }
         public int EntryCalls { get; private set; }
         public int DeleteCalls { get; private set; }
+        public TimeEntryOperationResult DeleteResult { get; set; } = new() { Success = true, Message = "delete committed" };
         public Task<IReadOnlyList<TimeEntryActivityDto>> GetActivitiesAsync(string baseUrl, string apiKey, int? issueId = null, int? projectId = null, CancellationToken cancellationToken = default)
         {
             Interlocked.Increment(ref _activityCalls);
@@ -358,7 +430,7 @@ public class BookingLifecycleTests
         public Task<TimeEntryOperationResult> DeleteTimeEntryAsync(string baseUrl, string apiKey, int timeEntryId, CancellationToken cancellationToken = default)
         {
             DeleteCalls++;
-            return Task.FromResult(new TimeEntryOperationResult { Success = true, Message = "delete committed" });
+            return Task.FromResult(DeleteResult);
         }
     }
 }

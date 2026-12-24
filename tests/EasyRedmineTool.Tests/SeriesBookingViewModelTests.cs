@@ -259,6 +259,58 @@ public class SeriesBookingViewModelTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
+    public async Task Unknown_result_stops_the_series_and_checks_the_days_again(bool entryArrived)
+    {
+        using var context = TestContext.Create();
+        using var viewModel = CreateReadyViewModel(context, days: 4);
+        await viewModel.RefreshPreviewCommand.ExecuteAsync(null);
+        context.TimeEntryService.CreateResult = request =>
+        {
+            if (context.TimeEntryService.CreatedRequests.Count == 1) return Task.FromResult(new TimeEntryOperationResult { Success = true });
+            if (entryArrived) context.TimeEntryService.Entries = [.. context.TimeEntryService.Entries, new TimeEntryDto { Issue_Id = 42, Spent_On = request.SpentOn, Hours = 2 }];
+            return Task.FromResult(new TimeEntryOperationResult { Outcome = TimeEntryOutcome.Unknown, Message = "timeout" });
+        };
+        viewModel.Comments = "Notiz";
+        await viewModel.RefreshPreviewCommand.ExecuteAsync(null);
+        viewModel.RequestBookSeriesCommand.Execute(null);
+
+        await viewModel.ConfirmBookSeriesCommand.ExecuteAsync(null);
+
+        Assert.Equal(2, context.TimeEntryService.CreatedRequests.Count);
+        Assert.Equal([false, false, true, true], viewModel.PreviewRows.Select(row => row.IsSelected));
+        Assert.Equal(entryArrived, viewModel.PreviewRows[1].HasConflict);
+        Assert.Contains("1 von 4", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("27.10.2026", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.Equal("Notiz", viewModel.Comments);
+    }
+
+    [Fact]
+    public async Task Cancelling_a_running_series_sends_no_further_days()
+    {
+        using var context = TestContext.Create();
+        using var viewModel = CreateReadyViewModel(context, days: 3);
+        await viewModel.RefreshPreviewCommand.ExecuteAsync(null);
+        var first = new TaskCompletionSource<TimeEntryOperationResult>();
+        context.TimeEntryService.CreateResult = _ => first.Task;
+        viewModel.RequestBookSeriesCommand.Execute(null);
+        Assert.False(viewModel.CancelBookingCommand.CanExecute(null));
+        var booking = viewModel.ConfirmBookSeriesCommand.ExecuteAsync(null);
+
+        viewModel.CancelBookingCommand.Execute(null);
+        Assert.False(viewModel.CancelBookingCommand.CanExecute(null));
+        first.SetResult(new TimeEntryOperationResult { Success = true });
+        await booking;
+
+        Assert.Single(context.TimeEntryService.CreatedRequests);
+        Assert.Equal([true, false, false], viewModel.PreviewRows.Select(row => row.HasConflict));
+        Assert.Equal([false, true, true], viewModel.PreviewRows.Select(row => row.IsSelected));
+        Assert.Contains("1 von 3", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.False(viewModel.IsBooking);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
     public async Task Partial_booking_marks_success_immediately_and_retains_only_failed_day_selected(bool refreshSucceeds)
     {
         using var context = TestContext.Create();

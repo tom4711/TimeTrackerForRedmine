@@ -89,10 +89,10 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
     private string hours = AppConstants.DefaultHours;
 
     [ObservableProperty]
-    private DateTime? spentOn = DateTime.Today;
+    private DateTime? spentOn;
 
     [ObservableProperty]
-    private DateTime calendarDisplayDate = DateTime.Today;
+    private DateTime calendarDisplayDate;
 
     [ObservableProperty]
     private TimeEntryActivityDto? selectedActivity;
@@ -130,6 +130,7 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
         Ticket = ticket;
         _appSettingsService = appSettingsService;
         _timeEntryService = timeEntryService;
+        SpentOn = parent.Today;
         _connectionVersion = parent.ConnectionVersion;
         var settings = connectionIdentity is null ? appSettingsService.Load() : null;
         _connectionIdentity = connectionIdentity ?? ConnectionIdentity.Get(settings!.BaseUrl, settings.ApiKey);
@@ -184,9 +185,9 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
     /// <summary>Date pattern of the active UI language for the booking date picker's custom format.</summary>
     public string DatePickerFormat => UiLanguages.Current.DatePattern;
 
-    public bool IsSpentOnToday => SpentOn?.Date == DateTime.Today;
+    public bool IsSpentOnToday => SpentOn?.Date == _parent.Today;
 
-    public bool IsSpentOnYesterday => SpentOn?.Date == DateTime.Today.AddDays(-1);
+    public bool IsSpentOnYesterday => SpentOn?.Date == _parent.Today.AddDays(-1);
 
     public bool IsSpentOnOtherDate => SpentOn.HasValue && !IsSpentOnToday && !IsSpentOnYesterday;
 
@@ -223,12 +224,18 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
         }
     }
 
-    partial void OnSpentOnChanged(DateTime? value)
+    /// <summary>"Today" and "yesterday" depend on the calendar as well as on the chosen date.</summary>
+    internal void NotifyRelativeDates()
     {
         OnPropertyChanged(nameof(IsSpentOnToday));
         OnPropertyChanged(nameof(IsSpentOnYesterday));
         OnPropertyChanged(nameof(IsSpentOnOtherDate));
         OnPropertyChanged(nameof(SpentOnShortLabel));
+    }
+
+    partial void OnSpentOnChanged(DateTime? value)
+    {
+        NotifyRelativeDates();
         if (value.HasValue)
         {
             CalendarDisplayDate = value.Value;
@@ -326,13 +333,13 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
     [RelayCommand]
     private void SetSpentOnToday()
     {
-        SetSpentOnDate(DateTime.Today);
+        SetSpentOnDate(_parent.Today);
     }
 
     [RelayCommand]
     private void SetSpentOnYesterday()
     {
-        SetSpentOnDate(DateTime.Today.AddDays(-1));
+        SetSpentOnDate(_parent.Today.AddDays(-1));
     }
 
     private void SetSpentOnDate(DateTime date)
@@ -443,6 +450,10 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
                 {
                     AddWarning(TextKeys.BookingSavedOverviewWarning);
                 }
+            }
+            else if (result.Outcome == TimeEntryOutcome.Unknown)
+            {
+                await _parent.RefreshAfterUnknownOutcomeAsync();
             }
         }
         catch (Exception ex)

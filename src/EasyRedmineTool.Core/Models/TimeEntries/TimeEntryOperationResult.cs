@@ -2,12 +2,29 @@ namespace EasyRedmineTool.Core.Models.TimeEntries;
 
 using EasyRedmineTool.Core.Localization;
 
+public enum TimeEntryOutcome
+{
+    /// <summary>The server refused the change, or the request never reached it.</summary>
+    Rejected,
+
+    Succeeded,
+
+    /// <summary>No confirmation arrived. The change may be saved, so repeating it may book twice.</summary>
+    Unknown
+}
+
 public class TimeEntryOperationResult
 {
     private string _message = string.Empty;
     private LocalizedMessage _localized;
 
-    public bool Success { get; set; }
+    public TimeEntryOutcome Outcome { get; set; }
+
+    public bool Success
+    {
+        get => Outcome == TimeEntryOutcome.Succeeded;
+        set => Outcome = value ? TimeEntryOutcome.Succeeded : TimeEntryOutcome.Rejected;
+    }
 
     /// <summary>The result text in the active language. Setting it stores a literal (untranslated) text.</summary>
     public string Message

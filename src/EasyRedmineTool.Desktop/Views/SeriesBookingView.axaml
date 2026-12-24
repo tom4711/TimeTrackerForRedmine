@@ -334,7 +334,16 @@
                     <TextBlock Classes="caption" Text="{Binding PreviewConflictLabel}" TextWrapping="Wrap" />
                   </StackPanel>
                   <Button Grid.Column="1"
+                          Classes="secondary"
+                          MinHeight="44"
+                          Padding="20,0"
+                          VerticalContentAlignment="Center"
+                          IsVisible="{Binding IsBooking}"
+                          Command="{Binding CancelBookingCommand}"
+                          Content="{Binding [booking.cancel], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+                  <Button Grid.Column="1"
                           Classes="primary"
+                          IsVisible="{Binding !IsBooking}"
                           MinHeight="44"
                           Padding="20,0"
                           VerticalContentAlignment="Center"

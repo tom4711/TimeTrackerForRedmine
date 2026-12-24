@@ -27,9 +27,11 @@ public static class ServiceCollectionExtensions
         // Singleton services retain this typed client for the desktop session.
         // Rotate pooled connections for DNS/VPN changes; keep the owning handler stable.
         services.AddHttpClient<IEasyRedmineApiClient, EasyRedmineApiClient>()
-            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            .ConfigurePrimaryHttpMessageHandler(() =>
             {
-                PooledConnectionLifetime = TimeSpan.FromMinutes(5)
+                var handler = new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) };
+                RedmineHttpHandler.DisableRedirects(handler);
+                return handler;
             })
             .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
 

@@ -7,6 +7,7 @@ using EasyRedmineTool.Core.Services.Interfaces;
 
 using Microsoft.Extensions.Logging;
 
+using System.Net;
 using System.Text.Json;
 
 public class TimeEntryService(
@@ -90,7 +91,9 @@ public class TimeEntryService(
             () => _apiClient.CreateTimeEntryAsync(baseUrl, apiKey, request, cancellationToken),
             request.IssueId,
             TextKeys.TimeEntriesCreated,
-            TextKeys.TimeEntriesCreateFailed);
+            TextKeys.TimeEntriesCreateFailed,
+            // A login or proxy page also answers 200; only 201 says that the entry exists.
+            isConfirmed: response => response.StatusCode == HttpStatusCode.Created);
 
     public Task<TimeEntryOperationResult> UpdateTimeEntryAsync(
         string baseUrl,
@@ -119,13 +122,14 @@ public class TimeEntryService(
         Func<Task<HttpResponseMessage>> sendRequest,
         int? issueId,
         string successKey,
-        string failureKey)
+        string failureKey,
+        Func<HttpResponseMessage, bool>? isConfirmed = null)
     {
         try
         {
             using var response = await sendRequest();
 
-            if (response.IsSuccessStatusCode)
+            if (isConfirmed?.Invoke(response) ?? response.IsSuccessStatusCode)
             {
                 _ticketService.InvalidateTimeEntryCache();
                 _formDataCache.Invalidate();
@@ -135,6 +139,12 @@ public class TimeEntryService(
                     Success = true,
                     Localized = LocalizedMessage.FromKey(successKey)
                 };
+            }
+
+            if (response.IsSuccessStatusCode || response.StatusCode is HttpStatusCode.BadGateway or HttpStatusCode.GatewayTimeout)
+            {
+                _logger.LogWarning("Zeiteintrag-Änderung ohne Bestätigung: {StatusCode} {ReasonPhrase}", (int)response.StatusCode, response.ReasonPhrase);
+                return UnknownOutcome($"{(int)response.StatusCode} {response.ReasonPhrase}".Trim());
             }
 
             var error = await response.Content.ReadAsStringAsync();
@@ -173,13 +183,39 @@ public class TimeEntryService(
                 _logger.LogError(ex, "Zeiteintrag konnte nicht verarbeitet werden.");
             }
 
-            return new TimeEntryOperationResult
-            {
-                Success = false,
-                Localized = LocalizedMessage.FromKey(TextKeys.ConnectionError, ex)
-            };
+            return MayHaveReachedServer(ex)
+                ? UnknownOutcome(ex)
+                : new TimeEntryOperationResult
+                {
+                    Success = false,
+                    Localized = LocalizedMessage.FromKey(TextKeys.ConnectionError, ex)
+                };
         }
     }
+
+    private TimeEntryOperationResult UnknownOutcome(object detail)
+    {
+        _ticketService.InvalidateTimeEntryCache();
+        _formDataCache.Invalidate();
+
+        return new TimeEntryOperationResult
+        {
+            Outcome = TimeEntryOutcome.Unknown,
+            Localized = LocalizedMessage.FromKey(TextKeys.TimeEntriesOutcomeUnknown, detail)
+        };
+    }
+
+    /// <summary>A timeout or a lost connection says nothing about whether the server already saved the change.</summary>
+    private static bool MayHaveReachedServer(Exception exception) => exception switch
+    {
+        OperationCanceledException or IOException => true,
+        HttpRequestException request => request.HttpRequestError is not (
+            HttpRequestError.NameResolutionError
+            or HttpRequestError.ConnectionError
+            or HttpRequestError.SecureConnectionError
+            or HttpRequestError.ProxyTunnelError),
+        _ => false
+    };
 
     /// <summary>
     /// Demo validation keys from a 422 body. <see cref="ToString"/> looks the sentences up when the failure line is rendered.
