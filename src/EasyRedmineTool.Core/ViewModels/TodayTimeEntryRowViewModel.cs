@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 
 using EasyRedmineTool.Core;
 using EasyRedmineTool.Core.Configuration;
+using EasyRedmineTool.Core.Diagnostics;
 using EasyRedmineTool.Core.Localization;
 using EasyRedmineTool.Core.Models.TimeEntries;
 using EasyRedmineTool.Core.Models.Tickets;
@@ -137,7 +138,7 @@ public partial class TodayTimeEntryRowViewModel : ViewModelBase
         {
             Hours = _entry.Hours.ToString("0.##", CultureInfo.InvariantCulture);
             Comments = _entry.Comments;
-            _ = LoadEditFormDataAsync(editSession);
+            LoadEditFormDataAsync(editSession).Forget();
         }
         else
         {
@@ -252,8 +253,9 @@ public partial class TodayTimeEntryRowViewModel : ViewModelBase
                     TimeEntryCustomFieldSupport.SaveDefaults(_appSettingsService, submittedFields);
                     await _appSettingsService.FlushAsync();
                 }
-                catch (Exception)
+                catch (Exception ex)
                 {
+                    ErrorLog.Report(ex);
                     SetWarning(LocalizedMessage.FromKey(TextKeys.BookingEntryDefaultsWarning));
                     if (IsCurrentConnection) _parent.SetWarningMessage(_warning);
                 }
@@ -339,7 +341,10 @@ public partial class TodayTimeEntryRowViewModel : ViewModelBase
         {
             if (await _parent.RefreshTodayCoreAsync()) return;
         }
-        catch (Exception) { }
+        catch (Exception ex)
+        {
+            ErrorLog.Report(ex);
+        }
         if (IsCurrentConnection)
         {
             _parent.SetStatus(commitMessage);
@@ -351,8 +356,9 @@ public partial class TodayTimeEntryRowViewModel : ViewModelBase
     private async Task LoadEditFormDataAsync(long editSession)
     {
         try { await LoadEditFormCoreAsync(editSession); }
-        catch (Exception)
+        catch (Exception ex)
         {
+            ErrorLog.Report(ex);
             if (IsCurrentEditSession(editSession)) SetWarning(LocalizedMessage.FromKey(TextKeys.BookingEntryFormLoadFailed));
         }
     }

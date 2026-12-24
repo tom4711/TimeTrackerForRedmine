@@ -93,6 +93,8 @@ public sealed class RedirectTests
                 {
                     var context = await _listener.GetContextAsync();
                     Requests.Enqueue($"{context.Request.HttpMethod} {context.Request.Url!.AbsolutePath}");
+                    // An unread body would be taken for the next request on the same connection.
+                    await context.Request.InputStream.CopyToAsync(Stream.Null);
                     respond(context);
                     context.Response.Close();
                 }

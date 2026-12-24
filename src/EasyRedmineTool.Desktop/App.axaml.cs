@@ -6,8 +6,11 @@ using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 
 using Avalonia.Platform;
+using Avalonia.Threading;
 
+using EasyRedmineTool.Core.Diagnostics;
 using EasyRedmineTool.Core.Localization;
+using EasyRedmineTool.Core.Services;
 using EasyRedmineTool.Core.Services.Interfaces;
 using EasyRedmineTool.Desktop.DependencyInjection;
 using EasyRedmineTool.Desktop.Platform;
@@ -28,6 +31,7 @@ public partial class App : Application
     private bool _shutdownRequested;
     private bool _shutdownComplete;
     private bool _quitConfirmed;
+    private readonly UnexpectedErrorGuard _errorGuard = new();
 
     public override void Initialize()
     {
@@ -38,7 +42,14 @@ public partial class App : Application
     {
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddEasyRedmineTool();
+        serviceCollection.AddLogging(builder => builder
+            .AddProvider(new FileLoggerProvider(AppSettingsService.DefaultLogDirectory))
+            // Request logs would fill the file and name what the user searched for.
+            .AddFilter<FileLoggerProvider>("System.Net.Http", LogLevel.Warning));
         Services = serviceCollection.BuildServiceProvider();
+        ErrorLog.Logger = Services.GetRequiredService<ILogger<App>>();
+        ErrorLog.RegisterProcessHandlers();
+        Dispatcher.UIThread.UnhandledException += OnUnhandledUiException;
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
@@ -48,7 +59,7 @@ public partial class App : Application
             var content = window.Content;
             window.Content = new TextBlock { Text = UiText.Instance[TextKeys.StartupLoading], Margin = new Thickness(24) };
             desktop.MainWindow = window;
-            _ = InitializeDesktopAsync(window, content, settings);
+            InitializeDesktopAsync(window, content, settings).Forget();
             // The close button of the window: ask before the window is gone.
             window.Closing += (_, e) =>
             {
@@ -68,7 +79,7 @@ public partial class App : Application
                 e.Cancel = true;
                 if (_shutdownRequested) return;
                 _shutdownRequested = true;
-                _ = FlushAndShutdownAsync(desktop, settings);
+                FlushAndShutdownAsync(desktop, settings).Forget();
             };
             desktop.Exit += (_, _) => (Services as IDisposable)?.Dispose();
         }
@@ -76,6 +87,18 @@ public partial class App : Application
         ApplyMacOsDockIcon();
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private void OnUnhandledUiException(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        if (!_errorGuard.CanContinueAfter(e.Exception) ||
+            (ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow?.DataContext is not MainWindowViewModel shell)
+        {
+            return;
+        }
+
+        shell.HasUnexpectedError = true;
+        e.Handled = true;
     }
 
     private async Task InitializeDesktopAsync(MainWindow window, object? content, IAppSettingsService settings)
@@ -96,8 +119,9 @@ public partial class App : Application
             window.DataContext = viewModel;
             window.Content = content;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            ErrorLog.Report(ex);
             window.Content = new TextBlock
             {
                 Text = UiText.Instance[TextKeys.StartupInitFailedDesktop],
@@ -141,8 +165,9 @@ public partial class App : Application
                     task => _ = task.Exception,
                     TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously);
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                ErrorLog.Report(ex);
                 // Offer a retry or an explicit choice to exit without the pending settings.
             }
 

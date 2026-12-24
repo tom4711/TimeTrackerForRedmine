@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using EasyRedmineTool.Core;
 using EasyRedmineTool.Core.Api;
 using EasyRedmineTool.Core.Configuration;
+using EasyRedmineTool.Core.Diagnostics;
 using EasyRedmineTool.Core.Localization;
 using EasyRedmineTool.Core.Models.Tickets;
 using EasyRedmineTool.Core.Services.Interfaces;
@@ -273,7 +274,7 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
         }
 
         ApplyTicketFilter();
-        _ = ReloadStatusFilterOptionsAsync();
+        ReloadStatusFilterOptionsAsync().Forget();
     }
 
     [RelayCommand]
@@ -422,7 +423,10 @@ public partial class TicketListViewModel : ViewModelBase, IDisposable
         }
 
         var (baseUrl, _) = LoadCredentials();
-        RedmineLinks.OpenIssueInBrowser(baseUrl, ticketItem.Ticket.Id);
+        if (!RedmineLinks.OpenIssueInBrowser(baseUrl, ticketItem.Ticket.Id))
+        {
+            SetStatus(static () => UiText.Instance[TextKeys.LinkOpenFailed]);
+        }
     }
 
     internal async Task ReloadStatusFilterOptionsAsync(CancellationToken cancellationToken = default)

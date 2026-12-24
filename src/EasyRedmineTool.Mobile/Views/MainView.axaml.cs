@@ -81,7 +81,6 @@ public partial class MainView : UserControl
         // A text field on the page being left would otherwise keep focus (and the keyboard) while detached.
         DismissKeyboard();
         Pages.Content = page;
-        Console.WriteLine($"[EasyRedmineTool] Tab: {_shell.SelectedTab} -> {page.GetType().Name}");
     }
 
     public void ShowStartupError(string message) => StartupMessage.Text = message;

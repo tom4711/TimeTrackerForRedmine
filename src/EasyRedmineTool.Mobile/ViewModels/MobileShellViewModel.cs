@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 using EasyRedmineTool.Core.Configuration;
+using EasyRedmineTool.Core.Diagnostics;
 using EasyRedmineTool.Core.Localization;
 using EasyRedmineTool.Core.Services.Interfaces;
 using EasyRedmineTool.Core.ViewModels;
@@ -42,6 +43,10 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasPersistenceWarning))]
     private string persistenceWarning = string.Empty;
+
+    /// <summary>An error nobody expected; the app goes on, but the last action may not have finished.</summary>
+    [ObservableProperty]
+    private bool hasUnexpectedError;
 
     [ObservableProperty]
     private double dailyTargetHours = WorkTargets.DailyTargetHours(WorkTargets.DefaultWeeklyTargetHours);
@@ -119,12 +124,15 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
     }
 
     [RelayCommand]
+    private void DismissUnexpectedError() => HasUnexpectedError = false;
+
+    [RelayCommand]
     private void ShowBook()
     {
         CloseDetail();
         TimeEntries.ClearFocusedIssue();
         TimeEntries.ReloadFavorites();
-        _ = TimeEntries.ReloadTodayBookedHoursAsync();
+        TimeEntries.ReloadTodayBookedHoursAsync().Forget();
         SelectedTab = MobileTab.Book;
     }
 
@@ -132,7 +140,7 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
     private void ShowToday()
     {
         CloseDetail();
-        _ = TimeEntries.ReloadTodayBookedHoursAsync();
+        TimeEntries.ReloadTodayBookedHoursAsync().Forget();
         SelectedTab = MobileTab.Today;
     }
 
@@ -141,15 +149,15 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
     {
         CloseDetail();
         SelectedTab = MobileTab.Week;
-        _ = Week.ShowCurrentWeekAsync();
-        _ = RecentWeeks.ReloadAsync();
+        Week.ShowCurrentWeekAsync().Forget();
+        RecentWeeks.ReloadAsync().Forget();
     }
 
     [RelayCommand]
     private void RefreshWeek()
     {
-        _ = Week.ReloadAsync();
-        _ = RecentWeeks.ReloadAsync();
+        Week.ReloadAsync().Forget();
+        RecentWeeks.ReloadAsync().Forget();
     }
 
     [RelayCommand]
@@ -173,7 +181,7 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
     {
         CloseDetail();
         TimeEntries.SelectTimerTicket(issueId);
-        _ = TimeEntries.ReloadTodayBookedHoursAsync();
+        TimeEntries.ReloadTodayBookedHoursAsync().Forget();
         if (TimeEntries.FilteredFavoriteRows.FirstOrDefault(row => row.Ticket.Id == issueId) is { } row) OpenRow(row);
     }
 
@@ -184,7 +192,7 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
         CancelDetailFormLoad();
         TimeEntries.SelectedRow = row;
         _detailFormCts = new CancellationTokenSource();
-        _ = row.EnsureFormLoadedAsync(_detailFormCts.Token);
+        row.EnsureFormLoadedAsync(_detailFormCts.Token).Forget();
         SelectedTab = MobileTab.Book;
         IsDetailOpen = true;
     }
@@ -200,7 +208,7 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
     public void OnResumed()
     {
         TimeEntries.OnAppResumed();
-        _ = TimeEntries.ReloadTodayBookedHoursAsync();
+        TimeEntries.ReloadTodayBookedHoursAsync().Forget();
         if (IsWeekTab) RefreshWeek();
     }
 
@@ -224,13 +232,13 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
         }
 
         ShowTickets();
-        _ = TimeEntries.ReloadTodayBookedHoursAsync();
+        TimeEntries.ReloadTodayBookedHoursAsync().Forget();
     }
 
     private void OnBookTicketRequested(object? sender, int issueId)
     {
         TimeEntries.PrepareForIssue(issueId);
-        _ = TimeEntries.ReloadTodayBookedHoursAsync();
+        TimeEntries.ReloadTodayBookedHoursAsync().Forget();
         var row = TimeEntries.FilteredFavoriteRows.FirstOrDefault(item => item.Ticket.Id == issueId);
         if (row is null)
         {
@@ -248,7 +256,7 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
         TimeEntries.ClearFocusedIssue();
         TimeEntries.ReloadFavorites();
         RecentWeeks.ResetForConnectionChange();
-        _ = TimeEntries.ReloadTodayBookedHoursAsync();
+        TimeEntries.ReloadTodayBookedHoursAsync().Forget();
         Week.Reset();
         RecentWeeks.ResetForConnectionChange();
         if (IsWeekTab) RefreshWeek();
@@ -257,7 +265,7 @@ public partial class MobileShellViewModel : ViewModelBase, IDisposable
     private void OnDemoStarted(object? sender, EventArgs e)
     {
         ShowTickets();
-        _ = Tickets.LoadTicketsCommand.ExecuteAsync(null);
+        Tickets.LoadTicketsCommand.ExecuteAsync(null).Forget();
     }
 
     private void OnWorkPreferencesChanged(object? sender, EventArgs e)

@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 
 using EasyRedmineTool.Core;
 using EasyRedmineTool.Core.Configuration;
+using EasyRedmineTool.Core.Diagnostics;
 using EasyRedmineTool.Core.Localization;
 using EasyRedmineTool.Core.Models.TimeEntries;
 using EasyRedmineTool.Core.Models.Tickets;
@@ -164,8 +165,9 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
                 // A newly visible container may have joined the previous container's canceled load.
             }
             catch (OperationCanceledException) { return; }
-            catch (Exception)
+            catch (Exception ex)
             {
+                ErrorLog.Report(ex);
                 AddWarning(TextKeys.BookingFormLoadFailed);
                 return;
             }
@@ -352,7 +354,14 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
     private void OpenInBrowser()
     {
         var settings = _appSettingsService.Load();
-        RedmineLinks.OpenIssueInBrowser(settings.BaseUrl, Ticket.Id);
+        if (RedmineLinks.OpenIssueInBrowser(settings.BaseUrl, Ticket.Id))
+        {
+            RemoveWarning(TextKeys.LinkOpenFailed);
+        }
+        else
+        {
+            AddWarning(TextKeys.LinkOpenFailed);
+        }
     }
 
     [RelayCommand]
@@ -440,14 +449,16 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
                     TimeEntryCustomFieldSupport.SaveDefaults(_appSettingsService, submittedFields);
                     await _appSettingsService.FlushAsync();
                 }
-                catch (Exception)
+                catch (Exception ex)
                 {
+                    ErrorLog.Report(ex);
                     AddWarning(TextKeys.BookingSavedDefaultsWarning);
                 }
                 if (!IsCurrentConnection) return;
                 try { await _parent.HandleEntryCreatedAsync(this, submittedDate); }
-                catch (Exception)
+                catch (Exception ex)
                 {
+                    ErrorLog.Report(ex);
                     AddWarning(TextKeys.BookingSavedOverviewWarning);
                 }
             }

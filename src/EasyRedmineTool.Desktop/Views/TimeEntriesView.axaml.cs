@@ -9,6 +9,7 @@ using System.Linq;
 using System;
 using System.Runtime.CompilerServices;
 using System.Threading;
+using EasyRedmineTool.Core.Diagnostics;
 using EasyRedmineTool.Core.ViewModels;
 
 public partial class TimeEntriesView : UserControl
@@ -51,7 +52,7 @@ public partial class TimeEntriesView : UserControl
         if (card.DataContext is not FavoriteTimeEntryRowViewModel row) return;
         var cts = new CancellationTokenSource();
         _cardLoads.Add(card, cts);
-        _ = row.EnsureFormLoadedAsync(cts.Token);
+        row.EnsureFormLoadedAsync(cts.Token).Forget();
     }
 
     private void OnRowCalendarSelectedDatesChanged(object? sender, SelectionChangedEventArgs e)
