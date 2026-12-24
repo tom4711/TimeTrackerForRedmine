@@ -1,5 +1,6 @@
 namespace EasyRedmineTool.Mobile.Tests;
 
+using EasyRedmineTool.Core.Localization;
 using EasyRedmineTool.Core.Configuration;
 using EasyRedmineTool.Core.Models;
 using EasyRedmineTool.Core.Models.Tickets;
@@ -7,54 +8,54 @@ using EasyRedmineTool.Core.Models.TimeEntries;
 using EasyRedmineTool.Core.Services.Interfaces;
 using EasyRedmineTool.Core.ViewModels;
 using EasyRedmineTool.Mobile.ViewModels;
+using EasyRedmineTool.Testing;
 
 internal sealed class FakeConnectionTest : IConnectionTestService
 {
-    public Task<ConnectionTestResult> TestConnectionAsync(ConnectionTestRequest request, CancellationToken cancellationToken = default) =>
-        Task.FromResult(new ConnectionTestResult { Success = true, Message = "Verbindung erfolgreich." });
+    public Task<ConnectionTestResult> TestConnectionAsync(RedmineConnection connection, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new ConnectionTestResult(true, LocalizedMessage.Literal("Verbindung erfolgreich.")));
 }
 
 internal sealed class FakeTickets(IReadOnlyList<IssueDto> tickets) : TicketServiceStub
 {
-    public override Task<IReadOnlyList<IssueDto>> GetMyOpenIssuesAsync(string baseUrl, string apiKey, CancellationToken cancellationToken = default) => Task.FromResult(tickets);
-    public override Task<TicketListLoadResult> GetTicketsForListAsync(string baseUrl, string apiKey, TicketLoadFilter filter, CancellationToken cancellationToken = default) =>
-        Task.FromResult(new TicketListLoadResult { Tickets = tickets, OpenTicketCount = tickets.Count });
-    public override Task<IssueDto?> GetIssueByIdAsync(string baseUrl, string apiKey, int issueId, CancellationToken cancellationToken = default) =>
+    public override Task<TicketListLoadResult> GetTicketsForListAsync(RedmineConnection connection, TicketLoadFilter filter, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new TicketListLoadResult { Tickets = tickets });
+    public override Task<IssueDto?> GetIssueByIdAsync(RedmineConnection connection, int issueId, CancellationToken cancellationToken = default) =>
         Task.FromResult(tickets.FirstOrDefault(ticket => ticket.Id == issueId));
-    public override Task<IReadOnlyList<StatusDto>> GetIssueStatusesAsync(string baseUrl, string apiKey, CancellationToken cancellationToken = default) =>
+    public override Task<IReadOnlyList<StatusDto>> GetIssueStatusesAsync(RedmineConnection connection, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<StatusDto>>([new() { Id = 1, Name = "Neu" }, new() { Id = 2, Name = "In Bearbeitung" }]);
 }
 
 internal sealed class FakeTimeEntries : TimeEntryServiceStub
 {
     public List<TimeEntryDto> Today { get; } = [];
-    public List<TimeEntryCreateRequest> Created { get; } = [];
+    public List<TimeEntryRequest> Created { get; } = [];
     public List<int?> ActivityRequests { get; } = [];
 
-    public override Task<IReadOnlyList<TimeEntryActivityDto>> GetActivitiesAsync(string baseUrl, string apiKey, int? issueId = null, int? projectId = null, CancellationToken cancellationToken = default)
+    public override Task<IReadOnlyList<TimeEntryActivityDto>> GetActivitiesAsync(RedmineConnection connection, int? issueId = null, int? projectId = null, CancellationToken cancellationToken = default)
     {
         ActivityRequests.Add(issueId);
         return Task.FromResult<IReadOnlyList<TimeEntryActivityDto>>([new() { Id = 9, Name = "Entwicklung" }, new() { Id = 10, Name = "Besprechung" }]);
     }
 
-    public override Task<TimeEntryLoadResult> GetMyTimeEntriesAsync(string baseUrl, string apiKey, DateTime from, DateTime to, CancellationToken cancellationToken = default) =>
+    public override Task<TimeEntryLoadResult> GetMyTimeEntriesAsync(RedmineConnection connection, DateTime from, DateTime to, CancellationToken cancellationToken = default) =>
         Task.FromResult(new TimeEntryLoadResult { Success = true, Entries = [.. Today] });
 
-    public override Task<TimeEntryOperationResult> CreateTimeEntryAsync(string baseUrl, string apiKey, TimeEntryCreateRequest request, CancellationToken cancellationToken = default)
+    public override Task<TimeEntryOperationResult> CreateTimeEntryAsync(RedmineConnection connection, TimeEntryRequest request, CancellationToken cancellationToken = default)
     {
         Created.Add(request);
         Today.Add(new TimeEntryDto
         {
-            Id = 1000 + Created.Count, Issue_Id = request.IssueId, Hours = request.Hours, Spent_On = request.SpentOn,
-            Activity_Id = request.ActivityId, Activity = new() { Id = request.ActivityId, Name = "Entwicklung" }, Comments = request.Comments
+            Id = 1000 + Created.Count, IssueId = request.IssueId, Hours = request.Hours, SpentOn = request.SpentOn,
+            ActivityId = request.ActivityId, Activity = new() { Id = request.ActivityId, Name = "Entwicklung" }, Comments = request.Comments
         });
         return Task.FromResult(new TimeEntryOperationResult { Success = true, Message = "Zeit gebucht." });
     }
 
-    public override Task<TimeEntryOperationResult> UpdateTimeEntryAsync(string baseUrl, string apiKey, int timeEntryId, TimeEntryUpdateRequest request, CancellationToken cancellationToken = default) =>
+    public override Task<TimeEntryOperationResult> UpdateTimeEntryAsync(RedmineConnection connection, int timeEntryId, TimeEntryRequest request, CancellationToken cancellationToken = default) =>
         Task.FromResult(new TimeEntryOperationResult { Success = true, Message = "Gespeichert." });
 
-    public override Task<TimeEntryOperationResult> DeleteTimeEntryAsync(string baseUrl, string apiKey, int timeEntryId, CancellationToken cancellationToken = default) =>
+    public override Task<TimeEntryOperationResult> DeleteTimeEntryAsync(RedmineConnection connection, int timeEntryId, CancellationToken cancellationToken = default) =>
         Task.FromResult(new TimeEntryOperationResult { Success = true, Message = "Gelöscht." });
 }
 
@@ -83,8 +84,8 @@ internal static class ShellFactory
         var timeEntries = new FakeTimeEntries();
         var shell = new MobileShellViewModel(
             new SettingsViewModel(new FakeConnectionTest(), settings, timeEntries),
-            new TicketListViewModel(new FakeTickets(tickets), settings),
-            new TimeEntriesViewModel(settings, timeEntries),
+            new TicketListViewModel(new FakeTickets(tickets), settings, new RecordingLinkOpener()),
+            new TimeEntriesViewModel(settings, timeEntries, new RecordingLinkOpener()),
             new WeekOverviewViewModel(settings, timeEntries),
             new RecentWeeksViewModel(settings, timeEntries),
             settings);

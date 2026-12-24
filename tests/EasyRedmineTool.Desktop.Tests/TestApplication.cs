@@ -16,17 +16,17 @@ public sealed class TestApplication : Application
         AssetLoader.SetDefaultAssembly(typeof(TimeEntriesView).Assembly);
         Styles.Add(new FluentTheme());
         Styles.Add(new MaterialIconStyles(null));
-        Resources.MergedDictionaries.Add(new ResourceInclude(new Uri("avares://EasyRedmineTool.Desktop/"))
+        Resources.MergedDictionaries.Add(new ResourceInclude(new Uri("avares://EasyRedmineTool.UI/"))
         {
-            Source = new Uri("avares://EasyRedmineTool.Desktop/Styles/ThemeBrushes.axaml")
+            Source = new Uri("avares://EasyRedmineTool.UI/Styles/ThemeBrushes.axaml")
         });
-        Resources.MergedDictionaries.Add(new ResourceInclude(new Uri("avares://EasyRedmineTool.Desktop/"))
+        Resources.MergedDictionaries.Add(new ResourceInclude(new Uri("avares://EasyRedmineTool.UI/"))
         {
-            Source = new Uri("avares://EasyRedmineTool.Desktop/Styles/Icons.axaml")
+            Source = new Uri("avares://EasyRedmineTool.UI/Styles/Icons.axaml")
         });
-        Styles.Add(new StyleInclude(new Uri("avares://EasyRedmineTool.Desktop/"))
+        Styles.Add(new StyleInclude(new Uri("avares://EasyRedmineTool.UI/"))
         {
-            Source = new Uri("avares://EasyRedmineTool.Desktop/Styles/AppButtons.axaml")
+            Source = new Uri("avares://EasyRedmineTool.UI/Styles/AppButtons.axaml")
         });
     }
 }

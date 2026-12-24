@@ -11,17 +11,17 @@ using EasyRedmineTool.Core.Models.TimeEntries;
 using EasyRedmineTool.Core.Models.Tickets;
 using EasyRedmineTool.Core.Services.Interfaces;
 
-using System.Collections.ObjectModel;
-using System.ComponentModel;
 using System.Globalization;
 
-public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
+public partial class FavoriteTimeEntryRowViewModel : BookingFormViewModel
 {
-    private readonly TimeEntriesViewModel _parent;
+    private readonly IBookingRowHost _page;
+    private readonly WorkTimerCoordinator _timers;
+    private readonly TimeProvider _clock;
     private readonly IAppSettingsService _appSettingsService;
     private readonly ITimeEntryService _timeEntryService;
-    private readonly string _connectionIdentity;
-    private readonly int _connectionVersion;
+    private readonly ILinkOpener _links;
+    private readonly CancellationToken _connection;
     private Task? _formLoadTask;
     private bool _formReady;
 
@@ -55,7 +55,7 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasValidationMessage));
     }
 
-    public bool IsCurrentConnection => _connectionVersion == _parent.ConnectionVersion && _connectionIdentity == _parent.CurrentConnectionIdentity();
+    public bool IsCurrentConnection => !_connection.IsCancellationRequested;
 
     /// <summary>Adds the warning for a catalog key; adding a key that is already shown has no effect.</summary>
     internal void AddWarning(string key)
@@ -96,9 +96,6 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
     private DateTime calendarDisplayDate;
 
     [ObservableProperty]
-    private TimeEntryActivityDto? selectedActivity;
-
-    [ObservableProperty]
     private string comments = string.Empty;
 
     [ObservableProperty]
@@ -121,20 +118,23 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
     private bool isFocused;
 
     public FavoriteTimeEntryRowViewModel(
-        TimeEntriesViewModel parent,
+        IBookingRowHost page,
         IssueDto ticket,
         IAppSettingsService appSettingsService,
         ITimeEntryService timeEntryService,
-        string? connectionIdentity = null)
+        ILinkOpener links,
+        WorkTimerCoordinator timers,
+        TimeProvider clock) : base(appSettingsService, timeEntryService)
     {
-        _parent = parent;
+        _page = page;
+        _timers = timers;
+        _clock = clock;
         Ticket = ticket;
         _appSettingsService = appSettingsService;
         _timeEntryService = timeEntryService;
-        SpentOn = parent.Today;
-        _connectionVersion = parent.ConnectionVersion;
-        var settings = connectionIdentity is null ? appSettingsService.Load() : null;
-        _connectionIdentity = connectionIdentity ?? ConnectionIdentity.Get(settings!.BaseUrl, settings.ApiKey);
+        _links = links;
+        SpentOn = clock.Today();
+        _connection = appSettingsService.Connection.Token;
     }
 
     public IssueDto Ticket { get; private set; }
@@ -147,9 +147,9 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
 
     public async Task EnsureFormLoadedAsync(CancellationToken cancellationToken = default)
     {
-        while (!_formReady && IsCurrentConnection && !cancellationToken.IsCancellationRequested)
+        while (!_formReady && IsCurrentConnection && !_page.IsClosed && !cancellationToken.IsCancellationRequested)
         {
-            var task = _formLoadTask ??= _parent.LoadRowFormAsync(this, cancellationToken);
+            var task = _formLoadTask ??= _page.LoadRowFormAsync(this, cancellationToken);
             try
             {
                 await task.WaitAsync(cancellationToken);
@@ -175,21 +175,15 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
         }
     }
 
-    public ObservableCollection<TimeEntryActivityDto> Activities { get; } = [];
-
-    public ObservableCollection<TimeEntryCustomFieldRowViewModel> CustomFields { get; } = [];
-
-    public bool HasCustomFields => CustomFields.Count > 0;
-
     public string SelectedDateLabel =>
         SpentOn is { } date ? UiFormats.DateWithWeekday(date) : UiText.Instance[TextKeys.BookingNoDate];
 
     /// <summary>Date pattern of the active UI language for the booking date picker's custom format.</summary>
     public string DatePickerFormat => UiLanguages.Current.DatePattern;
 
-    public bool IsSpentOnToday => SpentOn?.Date == _parent.Today;
+    public bool IsSpentOnToday => SpentOn?.Date == _clock.Today();
 
-    public bool IsSpentOnYesterday => SpentOn?.Date == _parent.Today.AddDays(-1);
+    public bool IsSpentOnYesterday => SpentOn?.Date == _clock.Today().AddDays(-1);
 
     public bool IsSpentOnOtherDate => SpentOn.HasValue && !IsSpentOnToday && !IsSpentOnYesterday;
 
@@ -245,7 +239,7 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
 
         OnPropertyChanged(nameof(SelectedDateLabel));
         SetValidation(LocalizedMessage.None);
-        _parent.BookingDateChanged(this);
+        _page.BookingDateChanged(this);
     }
 
     partial void OnHoursChanged(string value)
@@ -258,7 +252,7 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
     partial void OnCommentsChanged(string value) =>
         OnPropertyChanged(nameof(EntryDetailsHeader));
 
-    partial void OnSelectedActivityChanged(TimeEntryActivityDto? value)
+    protected override void OnActivitySelected()
     {
         SetValidation(LocalizedMessage.None);
         SetRowStatus(LocalizedMessage.None);
@@ -266,82 +260,36 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
 
     public async Task LoadActivitiesAsync(CancellationToken cancellationToken = default)
     {
-        var settings = _appSettingsService.Load();
-        if (string.IsNullOrWhiteSpace(settings.ApiKey))
-        {
-            return;
-        }
-
-        var loadedActivities = await _timeEntryService.GetActivitiesAsync(
-            settings.BaseUrl,
-            settings.ApiKey,
-            Ticket.Id,
-            Ticket.Project?.Id,
-            cancellationToken);
-
-        if (cancellationToken.IsCancellationRequested || !IsCurrentConnection)
-        {
-            return;
-        }
-
-        Activities.Clear();
-        foreach (var activity in loadedActivities.OrderBy(a => a.Name))
-        {
-            Activities.Add(activity);
-        }
-
-        if (SelectedActivity is null || Activities.All(a => a.Id != SelectedActivity.Id))
-        {
-            SelectedActivity = DefaultActivitySelector.Pick(Activities, settings.DefaultActivityName);
-        }
-
-        CustomFields.Clear();
-        var recentValues = await _timeEntryService.GetRecentCustomFieldValuesAsync(
-            settings.BaseUrl,
-            settings.ApiKey,
-            Ticket.Id,
-            Ticket.Project?.Id,
-            cancellationToken);
-
-        if (cancellationToken.IsCancellationRequested || !IsCurrentConnection)
-        {
-            return;
-        }
-
-        foreach (var row in TimeEntryCustomFieldSupport.CreateRows(recentValues, settings))
-        {
-            row.PropertyChanged += OnCustomFieldChanged;
-            CustomFields.Add(row);
-        }
-
-        OnPropertyChanged(nameof(HasCustomFields));
-        OnPropertyChanged(nameof(HasEntryDetails));
-        OnPropertyChanged(nameof(EntryDetailsHeader));
-        if (CustomFields.Any(field => field.IsRequired && string.IsNullOrWhiteSpace(field.Value)))
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _connection);
+        if (await LoadFormAsync(Ticket.Id, Ticket.Project?.Id, linked.Token) &&
+            CustomFields.Any(field => field.IsRequired && string.IsNullOrWhiteSpace(field.Value)))
         {
             AreDetailsExpanded = true;
         }
     }
 
-    private void OnCustomFieldChanged(object? sender, PropertyChangedEventArgs e)
+    /// <summary>Keeps what the user has already chosen.</summary>
+    protected override TimeEntryActivityDto? PickActivity(AppSettings current) =>
+        SelectedActivity is { } chosen && Activities.Any(activity => activity.Id == chosen.Id)
+            ? chosen
+            : base.PickActivity(current);
+
+    protected override void OnCustomFieldsChanged()
     {
-        if (e.PropertyName is nameof(TimeEntryCustomFieldRowViewModel.Value) or nameof(TimeEntryCustomFieldRowViewModel.SelectedValue))
-        {
-            OnPropertyChanged(nameof(HasEntryDetails));
-            OnPropertyChanged(nameof(EntryDetailsHeader));
-        }
+        OnPropertyChanged(nameof(HasEntryDetails));
+        OnPropertyChanged(nameof(EntryDetailsHeader));
     }
 
     [RelayCommand]
     private void SetSpentOnToday()
     {
-        SetSpentOnDate(_parent.Today);
+        SetSpentOnDate(_clock.Today());
     }
 
     [RelayCommand]
     private void SetSpentOnYesterday()
     {
-        SetSpentOnDate(_parent.Today.AddDays(-1));
+        SetSpentOnDate(_clock.Today().AddDays(-1));
     }
 
     private void SetSpentOnDate(DateTime date)
@@ -354,7 +302,7 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
     private void OpenInBrowser()
     {
         var settings = _appSettingsService.Load();
-        if (RedmineLinks.OpenIssueInBrowser(settings.BaseUrl, Ticket.Id))
+        if (_links.TryOpenIssue(settings.BaseUrl, Ticket.Id))
         {
             RemoveWarning(TextKeys.LinkOpenFailed);
         }
@@ -401,15 +349,14 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
         var settings = _appSettingsService.Load();
         if (string.IsNullOrWhiteSpace(settings.ApiKey))
         {
-            _parent.SetStatus(LocalizedMessage.FromKey(TextKeys.BookingApiKeyMissing));
+            _page.SetStatus(LocalizedMessage.FromKey(TextKeys.BookingApiKeyMissing));
             return;
         }
 
         var submittedDate = SpentOn.Value;
         var submittedComments = Comments;
         var submittedTimerTime = _takenTimerTime;
-        var submittedFields = CustomFields.Select(field => new TimeEntryCustomFieldRowViewModel(
-            field.Id, field.Name, field.IsRequired, field.HasPossibleValues, field.PossibleValues.ToList(), field.Value)).ToList();
+        var submittedFields = TimeEntryCustomFieldSupport.Capture(CustomFields);
         try
         {
             IsSubmitting = true;
@@ -418,23 +365,22 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
             SetRowStatus(LocalizedMessage.FromKey(TextKeys.BookingCreating));
 
             var result = await _timeEntryService.CreateTimeEntryAsync(
-                settings.BaseUrl,
-                settings.ApiKey,
-                new TimeEntryCreateRequest
+                settings.GetConnection(),
+                new TimeEntryRequest
                 {
                     IssueId = Ticket.Id,
                     Hours = parsedHours,
                     SpentOn = RedmineDates.FormatSpentOn(submittedDate),
                     ActivityId = SelectedActivity.Id,
                     Comments = submittedComments,
-                    CustomFields = TimeEntryCustomFieldSupport.BuildValues(submittedFields).ToList()
+                    CustomFields = TimeEntryCustomFields.ToRequest(submittedFields).ToList()
                 });
 
             if (!IsCurrentConnection) return;
             SetRowStatus(result.Success
                 ? LocalizedMessage.FromKey(TextKeys.BookingBooked, parsedHours, submittedDate)
                 : result.Localized);
-            _parent.SetStatus(result.Localized);
+            _page.SetStatus(result.Localized);
             if (!result.Success && TimeEntryCustomFieldSupport.MentionsField(result.Message, CustomFields))
             {
                 AreDetailsExpanded = true;
@@ -446,7 +392,7 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
                 ConsumeTakenTimerTime(submittedTimerTime);
                 try
                 {
-                    TimeEntryCustomFieldSupport.SaveDefaults(_appSettingsService, submittedFields);
+                    TimeEntryCustomFields.SaveDefaults(_appSettingsService, submittedFields);
                     await _appSettingsService.FlushAsync();
                 }
                 catch (Exception ex)
@@ -455,7 +401,7 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
                     AddWarning(TextKeys.BookingSavedDefaultsWarning);
                 }
                 if (!IsCurrentConnection) return;
-                try { await _parent.HandleEntryCreatedAsync(this, submittedDate); }
+                try { await _page.HandleEntryCreatedAsync(this, submittedDate); }
                 catch (Exception ex)
                 {
                     ErrorLog.Report(ex);
@@ -464,14 +410,14 @@ public partial class FavoriteTimeEntryRowViewModel : ViewModelBase
             }
             else if (result.Outcome == TimeEntryOutcome.Unknown)
             {
-                await _parent.RefreshAfterUnknownOutcomeAsync();
+                await _page.RefreshAfterUnknownOutcomeAsync();
             }
         }
         catch (Exception ex)
         {
             if (!IsCurrentConnection) return;
             SetRowStatus(LocalizedMessage.FromException(ex));
-            _parent.SetStatus(LocalizedMessage.FromKey(TextKeys.BookingTicketError, Ticket.Id, ex));
+            _page.SetStatus(LocalizedMessage.FromKey(TextKeys.BookingTicketError, Ticket.Id, ex));
         }
         finally
         {

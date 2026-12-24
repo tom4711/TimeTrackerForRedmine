@@ -1,14 +1,12 @@
 namespace EasyRedmineTool.Core.Services;
 
 using EasyRedmineTool.Core.Api;
+using EasyRedmineTool.Core.Configuration;
 using EasyRedmineTool.Core.Localization;
 using EasyRedmineTool.Core.Models.TimeEntries;
 using EasyRedmineTool.Core.Services.Interfaces;
 
 using Microsoft.Extensions.Logging;
-
-using System.Net;
-using System.Text.Json;
 
 public class TimeEntryService(
     IEasyRedmineApiClient apiClient,
@@ -21,38 +19,39 @@ public class TimeEntryService(
     private readonly TimeEntryFormDataCache _formDataCache = new();
 
     public Task<IReadOnlyList<TimeEntryCustomFieldValueDto>> GetRecentCustomFieldValuesAsync(
-        string baseUrl,
-        string apiKey,
+        RedmineConnection connection,
         int? issueId = null,
         int? projectId = null,
         CancellationToken cancellationToken = default) =>
-        _apiClient.GetRecentTimeEntryCustomFieldValuesAsync(baseUrl, apiKey, issueId, projectId, cancellationToken);
+        _apiClient.GetRecentTimeEntryCustomFieldValuesAsync(connection, issueId, projectId, cancellationToken);
 
     public async Task<IReadOnlyList<TimeEntryActivityDto>> GetActivitiesAsync(
-        string baseUrl,
-        string apiKey,
+        RedmineConnection connection,
         int? issueId = null,
         int? projectId = null,
         CancellationToken cancellationToken = default)
     {
-        var cacheKey = TimeEntryFormDataCache.BuildActivitiesKey(baseUrl, apiKey, issueId, projectId);
+        var cacheKey = TimeEntryFormDataCache.BuildActivitiesKey(connection, issueId, projectId);
         return await _formDataCache.GetOrLoadActivitiesAsync(
             cacheKey,
-            token => _apiClient.GetTimeEntryActivitiesAsync(baseUrl, apiKey, issueId, projectId, token),
+            token => _apiClient.GetTimeEntryActivitiesAsync(connection, issueId, projectId, token),
             cancellationToken);
     }
 
     public async Task<TimeEntryLoadResult> GetMyTimeEntriesAsync(
-        string baseUrl,
-        string apiKey,
+        RedmineConnection connection,
         DateTime from,
         DateTime to,
         CancellationToken cancellationToken = default)
     {
         try
         {
-            var entries = await _apiClient.GetAllMyTimeEntriesAsync(baseUrl, apiKey, from, to, cancellationToken);
+            var entries = await _apiClient.GetAllMyTimeEntriesAsync(connection, from, to, cancellationToken);
             return new TimeEntryLoadResult { Success = true, Entries = entries };
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -66,114 +65,75 @@ public class TimeEntryService(
     }
 
     public Task<TimeEntryOperationResult> CreateTimeEntryAsync(
-        string baseUrl,
-        string apiKey,
-        TimeEntryCreateRequest request,
+        RedmineConnection connection,
+        TimeEntryRequest request,
         CancellationToken cancellationToken = default) =>
         ExecuteTimeEntryMutationAsync(
-            () => _apiClient.CreateTimeEntryAsync(baseUrl, apiKey, request, cancellationToken),
+            () => _apiClient.CreateTimeEntryAsync(connection, request, cancellationToken),
             request.IssueId,
             TextKeys.TimeEntriesCreated,
-            TextKeys.TimeEntriesCreateFailed,
-            // A login or proxy page also answers 200; only 201 says that the entry exists.
-            isConfirmed: response => response.StatusCode == HttpStatusCode.Created);
+            TextKeys.TimeEntriesCreateFailed);
 
     public Task<TimeEntryOperationResult> UpdateTimeEntryAsync(
-        string baseUrl,
-        string apiKey,
+        RedmineConnection connection,
         int timeEntryId,
-        TimeEntryUpdateRequest request,
+        TimeEntryRequest request,
         CancellationToken cancellationToken = default) =>
         ExecuteTimeEntryMutationAsync(
-            () => _apiClient.UpdateTimeEntryAsync(baseUrl, apiKey, timeEntryId, request, cancellationToken),
+            () => _apiClient.UpdateTimeEntryAsync(connection, timeEntryId, request, cancellationToken),
             request.IssueId,
             TextKeys.TimeEntriesUpdated,
             TextKeys.TimeEntriesUpdateFailed);
 
     public Task<TimeEntryOperationResult> DeleteTimeEntryAsync(
-        string baseUrl,
-        string apiKey,
+        RedmineConnection connection,
         int timeEntryId,
         CancellationToken cancellationToken = default) =>
         ExecuteTimeEntryMutationAsync(
-            () => _apiClient.DeleteTimeEntryAsync(baseUrl, apiKey, timeEntryId, cancellationToken),
+            () => _apiClient.DeleteTimeEntryAsync(connection, timeEntryId, cancellationToken),
             issueId: null,
             successKey: TextKeys.TimeEntriesDeleted,
             failureKey: TextKeys.TimeEntriesDeleteFailed);
 
     private async Task<TimeEntryOperationResult> ExecuteTimeEntryMutationAsync(
-        Func<Task<HttpResponseMessage>> sendRequest,
+        Func<Task> sendRequest,
         int? issueId,
         string successKey,
-        string failureKey,
-        Func<HttpResponseMessage, bool>? isConfirmed = null)
+        string failureKey)
     {
         try
         {
-            using var response = await sendRequest();
+            await sendRequest();
+            _ticketService.InvalidateTimeEntryCache();
 
-            if (isConfirmed?.Invoke(response) ?? response.IsSuccessStatusCode)
-            {
-                _ticketService.InvalidateTimeEntryCache();
-
-                return new TimeEntryOperationResult
-                {
-                    Success = true,
-                    Localized = LocalizedMessage.FromKey(successKey)
-                };
-            }
-
-            if (response.IsSuccessStatusCode || response.StatusCode is HttpStatusCode.BadGateway or HttpStatusCode.GatewayTimeout)
-            {
-                _logger.LogWarning("Time entry change was not confirmed: {StatusCode} {ReasonPhrase}", (int)response.StatusCode, response.ReasonPhrase);
-                return UnknownOutcome($"{(int)response.StatusCode} {response.ReasonPhrase}".Trim());
-            }
-
-            var error = await response.Content.ReadAsStringAsync();
-            if (issueId.HasValue)
-            {
-                _logger.LogWarning(
-                    "Time entry for issue {IssueId} failed: {StatusCode} {ReasonPhrase}",
-                    issueId.Value,
-                    (int)response.StatusCode,
-                    response.ReasonPhrase);
-            }
-            else
-            {
-                _logger.LogWarning(
-                    "Time entry change failed: {StatusCode} {ReasonPhrase}",
-                    (int)response.StatusCode,
-                    response.ReasonPhrase);
-            }
-
-            object detail = (object?)DemoValidationDetail.TryCreate(error)
-                ?? $"{(int)response.StatusCode} {response.ReasonPhrase} {error}".Trim();
             return new TimeEntryOperationResult
             {
-                Success = false,
-                Localized = LocalizedMessage.FromKey(failureKey, detail)
+                Success = true,
+                Localized = LocalizedMessage.FromKey(successKey)
             };
+        }
+        catch (OperationCanceledException ex)
+        {
+            // The request may already have been on its way.
+            return UnknownOutcome(ex);
+        }
+        catch (RedmineApiException ex)
+        {
+            _logger.LogWarning(ex, "Time entry change for issue {IssueId} was not confirmed: {StatusCode}", issueId, ex.StatusCode);
+            return ex.MayHaveBeenProcessed ? UnknownOutcome(ex.Reason) : Rejected(failureKey, ex.Reason);
         }
         catch (Exception ex)
         {
-            if (issueId.HasValue)
-            {
-                _logger.LogError(ex, "Time entry for issue {IssueId} could not be processed.", issueId.Value);
-            }
-            else
-            {
-                _logger.LogError(ex, "Time entry could not be processed.");
-            }
-
-            return MayHaveReachedServer(ex)
-                ? UnknownOutcome(ex)
-                : new TimeEntryOperationResult
-                {
-                    Success = false,
-                    Localized = LocalizedMessage.FromKey(TextKeys.ConnectionError, ex)
-                };
+            _logger.LogError(ex, "Time entry change for issue {IssueId} could not be processed.", issueId);
+            return Rejected(TextKeys.ConnectionError, ex);
         }
     }
+
+    private static TimeEntryOperationResult Rejected(string key, object detail) => new()
+    {
+        Outcome = TimeEntryOutcome.Rejected,
+        Localized = LocalizedMessage.FromKey(key, detail)
+    };
 
     private TimeEntryOperationResult UnknownOutcome(object detail)
     {
@@ -184,80 +144,5 @@ public class TimeEntryService(
             Outcome = TimeEntryOutcome.Unknown,
             Localized = LocalizedMessage.FromKey(TextKeys.TimeEntriesOutcomeUnknown, detail)
         };
-    }
-
-    /// <summary>A timeout or a lost connection says nothing about whether the server already saved the change.</summary>
-    private static bool MayHaveReachedServer(Exception exception) => exception switch
-    {
-        OperationCanceledException or RedmineTimeoutException or IOException => true,
-        HttpRequestException request => request.HttpRequestError is not (
-            HttpRequestError.NameResolutionError
-            or HttpRequestError.ConnectionError
-            or HttpRequestError.SecureConnectionError
-            or HttpRequestError.ProxyTunnelError),
-        _ => false
-    };
-
-    /// <summary>
-    /// Demo validation keys from a 422 body. <see cref="ToString"/> looks the sentences up when the failure line is rendered.
-    /// </summary>
-    private sealed class DemoValidationDetail
-    {
-        private readonly string[] _keys;
-
-        private DemoValidationDetail(string[] keys) => _keys = keys;
-
-        public static DemoValidationDetail? TryCreate(string body)
-        {
-            try
-            {
-                using var document = JsonDocument.Parse(body);
-                if (!document.RootElement.TryGetProperty("errors", out var errors)
-                    || errors.ValueKind != JsonValueKind.Array
-                    || errors.GetArrayLength() == 0)
-                {
-                    return null;
-                }
-
-                var keys = new string[errors.GetArrayLength()];
-                var index = 0;
-                foreach (var item in errors.EnumerateArray())
-                {
-                    if (item.ValueKind != JsonValueKind.String)
-                    {
-                        return null;
-                    }
-
-                    if (item.GetString() is not string key || !IsDemoValidationKey(key))
-                    {
-                        return null;
-                    }
-
-                    keys[index++] = key;
-                }
-
-                return new DemoValidationDetail(keys);
-            }
-            catch (JsonException)
-            {
-                return null;
-            }
-        }
-
-        public override string ToString()
-        {
-            var sentences = new string[_keys.Length];
-            for (var i = 0; i < _keys.Length; i++)
-            {
-                sentences[i] = UiText.Instance[_keys[i]];
-            }
-
-            return string.Join(", ", sentences);
-        }
-
-        private static bool IsDemoValidationKey(string key) => key is TextKeys.DemoValidationTicket
-            or TextKeys.DemoValidationHours
-            or TextKeys.DemoValidationDate
-            or TextKeys.DemoValidationActivity;
     }
 }

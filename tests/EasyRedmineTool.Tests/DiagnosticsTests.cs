@@ -4,8 +4,10 @@ using EasyRedmineTool.Core;
 using EasyRedmineTool.Core.Configuration;
 using EasyRedmineTool.Core.Diagnostics;
 using EasyRedmineTool.Core.Localization;
+using EasyRedmineTool.Core.Services;
 using EasyRedmineTool.Core.Models.Tickets;
 using EasyRedmineTool.Core.ViewModels;
+using EasyRedmineTool.Testing;
 
 using Microsoft.Extensions.Logging;
 
@@ -13,12 +15,10 @@ public sealed class DiagnosticsTests : IDisposable
 {
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "ert-log-" + Guid.NewGuid().ToString("N"));
     private readonly ILogger _previousLogger = ErrorLog.Logger;
-    private readonly Action<string> _previousOpener = RedmineLinks.UrlOpener;
 
     public void Dispose()
     {
         ErrorLog.Logger = _previousLogger;
-        RedmineLinks.UrlOpener = _previousOpener;
         if (Directory.Exists(_directory)) Directory.Delete(_directory, recursive: true);
     }
 
@@ -100,23 +100,27 @@ public sealed class DiagnosticsTests : IDisposable
     [Fact]
     public void A_missing_browser_shows_a_message_instead_of_crashing()
     {
-        RedmineLinks.UrlOpener = _ => throw new System.ComponentModel.Win32Exception();
+        var browser = false;
+        var links = new LinkOpener(_ =>
+        {
+            if (!browser) throw new System.ComponentModel.Win32Exception();
+        });
         var settings = BookingLifecycleTests.CreateSettings();
-        settings.Value.LastLoadedTicketIds = [42];
+        settings.Value = settings.Value with { LastLoadedTicketIds = [42] };
 
-        using var times = new TimeEntriesViewModel(settings, new BookingLifecycleTests.ControlledTimeService());
+        using var times = new TimeEntriesViewModel(settings, new BookingLifecycleTests.ControlledTimeService(), links);
         times.ReloadFavorites();
         times.SelectedRow!.OpenInBrowserCommand.Execute(null);
         Assert.Contains(UiText.Instance[TextKeys.LinkOpenFailed], times.SelectedRow.WarningMessage, StringComparison.Ordinal);
 
-        var tickets = new TicketListViewModel(new TimeEntryServiceTests.RecordingTicketService(), settings);
+        var tickets = new TicketListViewModel(new TimeEntryServiceTests.RecordingTicketService(), settings, links);
         tickets.OpenTicketInBrowserCommand.Execute(tickets.Tickets[0]);
         Assert.Equal(UiText.Instance[TextKeys.LinkOpenFailed], tickets.StatusMessage);
 
-        var about = new AboutViewModel();
+        var about = new AboutViewModel(links, []);
         about.OpenGitHubCommand.Execute(null);
         Assert.True(about.OpenFailed);
-        RedmineLinks.UrlOpener = _ => { };
+        browser = true;
         about.OpenGitHubCommand.Execute(null);
         Assert.False(about.OpenFailed);
     }
@@ -124,14 +128,13 @@ public sealed class DiagnosticsTests : IDisposable
     [Fact]
     public void About_opens_the_log_folder_even_before_the_first_entry()
     {
-        var opened = new List<string>();
-        RedmineLinks.UrlOpener = opened.Add;
-        var about = new AboutViewModel { LogDirectory = _directory };
+        var links = new RecordingLinkOpener();
+        var about = new AboutViewModel(links, []) { LogDirectory = _directory };
 
         about.OpenLogFolderCommand.Execute(null);
 
         Assert.True(Directory.Exists(_directory));
-        Assert.Equal([_directory], opened);
+        Assert.Equal([_directory], links.Opened);
         Assert.False(about.OpenFailed);
     }
 

@@ -61,8 +61,8 @@ public class WeeklySummaryViewModelTests
         [
             new TimeEntryDto
             {
-                Issue_Id = 1,
-                Spent_On = RedmineDates.FormatSpentOn(DateTime.Today),
+                IssueId = 1,
+                SpentOn = RedmineDates.FormatSpentOn(DateTime.Today),
                 Hours = 99
             }
         ];
@@ -70,8 +70,8 @@ public class WeeklySummaryViewModelTests
         [
             new TimeEntryDto
             {
-                Issue_Id = 2,
-                Spent_On = RedmineDates.FormatSpentOn(DateTime.Today),
+                IssueId = 2,
+                SpentOn = RedmineDates.FormatSpentOn(DateTime.Today),
                 Hours = 2
             }
         ];
@@ -101,8 +101,8 @@ public class WeeklySummaryViewModelTests
         [
             new TimeEntryDto
             {
-                Issue_Id = 1,
-                Spent_On = RedmineDates.FormatSpentOn(DateTime.Today),
+                IssueId = 1,
+                SpentOn = RedmineDates.FormatSpentOn(DateTime.Today),
                 Hours = 4
             }
         ];
@@ -150,8 +150,8 @@ public class WeeklySummaryViewModelTests
         });
         context.TimeEntryService.NextEntries =
         [
-            new TimeEntryDto { Issue_Id = 1, Spent_On = RedmineDates.FormatSpentOn(DateTime.Today), Hours = 3 },
-            new TimeEntryDto { Issue_Id = 2, Spent_On = RedmineDates.FormatSpentOn(DateTime.Today), Hours = 1 }
+            new TimeEntryDto { IssueId = 1, SpentOn = RedmineDates.FormatSpentOn(DateTime.Today), Hours = 3 },
+            new TimeEntryDto { IssueId = 2, SpentOn = RedmineDates.FormatSpentOn(DateTime.Today), Hours = 1 }
         ];
 
         var viewModel = new WeeklySummaryViewModel(context.SettingsService, context.TimeEntryService);
@@ -189,8 +189,8 @@ public class WeeklySummaryViewModelTests
             });
             context.TimeEntryService.NextEntries =
             [
-                new TimeEntryDto { Issue_Id = 1, Spent_On = RedmineDates.FormatSpentOn(DateTime.Today), Hours = 3.5 },
-                new TimeEntryDto { Issue_Id = 2, Spent_On = RedmineDates.FormatSpentOn(DateTime.Today), Hours = 1 }
+                new TimeEntryDto { IssueId = 1, SpentOn = RedmineDates.FormatSpentOn(DateTime.Today), Hours = 3.5 },
+                new TimeEntryDto { IssueId = 2, SpentOn = RedmineDates.FormatSpentOn(DateTime.Today), Hours = 1 }
             ];
             var viewModel = new WeeklySummaryViewModel(context.SettingsService, context.TimeEntryService);
             var quarterLabel = viewModel.CurrentQuarterLabel;
@@ -239,8 +239,6 @@ public class WeeklySummaryViewModelTests
             Assert.Equal($"Tickets in KW {week}", viewModel.DetailTitle);
             Assert.Equal("Anteil an 4,5 h", viewModel.DetailCaption);
             Assert.Equal("3,5 h", ticket.HoursDisplay);
-            Assert.Equal($"KW {week} / {year}", viewModel.WeeklyHours.Single().Label);
-            Assert.Equal("3,5 h", viewModel.WeeklyHours.Single().Tickets[0].HoursDisplay);
 
             UiLanguages.Use("en");
 
@@ -258,8 +256,6 @@ public class WeeklySummaryViewModelTests
             Assert.Equal($"Tickets in W {week}", viewModel.DetailTitle);
             Assert.Equal("Share of 4.5 h", viewModel.DetailCaption);
             Assert.Equal("3.5 h", ticket.HoursDisplay);
-            Assert.Equal($"W {week} / {year}", viewModel.WeeklyHours.Single().Label);
-            Assert.Equal("3.5 h", viewModel.WeeklyHours.Single().Tickets[0].HoursDisplay);
             Assert.Equal($"{quarterStart.ToString("d MMM", english)} – {quarterEnd.ToString("d MMM yyyy", english)}", viewModel.QuarterRangeLabel);
 
             viewModel.SelectChartWeekCommand.Execute(null);
@@ -345,8 +341,7 @@ public class WeeklySummaryViewModelTests
         public IReadOnlyList<TimeEntryDto> LatestEntries { get; set; } = [];
 
         public override async Task<TimeEntryLoadResult> GetMyTimeEntriesAsync(
-            string baseUrl,
-            string apiKey,
+            RedmineConnection connection,
             DateTime from,
             DateTime to,
             CancellationToken cancellationToken = default)

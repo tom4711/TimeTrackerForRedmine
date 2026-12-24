@@ -11,10 +11,6 @@
   <ItemGroup>
     <AvaloniaResource Include="Assets\**" />
     <AvaloniaResource Include="Styles\**" />
-    <!-- Share the desktop design tokens and control styles instead of copying them. -->
-    <AvaloniaResource Include="..\EasyRedmineTool.Desktop\Styles\ThemeBrushes.axaml" Link="Styles\Shared\ThemeBrushes.axaml" />
-    <AvaloniaResource Include="..\EasyRedmineTool.Desktop\Styles\AppButtons.axaml" Link="Styles\Shared\AppButtons.axaml" />
-    <AvaloniaResource Include="..\EasyRedmineTool.Desktop\Styles\Icons.axaml" Link="Styles\Shared\Icons.axaml" />
   </ItemGroup>
 
   <ItemGroup>
@@ -29,6 +25,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\EasyRedmineTool.Core\EasyRedmineTool.Core.csproj" />
+    <ProjectReference Include="..\EasyRedmineTool.UI\EasyRedmineTool.UI.csproj" />
   </ItemGroup>
 
   <ItemGroup>

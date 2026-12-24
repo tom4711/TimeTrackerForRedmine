@@ -27,7 +27,7 @@ public sealed class UiFormatsTests
             Assert.Equal("Mittwoch, 02.12.2026", UiFormats.DateWithWeekday(day));
             Assert.Equal("Mi, 02.12.", UiFormats.ShortWeekday(day));
             Assert.Equal("7,5 h", UiFormats.Hours(7.5));
-            Assert.Equal("6,5 h", WorkTargets.FormatHours(6.5));
+            Assert.Equal("6,5 h", UiFormats.Hours(6.5));
 
             UiLanguages.Use("en");
             Assert.Equal("2 Dec 2026", UiFormats.Date(day));

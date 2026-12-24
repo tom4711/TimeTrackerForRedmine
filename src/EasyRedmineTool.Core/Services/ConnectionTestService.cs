@@ -13,43 +13,44 @@ public class ConnectionTestService(IEasyRedmineApiClient apiClient, ILogger<Conn
     private readonly IEasyRedmineApiClient _apiClient = apiClient;
     private readonly ILogger<ConnectionTestService> _logger = logger;
 
-    public async Task<ConnectionTestResult> TestConnectionAsync(ConnectionTestRequest request, CancellationToken cancellationToken = default)
+    public async Task<ConnectionTestResult> TestConnectionAsync(RedmineConnection connection, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(request.BaseUrl))
+        if (string.IsNullOrWhiteSpace(connection.BaseUrl))
         {
             return Result(false, TextKeys.ConnectionBaseUrlMissing);
         }
 
-        if (!ServerAddress.TryNormalize(request.BaseUrl, out _))
+        if (!connection.IsDemo && connection.Address is null)
         {
             return Result(false, TextKeys.ConnectionAddressInvalid);
         }
 
-        if (string.IsNullOrWhiteSpace(request.ApiKey))
+        if (string.IsNullOrWhiteSpace(connection.ApiKey))
         {
             return Result(false, TextKeys.ConnectionApiKeyMissing);
         }
 
         try
         {
-            using var response = await _apiClient.GetCurrentUserAsync(request.BaseUrl, request.ApiKey, cancellationToken);
-
-            return !response.IsSuccessStatusCode
-                ? Result(false, TextKeys.ConnectionFailed, (int)response.StatusCode, response.ReasonPhrase ?? string.Empty)
-                : Result(true, TextKeys.ConnectionSuccess);
+            await _apiClient.GetCurrentUserIdAsync(connection, cancellationToken);
+            return Result(true, TextKeys.ConnectionSuccess);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (RedmineApiException ex) when (ex.StatusCode is >= 400)
+        {
+            _logger.LogWarning(ex, "Connection test failed.");
+            return Result(false, TextKeys.ConnectionFailed, ex.StatusCode, ex.StatusText);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Connection test failed.");
-            return Result(false, TextKeys.ConnectionError, ex.Message);
+            return Result(false, TextKeys.ConnectionError, ex);
         }
     }
 
-    private static ConnectionTestResult Result(bool success, string key, params object[] args) => new()
-    {
-        Success = success,
-        Message = UiText.Instance.Get(key, args),
-        MessageKey = key,
-        MessageArgs = args
-    };
+    private static ConnectionTestResult Result(bool success, string key, params object[] args) =>
+        new(success, LocalizedMessage.FromKey(key, args));
 }

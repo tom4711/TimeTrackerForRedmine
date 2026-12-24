@@ -7,10 +7,10 @@ using EasyRedmineTool.Core.ViewModels;
 
 public class WeekOverviewViewModelTests
 {
-    private static readonly DateTime Monday = BookingWeek.MondayOf(DateTime.Today);
+    private static readonly DateTime Monday = WorkCalendar.MondayOf(DateTime.Today);
 
     private static TimeEntryDto Entry(int issue, double hours, DateTime date) =>
-        new() { Issue_Id = issue, Hours = hours, Spent_On = RedmineDates.FormatSpentOn(date) };
+        new() { IssueId = issue, Hours = hours, SpentOn = RedmineDates.FormatSpentOn(date) };
 
     private static (WeekOverviewViewModel, MemorySettings, BookingLifecycleTests.ControlledTimeService) Create()
     {
@@ -92,15 +92,14 @@ public class WeekOverviewViewModelTests
     }
 
     [Fact]
-    public async Task Reset_drops_the_entries_of_the_previous_connection()
+    public async Task Another_connection_drops_the_entries_of_the_previous_one()
     {
         var (vm, settings, service) = Create();
         using var _vm = vm;
         service.Entries = [Entry(42, 3, Monday)];
         await vm.ReloadAsync();
 
-        settings.Value.ApiKey = string.Empty;
-        vm.Reset();
+        settings.Value = settings.Value with { ApiKey = string.Empty };
 
         Assert.False(vm.IsLoaded);
         Assert.Empty(vm.Tickets);

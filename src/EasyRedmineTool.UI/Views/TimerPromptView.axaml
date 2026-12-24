@@ -1,0 +1,34 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EasyRedmineTool.Core.ViewModels"
+             xmlns:ui="using:EasyRedmineTool.UI"
+             xmlns:loc="using:EasyRedmineTool.Core.Localization"
+             x:Class="EasyRedmineTool.UI.Views.TimerPromptView"
+             x:DataType="vm:WorkTimerCoordinator">
+  <!-- Covers the app until the question about the running timer is answered. -->
+  <Border Background="#99000000" Padding="24" IsVisible="{Binding IsTimerPromptVisible}">
+    <Border Classes="card" Padding="20" MaxWidth="420" VerticalAlignment="Center">
+      <Border.Background>
+        <DynamicResource ResourceKey="AppPageBackgroundBrush" />
+      </Border.Background>
+      <StackPanel Spacing="16">
+        <StackPanel Spacing="4">
+          <TextBlock FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" Text="{ui:Text {x:Static loc:TextKeys.TimerPromptTitle}}" />
+          <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding PromptTicket}" />
+          <TextBlock FontSize="30" FontWeight="Bold" Text="{Binding PromptElapsedText}" />
+        </StackPanel>
+        <StackPanel Spacing="8" IsVisible="{Binding IsTimerReminderVisible}">
+          <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding KeepTimerRunningCommand}" Content="{ui:Text {x:Static loc:TextKeys.TimerPromptKeep}}" />
+          <Button Classes="secondary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" IsVisible="{Binding CanStopAtClose}" Command="{Binding PauseReminderTimerAtCloseCommand}" Content="{Binding StopAtCloseLabel}" />
+          <Button Classes="secondary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding PauseReminderTimerCommand}" Content="{ui:Text {x:Static loc:TextKeys.TimerPromptPause}}" />
+          <Button Classes="destructive" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding DiscardReminderTimerCommand}" Content="{ui:Text {x:Static loc:TextKeys.TimerDiscard}}" />
+        </StackPanel>
+          <StackPanel Spacing="8" IsVisible="{Binding IsQuitQuestionVisible}">
+            <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding PauseAndQuitCommand}" Content="{ui:Text {x:Static loc:TextKeys.TimerQuitPause}}" />
+            <Button Classes="secondary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding KeepAndQuitCommand}" Content="{ui:Text {x:Static loc:TextKeys.TimerQuitKeep}}" />
+            <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding CancelQuitCommand}" Content="{ui:Text {x:Static loc:TextKeys.BookingCancel}}" />
+          </StackPanel>
+      </StackPanel>
+    </Border>
+  </Border>
+</UserControl>

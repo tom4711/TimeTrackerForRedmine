@@ -2,73 +2,67 @@ namespace EasyRedmineTool.Core.Api;
 
 using EasyRedmineTool.Core.Localization;
 
-public sealed class RedmineApiException : Exception
+/// <summary>
+/// The only error the API client reports. A cancellation by the caller stays an
+/// <see cref="OperationCanceledException"/>, because it only means that a newer request took over.
+/// </summary>
+public sealed class RedmineApiException(string endpoint, Exception? innerException = null) : Exception(endpoint, innerException)
 {
-    private readonly string? _reasonPhrase;
-    private readonly string? _reasonKey;
-    private readonly string? _responseBody;
-    private readonly string? _detailKey;
-    private readonly object[] _detailArgs;
+    public string Endpoint { get; } = endpoint;
 
-    public RedmineApiException(string endpoint, int statusCode, string? reasonPhrase, string? responseBody = null)
-        : this(endpoint, statusCode, reasonPhrase, reasonKey: null, responseBody, detailKey: null, detailArgs: null)
+    /// <summary>Null when no answer arrived.</summary>
+    public int? StatusCode { get; init; }
+
+    public LocalizedMessage StatusText { get; init; }
+
+    /// <summary>What Redmine objected to, in its own words.</summary>
+    public IReadOnlyList<LocalizedMessage> Errors { get; init; } = [];
+
+    /// <summary>The app's own explanation, such as where a redirect leads.</summary>
+    public LocalizedMessage Detail { get; init; }
+
+    /// <summary>True when the server may have carried out the request although it was not confirmed.</summary>
+    public bool MayHaveBeenProcessed { get; init; }
+
+    /// <summary>The shortest text that tells the user what went wrong.</summary>
+    public LocalizedMessage Reason => this switch
     {
-    }
-
-    internal RedmineApiException(
-        string endpoint,
-        int statusCode,
-        string? reasonPhrase,
-        string? reasonKey,
-        string? responseBody,
-        string? detailKey,
-        object[]? detailArgs)
-        : base(endpoint)
-    {
-        Endpoint = endpoint;
-        StatusCode = statusCode;
-        _reasonPhrase = reasonPhrase;
-        _reasonKey = reasonKey;
-        _responseBody = responseBody;
-        _detailKey = detailKey;
-        _detailArgs = detailArgs ?? [];
-    }
-
-    public string Endpoint { get; }
-
-    public int StatusCode { get; }
+        { Errors.Count: > 0 } => LocalizedMessage.Join(Errors),
+        { Detail.IsEmpty: false } => Detail,
+        _ => LocalizedMessage.Literal($"{StatusCode} {StatusText}".Trim())
+    };
 
     public override string Message
     {
         get
         {
-            var reason = _reasonKey is not null ? UiText.Instance[_reasonKey] : _reasonPhrase;
-            var body = _detailKey is not null ? UiText.Instance.Get(_detailKey, _detailArgs) : _responseBody;
-            return FormatMessage(Endpoint, StatusCode, reason, body);
+            if (StatusCode is null)
+            {
+                return Reason.Render();
+            }
+
+            var status = $"{StatusCode} {StatusText}".Trim();
+            var summary = LocalizedMessage.FromKey(TextKeys.ApiRequestFailed, status, Endpoint).Render();
+            return Errors.Count == 0 && Detail.IsEmpty ? summary : $"{summary} — {Reason}";
         }
     }
 
-    private static string FormatMessage(string endpoint, int statusCode, string? reasonPhrase, string? responseBody)
+    internal static RedmineApiException Timeout(string endpoint, Exception innerException) => new(endpoint, innerException)
     {
-        var summary = $"{UiText.Instance[TextKeys.ApiRequestFailed]} ({statusCode}";
-        if (!string.IsNullOrWhiteSpace(reasonPhrase))
+        Detail = LocalizedMessage.FromKey(TextKeys.ApiTimeout),
+        MayHaveBeenProcessed = true
+    };
+
+    /// <summary>A lost connection says nothing about whether the server already saved a change.</summary>
+    internal static RedmineApiException Unreachable(string endpoint, Exception innerException) => new(endpoint, innerException)
+    {
+        Detail = LocalizedMessage.FromException(innerException),
+        MayHaveBeenProcessed = innerException is not HttpRequestException
         {
-            summary += $" {reasonPhrase.Trim()}";
+            HttpRequestError: HttpRequestError.NameResolutionError
+                or HttpRequestError.ConnectionError
+                or HttpRequestError.SecureConnectionError
+                or HttpRequestError.ProxyTunnelError
         }
-
-        summary += $"): {endpoint}";
-
-        if (string.IsNullOrWhiteSpace(responseBody))
-        {
-            return summary;
-        }
-
-        var snippet = responseBody.Trim();
-        if (snippet.Length > 200)
-        {
-            snippet = snippet[..200] + "…";
-        }
-
-        return $"{summary} — {snippet}";
-    }
+    };
 }

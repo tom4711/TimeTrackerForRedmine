@@ -1,7 +1,6 @@
 namespace EasyRedmineTool.Tests;
 
 using EasyRedmineTool.Core;
-using EasyRedmineTool.Core.Models.SeriesBooking;
 using EasyRedmineTool.Core.Models.TimeEntries;
 
 public class SeriesBookingPlannerTests
@@ -12,10 +11,10 @@ public class SeriesBookingPlannerTests
         var from = new DateTime(2025, 6, 9);
         var to = new DateTime(2025, 6, 15);
 
-        var dates = SeriesBookingPlanner.GenerateDates(from, to, SeriesBookingDayMode.WeekdaysOnly);
+        var dates = SeriesBookingPlanner.GenerateDates(from, to, SeriesBookingWeekdays.Weekdays);
 
         Assert.Equal(5, dates.Count);
-        Assert.All(dates, date => Assert.False(SeriesBookingPlanner.IsWeekend(date)));
+        Assert.All(dates, date => Assert.False(date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday));
         Assert.Equal(new DateTime(2025, 6, 9), dates[0]);
         Assert.Equal(new DateTime(2025, 6, 13), dates[^1]);
     }
@@ -26,7 +25,7 @@ public class SeriesBookingPlannerTests
         var from = new DateTime(2025, 6, 9);
         var to = new DateTime(2025, 6, 15);
 
-        var dates = SeriesBookingPlanner.GenerateDates(from, to, SeriesBookingDayMode.AllDays);
+        var dates = SeriesBookingPlanner.GenerateDates(from, to, SeriesBookingWeekdays.All);
 
         Assert.Equal(7, dates.Count);
     }
@@ -54,7 +53,7 @@ public class SeriesBookingPlannerTests
         var dates = SeriesBookingPlanner.GenerateDates(
             new DateTime(2025, 6, 15),
             new DateTime(2025, 6, 9),
-            SeriesBookingDayMode.WeekdaysOnly);
+            SeriesBookingWeekdays.Weekdays);
 
         Assert.Empty(dates);
     }
@@ -64,10 +63,10 @@ public class SeriesBookingPlannerTests
     {
         var entries = new List<TimeEntryDto>
         {
-            new() { Issue_Id = 42, Spent_On = "2025-06-10" },
-            new() { Issue_Id = 99, Spent_On = "2025-06-10" },
-            new() { Issue_Id = 42, Spent_On = "2025-06-12" },
-            new() { Issue_Id = 42, Spent_On = "invalid" }
+            new() { IssueId = 42, SpentOn = "2025-06-10" },
+            new() { IssueId = 99, SpentOn = "2025-06-10" },
+            new() { IssueId = 42, SpentOn = "2025-06-12" },
+            new() { IssueId = 42, SpentOn = "invalid" }
         };
 
         var conflicts = SeriesBookingPlanner.FindConflictDates(42, entries);

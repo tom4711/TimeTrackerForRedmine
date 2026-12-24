@@ -32,7 +32,6 @@ public partial class App : Application
     public override void OnFrameworkInitializationCompleted()
     {
         UiLanguages.Apply(UiLanguages.Resolve(CultureInfo.CurrentUICulture, null), persist: false, settings: null);
-        RedmineLinks.UrlOpener = Platform.OpenUrl;
         Services = new ServiceCollection().AddEasyRedmineToolMobile(Platform).BuildServiceProvider();
         ErrorLog.Logger = Services.GetRequiredService<ILogger<App>>();
         ErrorLog.RegisterProcessHandlers();
@@ -61,7 +60,7 @@ public partial class App : Application
     private void OnUnhandledUiException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         if (!_errorGuard.CanContinueAfter(e.Exception) || CurrentShell() is not { } shell) return;
-        shell.HasUnexpectedError = true;
+        shell.Status.HasUnexpectedError = true;
         e.Handled = true;
     }
 

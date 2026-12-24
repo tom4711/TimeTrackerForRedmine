@@ -27,9 +27,9 @@ public sealed class UnexpectedErrorTests
         window.Show();
         try
         {
-            shell.HasUnexpectedError = true;
+            shell.Status.HasUnexpectedError = true;
             Assert.True(IsNoticeVisible(window));
-            shell.DismissUnexpectedErrorCommand.Execute(null);
+            shell.Status.DismissUnexpectedErrorCommand.Execute(null);
             Assert.False(IsNoticeVisible(window));
         }
         finally { window.Close(); }

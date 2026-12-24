@@ -2,8 +2,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:EasyRedmineTool.Mobile.ViewModels"
              xmlns:core="using:EasyRedmineTool.Core.ViewModels"
+             xmlns:ui="using:EasyRedmineTool.UI"
              xmlns:loc="using:EasyRedmineTool.Core.Localization"
-             xmlns:conv="using:EasyRedmineTool.Mobile.Converters"
              xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              x:Class="EasyRedmineTool.Mobile.Views.SettingsView"
              x:DataType="vm:MobileShellViewModel">
@@ -12,7 +12,7 @@
       <StackPanel Spacing="16" x:DataType="core:SettingsViewModel">
         <Border Classes="card" Padding="16">
           <StackPanel Spacing="6">
-            <TextBlock Classes="form-label" Text="{Binding [settings.language], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+            <TextBlock Classes="form-label" Text="{ui:Text {x:Static loc:TextKeys.SettingsLanguage}}" />
             <ComboBox HorizontalAlignment="Stretch"
                       ItemsSource="{Binding LanguageOptions}"
                       SelectedItem="{Binding SelectedLanguage}">
@@ -27,21 +27,21 @@
         <Border Classes="card" Padding="16">
           <StackPanel Spacing="12">
             <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Classes="card-title" Text="{Binding [settings.connectionShort], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" VerticalAlignment="Center" />
+              <TextBlock Classes="card-title" Text="{ui:Text {x:Static loc:TextKeys.SettingsConnectionShort}}" VerticalAlignment="Center" />
               <TextBlock Grid.Column="1" Classes="caption" FontWeight="SemiBold"
                          Text="{Binding ConnectionStateLabel}" IsVisible="{Binding HasConnectionState}" />
             </Grid>
             <StackPanel Spacing="6">
-              <TextBlock Classes="form-label" Text="{Binding [settings.address], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+              <TextBlock Classes="form-label" Text="{ui:Text {x:Static loc:TextKeys.SettingsAddress}}" />
               <TextBox Text="{Binding BaseUrl}" PlaceholderText="https://redmine.example.com/" TextInputOptions.ContentType="Url" />
               <TextBlock Classes="caption"
                          Foreground="{DynamicResource AppWarningSoftForegroundBrush}"
                          TextWrapping="Wrap"
                          IsVisible="{Binding IsAddressInsecure}"
-                         Text="{Binding [settings.insecureAddress], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+                         Text="{ui:Text {x:Static loc:TextKeys.SettingsInsecureAddress}}" />
             </StackPanel>
             <StackPanel Spacing="6">
-              <TextBlock Classes="form-label" Text="{Binding [settings.apiKey], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+              <TextBlock Classes="form-label" Text="{ui:Text {x:Static loc:TextKeys.SettingsApiKey}}" />
               <TextBox Text="{Binding ApiKey}" PasswordChar="{Binding ApiKeyPasswordChar}" TextInputOptions.ContentType="Password">
                 <TextBox.InnerRightContent>
                   <Button Classes="ghost icon-button"
@@ -54,15 +54,15 @@
                   </Button>
                 </TextBox.InnerRightContent>
               </TextBox>
-              <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding [settings.apiKeyHint.mobile], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+              <TextBlock Classes="caption" TextWrapping="Wrap" Text="{ui:Text {x:Static loc:TextKeys.SettingsApiKeyHintMobile}}" />
             </StackPanel>
             <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
               <Button Grid.Column="0" Classes="secondary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                      Content="{Binding [settings.testConnection], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
+                      Content="{ui:Text {x:Static loc:TextKeys.SettingsTestConnection}}"
                       IsEnabled="{Binding !IsBusy}"
                       Command="{Binding TestConnectionCommand}" />
               <Button Grid.Column="1" Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                      Content="{Binding [settings.save], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
+                      Content="{ui:Text {x:Static loc:TextKeys.SettingsSave}}"
                       Command="{Binding SaveSettingsCommand}" />
             </Grid>
             <TextBlock Classes="caption" Text="{Binding SaveStatusMessage}" TextWrapping="Wrap"
@@ -78,20 +78,20 @@
 
         <Border Classes="card" Padding="16">
           <StackPanel Spacing="12">
-            <TextBlock Classes="card-title" Text="{Binding [settings.demo], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+            <TextBlock Classes="card-title" Text="{ui:Text {x:Static loc:TextKeys.SettingsDemo}}" />
             <TextBlock Classes="caption" TextWrapping="Wrap" IsVisible="{Binding !IsDemoActive}"
-                       Text="{Binding [settings.demo.idle], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+                       Text="{ui:Text {x:Static loc:TextKeys.SettingsDemoIdle}}" />
             <TextBlock Classes="caption" TextWrapping="Wrap" IsVisible="{Binding CanRestorePreviousConnection}"
-                       Text="{Binding [settings.demo.activeRestorable], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+                       Text="{ui:Text {x:Static loc:TextKeys.SettingsDemoActiveRestorable}}" />
             <TextBlock Classes="caption" TextWrapping="Wrap" IsVisible="{Binding IsDemoWithoutPreviousConnection}"
-                       Text="{Binding [settings.demo.activeOnly], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+                       Text="{ui:Text {x:Static loc:TextKeys.SettingsDemoActiveOnly}}" />
             <Button Classes="secondary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                    Content="{Binding [settings.demo.start], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
+                    Content="{ui:Text {x:Static loc:TextKeys.SettingsDemoStart}}"
                     IsVisible="{Binding !IsDemoActive}"
                     IsEnabled="{Binding !IsBusy}"
                     Command="{Binding UseDemoCommand}" />
             <Button Classes="secondary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                    Content="{Binding [settings.demo.restore], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}"
+                    Content="{ui:Text {x:Static loc:TextKeys.SettingsDemoRestore}}"
                     IsVisible="{Binding CanRestorePreviousConnection}"
                     IsEnabled="{Binding !IsBusy}"
                     Command="{Binding RestorePreviousConnectionCommand}" />
@@ -100,20 +100,20 @@
 
         <Border Classes="card" Padding="16">
           <StackPanel Spacing="12">
-            <TextBlock Classes="card-title" Text="{Binding [settings.workTime], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+            <TextBlock Classes="card-title" Text="{ui:Text {x:Static loc:TextKeys.SettingsWorkTime}}" />
             <StackPanel Spacing="6">
-              <TextBlock Classes="form-label" Text="{Binding [settings.weeklyTargetHours], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+              <TextBlock Classes="form-label" Text="{ui:Text {x:Static loc:TextKeys.SettingsWeeklyTargetHours}}" />
               <NumericUpDown Value="{Binding WeeklyTargetHours}" Minimum="1" Maximum="80" Increment="1" FormatString="0.##" />
               <TextBlock Classes="caption" Text="{Binding DailyTargetHint}" TextWrapping="Wrap" />
             </StackPanel>
             <StackPanel Spacing="6">
-              <TextBlock Classes="form-label" Text="{Binding [settings.defaultActivity], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+              <TextBlock Classes="form-label" Text="{ui:Text {x:Static loc:TextKeys.SettingsDefaultActivity}}" />
               <ComboBox HorizontalAlignment="Stretch"
                         ItemsSource="{Binding DefaultActivityOptions}"
                         SelectedItem="{Binding SelectedDefaultActivity}">
                 <ComboBox.ItemTemplate>
-                  <DataTemplate x:DataType="x:String">
-                    <TextBlock Text="{Binding ., Converter={x:Static conv:ActivityOptionLabelConverter.Instance}}" />
+                  <DataTemplate x:DataType="core:ActivityOption">
+                    <TextBlock Text="{Binding Label}" />
                   </DataTemplate>
                 </ComboBox.ItemTemplate>
               </ComboBox>

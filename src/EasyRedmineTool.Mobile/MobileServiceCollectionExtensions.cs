@@ -2,8 +2,7 @@ namespace EasyRedmineTool.Mobile;
 
 using EasyRedmineTool.Core.Api;
 using EasyRedmineTool.Core.Configuration;
-using EasyRedmineTool.Core.Services;
-using EasyRedmineTool.Core.Services.Interfaces;
+using EasyRedmineTool.Core.DependencyInjection;
 using EasyRedmineTool.Core.ViewModels;
 using EasyRedmineTool.Mobile.ViewModels;
 
@@ -19,27 +18,15 @@ public static class MobileServiceCollectionExtensions
             .AddSimpleConsole(options => options.SingleLine = true)
             .SetMinimumLevel(LogLevel.Warning));
         services.AddSingleton(platform);
+        services.AddEasyRedmineToolCore(new CorePlatform(
+            Path.Combine(platform.DataDirectory, AppConstants.SettingsFileName), platform.SecretStore, platform.OpenUrl));
 
-        // Keeps the platform's default handler and only stops it from following redirects.
-        services.AddHttpClient<EasyRedmineApiClient>(client => client.Timeout = TimeSpan.FromSeconds(30))
-            .ConfigurePrimaryHttpMessageHandler((handler, _) => RedmineHttpHandler.DisableRedirects(handler));
         // The built-in demo (App Store review, trying the app) answers on the device instead of a server.
         services.AddSingleton<DemoRedmineApiClient>();
         services.AddTransient<IEasyRedmineApiClient>(provider => new DemoAwareRedmineApiClient(
             provider.GetRequiredService<EasyRedmineApiClient>(),
             provider.GetRequiredService<DemoRedmineApiClient>()));
 
-        services.AddSingleton<IConnectionTestService, ConnectionTestService>();
-        services.AddSingleton<ITicketService, TicketService>();
-        services.AddSingleton<ITimeEntryService, TimeEntryService>();
-        services.AddSingleton<IAppSettingsService>(provider => new AppSettingsService(
-            Path.Combine(platform.DataDirectory, AppConstants.SettingsFileName),
-            provider.GetRequiredService<ILogger<AppSettingsService>>(),
-            platform.SecretStore));
-
-        services.AddTransient<SettingsViewModel>();
-        services.AddTransient<TicketListViewModel>();
-        services.AddTransient<TimeEntriesViewModel>();
         services.AddTransient<WeekOverviewViewModel>();
         services.AddTransient<RecentWeeksViewModel>();
         services.AddTransient<MobileShellViewModel>();

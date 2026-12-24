@@ -76,10 +76,16 @@ public sealed class LocalizedViewTests
         "src/EasyRedmineTool.Mobile/Views/TicketsView.axaml",
         "src/EasyRedmineTool.Desktop/ViewModels/MainWindowViewModel.cs",
         "src/EasyRedmineTool.Mobile/ViewModels/MobileShellViewModel.cs",
+        "src/EasyRedmineTool.UI/ViewModels/ShellStatusViewModel.cs",
+        "src/EasyRedmineTool.UI/Views/TimerPromptView.axaml",
         "src/EasyRedmineTool.Core/ViewModels/SettingsViewModel.cs",
         "src/EasyRedmineTool.Core/ViewModels/TicketListViewModel.cs",
         "src/EasyRedmineTool.Core/ViewModels/TicketListItemViewModel.cs",
         "src/EasyRedmineTool.Core/ViewModels/TimeEntriesViewModel.cs",
+        "src/EasyRedmineTool.Core/ViewModels/WorkTimerCoordinator.cs",
+        "src/EasyRedmineTool.Core/ViewModels/BookingWeekViewModel.cs",
+        "src/EasyRedmineTool.Core/ViewModels/TodayEntriesViewModel.cs",
+        "src/EasyRedmineTool.Core/ViewModels/SeriesPreviewViewModel.cs",
         "src/EasyRedmineTool.Core/ViewModels/TodayTimeEntryRowViewModel.cs",
         "src/EasyRedmineTool.Core/ViewModels/FavoriteTimeEntryRowViewModel.cs",
         "src/EasyRedmineTool.Core/ViewModels/SeriesBookingViewModel.cs",
@@ -87,13 +93,7 @@ public sealed class LocalizedViewTests
         "src/EasyRedmineTool.Core/ViewModels/SeriesBookingPreviewRowViewModel.cs",
         "src/EasyRedmineTool.Core/ViewModels/WeeklySummaryViewModel.cs",
         "src/EasyRedmineTool.Core/ViewModels/WeeklyChartModels.cs",
-        "src/EasyRedmineTool.Core/ViewModels/WeeklyHoursRowViewModel.cs",
-        "src/EasyRedmineTool.Core/Models/TimeEntries/WeeklyTicketHoursDto.cs",
     ];
-
-    private static readonly Regex XamlIndexerKeyPattern = new(
-        @"Binding\s+(?:Path\s*=\s*)?\[(?<key>[^\]]+)\]",
-        RegexOptions.CultureInvariant);
 
     [Fact]
     public void Every_text_key_exists_in_both_catalogs()
@@ -110,29 +110,26 @@ public sealed class LocalizedViewTests
     }
 
     [Fact]
-    public void Every_xaml_indexer_key_exists_in_both_catalogs()
+    public void Every_catalog_entry_has_a_text_key() =>
+        Assert.Empty(ReadEmbeddedCatalog("de").Keys.Except(KnownCatalogKeys));
+
+    /// <summary>Views name texts through <see cref="TextKeys"/>, so the build finds a wrong one.</summary>
+    [Fact]
+    public void Views_have_no_bindings_that_the_build_does_not_check()
     {
-        var german = ReadEmbeddedCatalog("de");
-        var english = ReadEmbeddedCatalog("en");
-        var offenders = new List<string>();
-        var keysSeen = 0;
+        var root = Path.Combine(FindRepoRoot(), "src");
+        var views = Directory.EnumerateFiles(root, "*.axaml", SearchOption.AllDirectories)
+            .Where(file => !Path.GetRelativePath(root, file).Split(Path.DirectorySeparatorChar).Any(part => part is "bin" or "obj"))
+            .ToList();
+        Assert.NotEmpty(views);
 
-        foreach (var relativePath in LocalizedSourceFiles.Where(file => file.EndsWith(".axaml", StringComparison.Ordinal)))
-        {
-            var text = File.ReadAllText(Path.Combine(FindRepoRoot(), relativePath.Replace('/', Path.DirectorySeparatorChar)));
-            foreach (Match match in XamlIndexerKeyPattern.Matches(text))
-            {
-                keysSeen++;
-                var key = match.Groups["key"].Value.Trim();
-                if (!HasTranslation(german, key))
-                    offenders.Add($"{relativePath}: [{key}] missing or empty in de.json");
-                if (!HasTranslation(english, key))
-                    offenders.Add($"{relativePath}: [{key}] missing or empty in en.json");
-            }
-        }
-
-        Assert.True(keysSeen > 0, "No XAML indexer keys found; the scanner pattern no longer matches the views.");
-        Assert.True(offenders.Count == 0, $"XAML keys without catalog entries:{Environment.NewLine}{string.Join(Environment.NewLine, offenders)}");
+        Assert.Empty(views
+            .Where(file => File.ReadAllText(file) is var text
+                && (text.Contains("CompileBindings=\"False\"", StringComparison.Ordinal)
+                    || text.Contains("CompileBindings=False", StringComparison.Ordinal)
+                    || text.Contains("{Binding [", StringComparison.Ordinal)
+                    || text.Contains("ReflectionBinding", StringComparison.Ordinal)))
+            .Select(file => Path.GetRelativePath(root, file)));
     }
 
     [Fact]
@@ -304,22 +301,6 @@ public sealed class LocalizedViewTests
     public void Weekly_chart_models_have_no_hardcoded_ui_strings()
     {
         const string path = "src/EasyRedmineTool.Core/ViewModels/WeeklyChartModels.cs";
-        AssertCatalogued(path);
-        AssertNoHardcodedSentences(path);
-    }
-
-    [Fact]
-    public void Weekly_hours_row_view_model_has_no_hardcoded_ui_strings()
-    {
-        const string path = "src/EasyRedmineTool.Core/ViewModels/WeeklyHoursRowViewModel.cs";
-        AssertCatalogued(path);
-        AssertNoHardcodedSentences(path);
-    }
-
-    [Fact]
-    public void Weekly_ticket_hours_dto_has_no_hardcoded_ui_strings()
-    {
-        const string path = "src/EasyRedmineTool.Core/Models/TimeEntries/WeeklyTicketHoursDto.cs";
         AssertCatalogued(path);
         AssertNoHardcodedSentences(path);
     }

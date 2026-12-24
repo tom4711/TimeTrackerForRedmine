@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using EasyRedmineTool.Core;
 using EasyRedmineTool.Core.Configuration;
 using EasyRedmineTool.Core.Localization;
+using EasyRedmineTool.Core.Services;
 using EasyRedmineTool.Core.Services.Interfaces;
 
 using System.Collections.ObjectModel;
@@ -21,8 +22,9 @@ public partial class RecentWeeksViewModel : ViewModelBase, IDisposable
 
     private readonly IAppSettingsService _appSettingsService;
     private readonly ITimeEntryService _timeEntryService;
+    private readonly TimeProvider _clock;
     private readonly List<WeekHours> _loaded = [];
-    private CancellationTokenSource? _reloadCts;
+    private readonly LatestOperation _reload;
     private LocalizedMessage _status;
 
     [ObservableProperty]
@@ -34,10 +36,13 @@ public partial class RecentWeeksViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     private double weeklyTargetHours = WorkTargets.DefaultWeeklyTargetHours;
 
-    public RecentWeeksViewModel(IAppSettingsService appSettingsService, ITimeEntryService timeEntryService)
+    public RecentWeeksViewModel(IAppSettingsService appSettingsService, ITimeEntryService timeEntryService, TimeProvider? clock = null)
     {
         _appSettingsService = appSettingsService;
         _timeEntryService = timeEntryService;
+        _clock = clock ?? TimeProvider.System;
+        _reload = new(appSettingsService.Connection, busy => IsBusy = busy);
+        appSettingsService.Connection.Changed += OnConnectionChanged;
         WeeklyTargetHours = WorkTargets.NormalizeWeeklyTargetHours(appSettingsService.Load().WeeklyTargetHours);
     }
 
@@ -50,36 +55,30 @@ public partial class RecentWeeksViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     public async Task ReloadAsync()
     {
-        CancelReload();
-        var reloadCts = BeginReload();
-        var cancellationToken = reloadCts.Token;
-
         var settings = _appSettingsService.Load();
         WeeklyTargetHours = WorkTargets.NormalizeWeeklyTargetHours(settings.WeeklyTargetHours);
         if (string.IsNullOrWhiteSpace(settings.ApiKey))
         {
             SetStatus(LocalizedMessage.FromKey(TextKeys.MobileWeekApiKeyMissing));
+            _reload.Cancel();
             ClearLoadedData();
-            CompleteReload(reloadCts);
             return;
         }
 
+        using var operation = _reload.Start();
         try
         {
-            IsBusy = true;
             SetStatus(LocalizedMessage.FromKey(TextKeys.SummaryStatusLoading));
 
-            var requestedIdentity = CurrentIdentity();
-            var currentMonday = WeeklySummaryViewModel.MondayOf(DateTime.Today);
+            var currentMonday = WorkCalendar.MondayOf(_clock.Today());
             var firstMonday = currentMonday.AddDays(-7 * PreviousWeekCount);
             var result = await _timeEntryService.GetMyTimeEntriesAsync(
-                settings.BaseUrl,
-                settings.ApiKey,
+                settings.GetConnection(),
                 firstMonday,
                 currentMonday.AddDays(-1),
-                cancellationToken);
+                operation.Token);
 
-            if (cancellationToken.IsCancellationRequested || requestedIdentity != CurrentIdentity())
+            if (!operation.IsCurrent)
             {
                 return;
             }
@@ -107,13 +106,9 @@ public partial class RecentWeeksViewModel : ViewModelBase, IDisposable
             Rebuild();
             SetStatus(LocalizedMessage.None);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (!operation.IsCurrent)
         {
             // A newer reload superseded this request.
-        }
-        finally
-        {
-            CompleteReload(reloadCts);
         }
     }
 
@@ -124,9 +119,9 @@ public partial class RecentWeeksViewModel : ViewModelBase, IDisposable
         if (HasLoadedData) Rebuild();
     }
 
-    public void ResetForConnectionChange()
+    private void OnConnectionChanged(object? sender, EventArgs e)
     {
-        CancelReload();
+        _reload.Cancel();
         ClearLoadedData();
         SetStatus(LocalizedMessage.None);
     }
@@ -150,47 +145,16 @@ public partial class RecentWeeksViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(HasWeeks));
     }
 
-    private string CurrentIdentity()
-    {
-        var settings = _appSettingsService.Load();
-        return ConnectionIdentity.Get(settings.BaseUrl, settings.ApiKey);
-    }
-
     private void SetStatus(LocalizedMessage message)
     {
         _status = message;
         OnPropertyChanged(nameof(StatusMessage));
     }
 
-    private void CancelReload()
-    {
-        var reloadCts = _reloadCts;
-        _reloadCts = null;
-        if (reloadCts is not null)
-        {
-            IsBusy = false;
-            reloadCts.Cancel();
-            reloadCts.Dispose();
-        }
-    }
-
-    private CancellationTokenSource BeginReload()
-    {
-        var reloadCts = new CancellationTokenSource();
-        _reloadCts = reloadCts;
-        return reloadCts;
-    }
-
-    private void CompleteReload(CancellationTokenSource reloadCts)
-    {
-        if (_reloadCts != reloadCts) return;
-        IsBusy = false;
-        _reloadCts = null;
-    }
-
     public void Dispose()
     {
-        CancelReload();
+        _appSettingsService.Connection.Changed -= OnConnectionChanged;
+        _reload.Dispose();
         GC.SuppressFinalize(this);
     }
 

@@ -75,7 +75,7 @@ public partial class App : Application
                     return;
                 }
 
-                (window.DataContext as MainWindowViewModel)?.TimeEntriesViewModel.MarkAppClosed();
+                (window.DataContext as MainWindowViewModel)?.TimeEntriesViewModel.Timers.MarkAppClosed();
                 e.Cancel = true;
                 if (_shutdownRequested) return;
                 _shutdownRequested = true;
@@ -97,7 +97,7 @@ public partial class App : Application
             return;
         }
 
-        shell.HasUnexpectedError = true;
+        shell.Status.HasUnexpectedError = true;
         e.Handled = true;
     }
 
@@ -111,7 +111,7 @@ public partial class App : Application
             var resolved = UiLanguages.Resolve(CultureInfo.CurrentUICulture, saved);
             UiLanguages.Apply(resolved, persist: !string.Equals(saved, resolved, StringComparison.Ordinal), settings);
             var viewModel = Services!.GetRequiredService<MainWindowViewModel>();
-            viewModel.TimeEntriesViewModel.QuitConfirmed += (_, _) =>
+            viewModel.TimeEntriesViewModel.Timers.QuitConfirmed += (_, _) =>
             {
                 _quitConfirmed = true;
                 (ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.TryShutdown();
@@ -133,13 +133,13 @@ public partial class App : Application
     /// <summary>Shows the question about a running timer; true means quitting has to wait for the answer.</summary>
     private bool AskAboutRunningTimer(Window window)
     {
-        if (_quitConfirmed || window.DataContext is not MainWindowViewModel { TimeEntriesViewModel: var timeEntries } ||
-            !timeEntries.ShouldAskBeforeQuit)
+        if (_quitConfirmed || window.DataContext is not MainWindowViewModel { TimeEntriesViewModel.Timers: var timers } ||
+            !timers.ShouldAskBeforeQuit)
         {
             return false;
         }
 
-        timeEntries.AskBeforeQuit();
+        timers.AskBeforeQuit();
         window.Activate();
         return true;
     }

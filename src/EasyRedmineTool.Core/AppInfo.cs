@@ -24,19 +24,6 @@ public static class AppInfo
 
     public static string WindowTitle => $"{AppName} v{GetDisplayVersion()}";
 
-    public static IReadOnlyList<LibraryInfo> Libraries { get; } =
-    [
-        new("Avalonia", "12.0.4"),
-        new("Avalonia.Desktop", "12.0.4"),
-        new("Avalonia.Themes.Fluent", "12.0.4"),
-        new("Avalonia.Fonts.Inter", "12.0.4"),
-        new("Material.Icons.Avalonia", "3.0.2"),
-        new("CommunityToolkit.Mvvm", "8.4.2"),
-        new("Microsoft.Extensions.DependencyInjection", "10.0.8"),
-        new("Microsoft.Extensions.Http", "10.0.8"),
-        new("Microsoft.Extensions.Logging", "10.0.8"),
-    ];
-
     private static string GetDisplayVersion()
     {
         var version = Version;

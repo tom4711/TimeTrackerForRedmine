@@ -2,40 +2,54 @@ namespace EasyRedmineTool.Core.Configuration;
 
 using EasyRedmineTool.Core.Models.Tickets;
 
-using TicketAssigneeFilter = EasyRedmineTool.Core.Models.Tickets.TicketAssigneeFilter;
-using TicketStatusFilterKind = EasyRedmineTool.Core.Models.Tickets.TicketStatusFilterKind;
-
-public class AppSettings
+/// <summary>
+/// Everything the app remembers. Immutable, so a snapshot can be handed out without copying it.
+/// A new property also needs a field in <c>StoredSettings</c>; a test fails while it is missing there.
+/// </summary>
+public sealed record AppSettings
 {
-    public string BaseUrl { get; set; } = string.Empty;
-    public string ApiKey { get; set; } = string.Empty;
+    public ConnectionProfile Connection { get; init; } = new();
 
-    /// <summary>Connection replaced by the built-in demo. Empty unless a demo session is parked over a real server.</summary>
-    public string SuspendedBaseUrl { get; set; } = string.Empty;
-    public string SuspendedApiKey { get; set; } = string.Empty;
-    public List<int> SuspendedFavoriteTicketIds { get; set; } = [];
-    public List<int> SuspendedLastLoadedTicketIds { get; set; } = [];
-    public List<TimeEntryCustomFieldDefault> SuspendedTimeEntryCustomFieldDefaults { get; set; } = [];
-    public List<WorkTimerState> SuspendedWorkTimers { get; set; } = [];
-    public bool IsDarkMode { get; set; }
-    public string UiLanguage { get; set; } = string.Empty;
-    public List<IssueDto> CachedTickets { get; set; } = [];
-    public List<int> FavoriteTicketIds { get; set; } = [];
-    public List<int> LastLoadedTicketIds { get; set; } = [];
-    public TicketAssigneeFilter TicketLoadAssigneeFilter { get; set; } = TicketAssigneeFilter.Me;
-    public TicketStatusFilterKind TicketLoadStatusFilterKind { get; set; } = TicketStatusFilterKind.Open;
-    public int? TicketLoadStatusId { get; set; }
-    public string? TicketLoadStatusName { get; set; }
-    public bool TicketLoadIncludeTimeEntryTickets { get; set; }
+    /// <summary>The real connection while the built-in demo is active.</summary>
+    public ConnectionProfile? ParkedConnection { get; init; }
 
-    public int TicketLoadTimeEntryLookbackMonths { get; set; } = TicketLoadFilterDefaults.DefaultTimeEntryLookbackMonths;
+    // Shortcuts to the active connection.
+    public string BaseUrl { get => Connection.BaseUrl; init => Connection = Connection with { BaseUrl = value }; }
+    public string ApiKey { get => Connection.ApiKey; init => Connection = Connection with { ApiKey = value }; }
+    public IReadOnlyList<int> FavoriteTicketIds { get => Connection.FavoriteTicketIds; init => Connection = Connection with { FavoriteTicketIds = value }; }
+    public IReadOnlyList<int> LastLoadedTicketIds { get => Connection.LastLoadedTicketIds; init => Connection = Connection with { LastLoadedTicketIds = value }; }
+    public IReadOnlyList<TimeEntryCustomFieldDefault> TimeEntryCustomFieldDefaults { get => Connection.TimeEntryCustomFieldDefaults; init => Connection = Connection with { TimeEntryCustomFieldDefaults = value }; }
+    public IReadOnlyList<WorkTimerState> WorkTimers { get => Connection.WorkTimers; init => Connection = Connection with { WorkTimers = value }; }
 
-    public List<TimeEntryCustomFieldDefault> TimeEntryCustomFieldDefaults { get; set; } = [];
+    /// <summary>Tickets of the active connection.</summary>
+    public IReadOnlyList<IssueDto> CachedTickets { get; init => field = [.. value ?? []]; } = [];
 
-    public double WeeklyTargetHours { get; set; } = WorkTargets.DefaultWeeklyTargetHours;
+    public bool IsDarkMode { get; init; }
+    public string UiLanguage { get; init => field = value ?? string.Empty; } = string.Empty;
 
-    public string? DefaultActivityName { get; set; }
+    public TicketAssigneeFilter TicketLoadAssigneeFilter { get; init; } = TicketAssigneeFilter.Me;
+    public TicketStatusFilterKind TicketLoadStatusFilterKind { get; init; } = TicketStatusFilterKind.Open;
+    public int? TicketLoadStatusId { get; init; }
+    public string? TicketLoadStatusName { get; init; }
+    public bool TicketLoadIncludeTimeEntryTickets { get; init; }
 
-    /// <summary>Running and paused work timers of the current connection.</summary>
-    public List<WorkTimerState> WorkTimers { get; set; } = [];
+    public int TicketLoadTimeEntryLookbackMonths
+    {
+        get;
+        init => field = TicketLoadFilterDefaults.NormalizeTimeEntryLookbackMonths(value);
+    } = TicketLoadFilterDefaults.DefaultTimeEntryLookbackMonths;
+
+    public double WeeklyTargetHours
+    {
+        get;
+        init => field = WorkTargets.NormalizeWeeklyTargetHours(value);
+    } = WorkTargets.DefaultWeeklyTargetHours;
+
+    public string? DefaultActivityName
+    {
+        get;
+        init => field = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    }
+
+    public RedmineConnection GetConnection() => Connection.ToConnection();
 }
