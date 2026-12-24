@@ -285,7 +285,7 @@ public class EasyRedmineApiClientTests
             : (await client.GetAllMyOpenIssuesAsync("https://redmine.example/", "secret")).Select(x => x.Id);
 
         Assert.Equal(Enumerable.Range(1, 80), ids);
-        Assert.Equal(new[] { 0, 25, 50, 75 }, offsets);
+        Assert.Equal([0, 25, 50, 75], offsets);
     }
 
     [Fact]

@@ -1,0 +1,5 @@
+[*.cs]
+# Test names read as sentences.
+dotnet_diagnostic.CA1707.severity = none
+# The stand-ins answer at once, so there is nothing a cancelled test run would have to wait for.
+dotnet_diagnostic.xUnit1051.severity = none

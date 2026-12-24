@@ -151,7 +151,6 @@ public sealed class TimeEntriesViewVirtualizationTests
         await SettleAsync(window);
         while (!condition() && DateTime.UtcNow < deadline)
         {
-            await Task.Delay(10);
             await SettleAsync(window);
         }
     }
@@ -165,15 +164,7 @@ public sealed class TimeEntriesViewVirtualizationTests
         }
     }
 
-    private sealed class MemorySettings(AppSettings settings) : IAppSettingsService
-    {
-        public string SettingsFilePath => "in-memory";
-        public AppSettings Load() => settings;
-        public void Save(AppSettings value) => settings = value;
-        public void Update(Action<AppSettings> configure) => configure(settings);
-    }
-
-    private sealed class FormService : ITimeEntryService
+    private sealed class FormService : TimeEntryServiceStub
     {
         private readonly TaskCompletionSource _activitiesReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private int _active;
@@ -183,7 +174,7 @@ public sealed class TimeEntriesViewVirtualizationTests
         public List<int> LoadedIssueIds { get; } = [];
         public void ReleaseActivities() => _activitiesReady.TrySetResult();
 
-        public async Task<IReadOnlyList<TimeEntryActivityDto>> GetActivitiesAsync(string baseUrl, string apiKey, int? issueId = null, int? projectId = null, CancellationToken cancellationToken = default)
+        public override async Task<IReadOnlyList<TimeEntryActivityDto>> GetActivitiesAsync(string baseUrl, string apiKey, int? issueId = null, int? projectId = null, CancellationToken cancellationToken = default)
         {
             ActivityCalls++;
             LoadedIssueIds.Add(issueId!.Value);
@@ -196,16 +187,14 @@ public sealed class TimeEntriesViewVirtualizationTests
             finally { _active--; }
         }
 
-        public Task<IReadOnlyList<TimeEntryCustomFieldValueDto>> GetRecentCustomFieldValuesAsync(string baseUrl, string apiKey, int? issueId = null, int? projectId = null, CancellationToken cancellationToken = default)
+        public override Task<IReadOnlyList<TimeEntryCustomFieldValueDto>> GetRecentCustomFieldValuesAsync(string baseUrl, string apiKey, int? issueId = null, int? projectId = null, CancellationToken cancellationToken = default)
         {
             FieldCalls++;
             return Task.FromResult<IReadOnlyList<TimeEntryCustomFieldValueDto>>([new() { Id = 17, Name = "Reference", Value = "initial" }]);
         }
 
-        public Task<TimeEntryLoadResult> GetMyTimeEntriesAsync(string baseUrl, string apiKey, DateTime from, DateTime to, CancellationToken cancellationToken = default) =>
-            Task.FromResult(new TimeEntryLoadResult { Success = true });
-        public Task<TimeEntryOperationResult> CreateTimeEntryAsync(string baseUrl, string apiKey, TimeEntryCreateRequest request, CancellationToken cancellationToken = default) => throw new InvalidOperationException("No writes permitted in this test.");
-        public Task<TimeEntryOperationResult> UpdateTimeEntryAsync(string baseUrl, string apiKey, int timeEntryId, TimeEntryUpdateRequest request, CancellationToken cancellationToken = default) => throw new InvalidOperationException("No writes permitted in this test.");
-        public Task<TimeEntryOperationResult> DeleteTimeEntryAsync(string baseUrl, string apiKey, int timeEntryId, CancellationToken cancellationToken = default) => throw new InvalidOperationException("No writes permitted in this test.");
+        public override Task<TimeEntryOperationResult> CreateTimeEntryAsync(string baseUrl, string apiKey, TimeEntryCreateRequest request, CancellationToken cancellationToken = default) => throw new InvalidOperationException("No writes permitted in this test.");
+        public override Task<TimeEntryOperationResult> UpdateTimeEntryAsync(string baseUrl, string apiKey, int timeEntryId, TimeEntryUpdateRequest request, CancellationToken cancellationToken = default) => throw new InvalidOperationException("No writes permitted in this test.");
+        public override Task<TimeEntryOperationResult> DeleteTimeEntryAsync(string baseUrl, string apiKey, int timeEntryId, CancellationToken cancellationToken = default) => throw new InvalidOperationException("No writes permitted in this test.");
     }
 }

@@ -10,19 +10,12 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 public class WorkTimerTests
 {
-    private sealed class ManualClock : TimeProvider
-    {
-        public DateTimeOffset Now = new(2026, 12, 22, 9, 0, 0, TimeSpan.Zero);
-        public override DateTimeOffset GetUtcNow() => Now;
-        public void Advance(TimeSpan by) => Now += by;
-    }
-
-    private static (TimeEntriesViewModel, BookingLifecycleTests.MemorySettings, BookingLifecycleTests.ControlledTimeService, ManualClock) Create()
+    private static (TimeEntriesViewModel, MemorySettings, BookingLifecycleTests.ControlledTimeService, ManualClock) Create()
     {
         UiLanguages.Use("de");
-        var settings = new BookingLifecycleTests.MemorySettings();
+        var settings = BookingLifecycleTests.CreateSettings();
         var service = new BookingLifecycleTests.ControlledTimeService();
-        var clock = new ManualClock();
+        var clock = new ManualClock(new DateTimeOffset(2026, 12, 22, 9, 0, 0, TimeSpan.Zero));
         var vm = new TimeEntriesViewModel(settings, service) { Clock = clock };
         vm.ReloadFavorites();
         return (vm, settings, service, clock);

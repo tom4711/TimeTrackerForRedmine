@@ -65,12 +65,6 @@ public class TimeEntryFormDataCacheTests
         Assert.Equal(3, Assert.Single(await cache.GetOrLoadActivitiesAsync("key", Loader, default)).Id);
     }
 
-    private sealed class ManualClock : TimeProvider
-    {
-        public DateTimeOffset Now = new(2026, 12, 24, 9, 0, 0, TimeSpan.Zero);
-        public override DateTimeOffset GetUtcNow() => Now;
-    }
-
     private static async Task<IReadOnlyList<TimeEntryActivityDto>> WaitForGateAsync(
         TaskCompletionSource gate)
     {

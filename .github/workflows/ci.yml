@@ -25,10 +25,18 @@ jobs:
         run: dotnet restore EasyRedmineTool.slnx
 
       - name: Build
-        run: dotnet build EasyRedmineTool.slnx --no-restore --configuration Release
+        run: dotnet build EasyRedmineTool.slnx --no-restore --configuration Release -p:TreatWarningsAsErrors=true
 
       - name: Test
-        run: dotnet test EasyRedmineTool.slnx --no-build --configuration Release --verbosity normal
+        run: >-
+          dotnet test EasyRedmineTool.slnx --no-build --configuration Release --verbosity normal
+          --settings tests/coverage.runsettings --collect "XPlat Code Coverage" --results-directory coverage
+
+      - name: Show test coverage
+        run: |
+          dotnet tool restore
+          dotnet reportgenerator -reports:"coverage/*/coverage.cobertura.xml" -targetdir:coverage/report -reporttypes:MarkdownSummaryGithub
+          cat coverage/report/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
 
   # The API key storage talks to the macOS Keychain and the Windows Credential Manager,
   # which only exist on those systems.
@@ -79,7 +87,7 @@ jobs:
         with:
           dotnet-version: 10.0.1xx
 
-      # The runner image also ships a .NET 11 SDK, which would otherwise win.
+      # The workload set needs an SDK of the 1xx band; global.json also accepts newer 10.0 bands.
       - name: Pin .NET SDK
         run: dotnet new globaljson --sdk-version "${{ steps.dotnet.outputs.dotnet-version }}" --force
 
