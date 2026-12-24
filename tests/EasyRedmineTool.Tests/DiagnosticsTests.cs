@@ -117,7 +117,7 @@ public sealed class DiagnosticsTests : IDisposable
         tickets.OpenTicketInBrowserCommand.Execute(tickets.Tickets[0]);
         Assert.Equal(UiText.Instance[TextKeys.LinkOpenFailed], tickets.StatusMessage);
 
-        var about = new AboutViewModel(links);
+        var about = new AboutViewModel(links, []);
         about.OpenGitHubCommand.Execute(null);
         Assert.True(about.OpenFailed);
         browser = true;
@@ -129,7 +129,7 @@ public sealed class DiagnosticsTests : IDisposable
     public void About_opens_the_log_folder_even_before_the_first_entry()
     {
         var links = new RecordingLinkOpener();
-        var about = new AboutViewModel(links) { LogDirectory = _directory };
+        var about = new AboutViewModel(links, []) { LogDirectory = _directory };
 
         about.OpenLogFolderCommand.Execute(null);
 

@@ -7,7 +7,7 @@ using EasyRedmineTool.Core.Diagnostics;
 using EasyRedmineTool.Core.Services;
 using EasyRedmineTool.Core.Services.Interfaces;
 
-public partial class AboutViewModel(ILinkOpener links) : ViewModelBase
+public partial class AboutViewModel(ILinkOpener links, IReadOnlyList<LibraryInfo> libraries) : ViewModelBase
 {
     public string AppName => AppInfo.AppName;
 
@@ -15,7 +15,7 @@ public partial class AboutViewModel(ILinkOpener links) : ViewModelBase
 
     public string GitHubUrl => AppInfo.GitHubUrl;
 
-    public IReadOnlyList<LibraryInfo> Libraries => AppInfo.Libraries;
+    public IReadOnlyList<LibraryInfo> Libraries => libraries;
 
     internal string LogDirectory { get; init; } = AppSettingsService.DefaultLogDirectory;
 
