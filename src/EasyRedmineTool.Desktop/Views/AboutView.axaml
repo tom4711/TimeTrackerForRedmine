@@ -3,6 +3,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:vm="using:EasyRedmineTool.Core.ViewModels"
     xmlns:core="using:EasyRedmineTool.Core"
+    xmlns:ui="using:EasyRedmineTool.UI"
     xmlns:loc="using:EasyRedmineTool.Core.Localization"
     xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
     x:Class="EasyRedmineTool.Desktop.Views.AboutView"
@@ -11,14 +12,14 @@
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
     <StackPanel Margin="32,28,32,24" Spacing="20" MaxWidth="640" HorizontalAlignment="Left">
       <StackPanel Spacing="4">
-        <TextBlock Classes="page-title" Text="{Binding [about.title], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
-        <TextBlock Classes="page-subtitle" Text="{Binding [about.subtitle], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+        <TextBlock Classes="page-title" Text="{ui:Text {x:Static loc:TextKeys.AboutTitle}}" />
+        <TextBlock Classes="page-subtitle" Text="{ui:Text {x:Static loc:TextKeys.AboutSubtitle}}" />
       </StackPanel>
 
       <Border Classes="card" Padding="20">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
           <StackPanel Grid.Column="0" Spacing="4">
-            <TextBlock Classes="caption" FontWeight="Medium" Text="{Binding [about.version], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+            <TextBlock Classes="caption" FontWeight="Medium" Text="{ui:Text {x:Static loc:TextKeys.AboutVersion}}" />
             <TextBlock Text="{Binding Version}" FontSize="16" FontWeight="SemiBold" />
             <TextBlock Classes="caption" Text="{Binding GitHubUrl}" TextWrapping="Wrap" />
           </StackPanel>
@@ -26,13 +27,13 @@
             <Button Classes="secondary" HorizontalAlignment="Stretch" Command="{Binding OpenGitHubCommand}">
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <materialIcons:MaterialIcon Kind="Github" />
-                <TextBlock VerticalAlignment="Center" Text="{Binding [about.openGitHub], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+                <TextBlock VerticalAlignment="Center" Text="{ui:Text {x:Static loc:TextKeys.AboutOpenGitHub}}" />
               </StackPanel>
             </Button>
             <Button Classes="secondary" HorizontalAlignment="Stretch" Command="{Binding OpenLogFolderCommand}">
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <materialIcons:MaterialIcon Kind="FolderOpenOutline" />
-                <TextBlock VerticalAlignment="Center" Text="{Binding [about.openLogs], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+                <TextBlock VerticalAlignment="Center" Text="{ui:Text {x:Static loc:TextKeys.AboutOpenLogs}}" />
               </StackPanel>
             </Button>
           </StackPanel>
@@ -40,13 +41,13 @@
       </Border>
 
       <Border Classes="notice" IsVisible="{Binding OpenFailed}">
-        <TextBlock Text="{Binding [link.openFailed], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" TextWrapping="Wrap" />
+        <TextBlock Text="{ui:Text {x:Static loc:TextKeys.LinkOpenFailed}}" TextWrapping="Wrap" />
       </Border>
 
       <Border Classes="card">
         <StackPanel>
           <Border Classes="card-header">
-            <TextBlock Classes="card-title" Text="{Binding [about.libraries], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" />
+            <TextBlock Classes="card-title" Text="{ui:Text {x:Static loc:TextKeys.AboutLibraries}}" />
           </Border>
           <ItemsControl ItemsSource="{Binding Libraries}">
             <ItemsControl.ItemTemplate>

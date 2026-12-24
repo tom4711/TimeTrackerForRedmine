@@ -10,6 +10,7 @@ public static class TextKeys
     public const string StartupRetry = "startup.persist.retry";
     public const string StartupQuitAnyway = "startup.persist.quit";
     public const string SettingsLanguage = "settings.language";
+    public const string SettingsInsecureAddress = "settings.insecureAddress";
     public const string WeekLabel = "week.label";
     public const string AboutTitle = "about.title";
     public const string AboutSubtitle = "about.subtitle";

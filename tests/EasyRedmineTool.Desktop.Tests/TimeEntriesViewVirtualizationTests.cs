@@ -73,6 +73,7 @@ public sealed class TimeEntriesViewVirtualizationTests
             Assert.InRange(list.GetRealizedContainers().Count(), 1, 30);
             Assert.Null(list.ContainerFromItem(row));
             Assert.Same(last, detail.DataContext);
+            Assert.All(detail.KeyBindings, binding => Assert.Same(last.CreateTimeEntryCommand, binding.Command));
             Assert.Contains(500, service.LoadedIssueIds);
 
             list.ScrollIntoView(row);
