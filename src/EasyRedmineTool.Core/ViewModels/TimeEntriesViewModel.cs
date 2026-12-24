@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 
 using EasyRedmineTool.Core;
 using EasyRedmineTool.Core.Configuration;
+using EasyRedmineTool.Core.Diagnostics;
 using EasyRedmineTool.Core.Localization;
 using EasyRedmineTool.Core.Models.TimeEntries;
 using EasyRedmineTool.Core.Models.Tickets;
@@ -177,8 +178,9 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
             UpdateCachedTicketLastTimeEntry(row.Ticket.Id, spentOn);
             await _appSettingsService.FlushAsync();
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            ErrorLog.Report(ex);
             row.AddWarning(TextKeys.BookingSavedCacheWarning);
         }
         if (!row.IsCurrentConnection) return;
@@ -522,7 +524,7 @@ public partial class TimeEntriesViewModel : ViewModelBase, IDisposable
 
         // Yesterday's figures must not stay visible as today's while the new day loads.
         PublishTodayEntries([], _appSettingsService.Load());
-        _ = RefreshTodayCoreAsync();
+        RefreshTodayCoreAsync().Forget();
     }
 
     private void UpdateListScopeSummary()

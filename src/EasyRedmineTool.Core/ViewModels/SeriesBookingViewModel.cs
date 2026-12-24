@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 
 using EasyRedmineTool.Core;
 using EasyRedmineTool.Core.Configuration;
+using EasyRedmineTool.Core.Diagnostics;
 using EasyRedmineTool.Core.Localization;
 using EasyRedmineTool.Core.Models.TimeEntries;
 using EasyRedmineTool.Core.Models.Tickets;
@@ -295,7 +296,7 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
 
         if (SelectedTicket is not null)
         {
-            _ = LoadTicketDetailsAsync();
+            LoadTicketDetailsAsync().Forget();
         }
     }
 
@@ -340,7 +341,7 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
     partial void OnSelectedTicketChanged(IssueDto? value)
     {
         ClearPreview();
-        _ = LoadTicketDetailsAsync();
+        LoadTicketDetailsAsync().Forget();
     }
 
     partial void OnFromDateChanged(DateTimeOffset? value) => ClearPreview();
@@ -357,7 +358,7 @@ public partial class SeriesBookingViewModel : ViewModelBase, IDisposable
 
     partial void OnTicketFilterTextChanged(string value)
     {
-        _ = ReloadTicketsDebouncedAsync();
+        ReloadTicketsDebouncedAsync().Forget();
     }
 
     private async Task ReloadTicketsDebouncedAsync()

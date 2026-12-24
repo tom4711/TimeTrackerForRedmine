@@ -16,6 +16,10 @@ public static class TextKeys
     public const string AboutVersion = "about.version";
     public const string AboutOpenGitHub = "about.openGitHub";
     public const string AboutLibraries = "about.libraries";
+    public const string AboutOpenLogs = "about.openLogs";
+    public const string LinkOpenFailed = "link.openFailed";
+    public const string ShellUnexpectedError = "shell.unexpectedError";
+    public const string ShellUnexpectedErrorDismiss = "shell.unexpectedError.dismiss";
     public const string SettingsTitle = "settings.title";
     public const string SettingsLocalOnly = "settings.localOnly";
     public const string SettingsConnection = "settings.connection";

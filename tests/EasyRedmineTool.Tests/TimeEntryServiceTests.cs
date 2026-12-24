@@ -396,7 +396,7 @@ public class TimeEntryServiceTests
             CreateException is null ? Task.FromResult(CreateResponse) : Task.FromException<HttpResponseMessage>(CreateException);
     }
 
-    private sealed class RecordingTicketService : ITicketService
+    internal sealed class RecordingTicketService : ITicketService
     {
         public int InvalidateCount { get; private set; }
 

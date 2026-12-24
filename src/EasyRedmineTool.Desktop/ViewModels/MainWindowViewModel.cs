@@ -9,12 +9,12 @@ using CommunityToolkit.Mvvm.Input;
 
 using EasyRedmineTool.Core;
 using EasyRedmineTool.Core.Configuration;
+using EasyRedmineTool.Core.Diagnostics;
 using EasyRedmineTool.Core.Localization;
 using EasyRedmineTool.Core.Services.Interfaces;
 using EasyRedmineTool.Core.ViewModels;
 
 using System;
-using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -109,7 +109,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         ApplyThemeFromSettings();
         ShowInitialView();
         TimeEntriesViewModel.ShowTimerReminder();
-        _ = CheckForUpdatesOnStartupAsync();
+        CheckForUpdatesOnStartupAsync().Forget();
     }
 
     public SettingsViewModel SettingsViewModel { get; }
@@ -223,20 +223,15 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        try
-        {
-            Process.Start(new ProcessStartInfo
-            {
-                FileName = UpdateReleaseUrl,
-                UseShellExecute = true,
-            });
-            UpdateOpenFailed = false;
-        }
-        catch (Exception)
-        {
-            UpdateOpenFailed = true;
-        }
+        UpdateOpenFailed = !RedmineLinks.TryOpen(UpdateReleaseUrl);
     }
+
+    /// <summary>An error nobody expected; the app goes on, but the last action may not have finished.</summary>
+    [ObservableProperty]
+    private bool hasUnexpectedError;
+
+    [RelayCommand]
+    private void DismissUnexpectedError() => HasUnexpectedError = false;
 
     [RelayCommand]
     private void DismissUpdateNotice()
@@ -263,7 +258,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         TimeEntriesViewModel.ClearFocusedIssue();
         TimeEntriesViewModel.ShowFavoritesOnly = true;
         TimeEntriesViewModel.ReloadFavorites();
-        _ = TimeEntriesViewModel.ReloadTodayBookedHoursAsync();
+        TimeEntriesViewModel.ReloadTodayBookedHoursAsync().Forget();
         ShowTimeEntries();
     }
 
@@ -271,7 +266,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     private void OpenTimer(int issueId)
     {
         TimeEntriesViewModel.SelectTimerTicket(issueId);
-        _ = TimeEntriesViewModel.ReloadTodayBookedHoursAsync();
+        TimeEntriesViewModel.ReloadTodayBookedHoursAsync().Forget();
         ShowTimeEntries();
     }
 
@@ -375,14 +370,14 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         TicketListViewModel.ReloadSettings();
         TimeEntriesViewModel.ClearFocusedIssue();
         TimeEntriesViewModel.ReloadFavorites();
-        _ = TimeEntriesViewModel.ReloadTodayBookedHoursAsync();
+        TimeEntriesViewModel.ReloadTodayBookedHoursAsync().Forget();
         ShowInitialView();
     }
 
     private void OnOpenTimeEntryFromSummary(object? sender, int issueId)
     {
         TimeEntriesViewModel.PrepareForIssue(issueId);
-        _ = TimeEntriesViewModel.ReloadTodayBookedHoursAsync();
+        TimeEntriesViewModel.ReloadTodayBookedHoursAsync().Forget();
         ShowTimeEntries();
     }
 
@@ -398,13 +393,13 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         if (HasUsableFavorites(settings))
         {
             TimeEntriesViewModel.ReloadFavorites();
-            _ = TimeEntriesViewModel.ReloadTodayBookedHoursAsync();
+            TimeEntriesViewModel.ReloadTodayBookedHoursAsync().Forget();
             ShowTimeEntries();
             return;
         }
 
         ShowTicketList();
-        _ = TimeEntriesViewModel.ReloadTodayBookedHoursAsync();
+        TimeEntriesViewModel.ReloadTodayBookedHoursAsync().Forget();
     }
 
     private static bool HasUsableFavorites(AppSettings settings) =>

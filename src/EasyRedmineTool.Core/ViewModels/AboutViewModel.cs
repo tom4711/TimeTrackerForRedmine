@@ -1,8 +1,10 @@
 namespace EasyRedmineTool.Core.ViewModels;
 
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-using System.Diagnostics;
+using EasyRedmineTool.Core.Diagnostics;
+using EasyRedmineTool.Core.Services;
 
 public partial class AboutViewModel : ViewModelBase
 {
@@ -14,13 +16,30 @@ public partial class AboutViewModel : ViewModelBase
 
     public IReadOnlyList<LibraryInfo> Libraries => AppInfo.Libraries;
 
+    internal string LogDirectory { get; init; } = AppSettingsService.DefaultLogDirectory;
+
+    /// <summary>The last link or folder could not be opened.</summary>
+    [ObservableProperty]
+    private bool openFailed;
+
     [RelayCommand]
-    private void OpenGitHub()
+    private void OpenGitHub() => OpenFailed = !RedmineLinks.TryOpen(AppInfo.GitHubUrl);
+
+    [RelayCommand]
+    private void OpenLogFolder()
     {
-        Process.Start(new ProcessStartInfo
+        try
         {
-            FileName = AppInfo.GitHubUrl,
-            UseShellExecute = true,
-        });
+            // Nothing may have been logged yet.
+            Directory.CreateDirectory(LogDirectory);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ErrorLog.Report(ex);
+            OpenFailed = true;
+            return;
+        }
+
+        OpenFailed = !RedmineLinks.TryOpen(LogDirectory);
     }
 }

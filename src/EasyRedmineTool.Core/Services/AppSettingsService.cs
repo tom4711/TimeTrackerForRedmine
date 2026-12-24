@@ -41,6 +41,9 @@ public sealed partial class AppSettingsService : IAppSettingsService
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         AppConstants.SettingsAppName, AppConstants.SettingsFileName);
 
+    /// <summary>Folder of the log files, next to the settings file (desktop).</summary>
+    public static string DefaultLogDirectory => Path.Combine(Path.GetDirectoryName(DefaultSettingsFilePath)!, "logs");
+
     internal AppSettingsService(string settingsFilePath, ILogger<AppSettingsService> logger)
         : this(settingsFilePath, logger, secretStore: null) { }
 

@@ -40,7 +40,7 @@ public class ConnectionTestService(IEasyRedmineApiClient apiClient, ILogger<Conn
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Verbindungstest fehlgeschlagen für {BaseUrl}.", request.BaseUrl);
+            _logger.LogError(ex, "Connection test failed.");
             return Result(false, TextKeys.ConnectionError, ex.Message);
         }
     }

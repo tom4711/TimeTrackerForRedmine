@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 
 using EasyRedmineTool.Core.Api;
 using EasyRedmineTool.Core.Configuration;
+using EasyRedmineTool.Core.Diagnostics;
 using EasyRedmineTool.Core.Localization;
 using EasyRedmineTool.Core.Models;
 using EasyRedmineTool.Core.Services.Interfaces;
@@ -213,7 +214,7 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
         IsApiKeyVisible = false;
         if (_appSettingsService.LastPersistenceError is not null) SetSaveStatus(SaveStatusKind.Persistence);
         ApplyWorkPreferences(_appSettingsService.Load());
-        _ = LoadDefaultActivityOptionsAsync();
+        LoadDefaultActivityOptionsAsync().Forget();
     }
 
     private void ApplyWorkPreferences(AppSettings settings)
@@ -314,8 +315,9 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
         {
             // Superseded by a newer load.
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            ErrorLog.Report(ex);
             // The list stays usable with the stored value; activities are optional here.
         }
     }
@@ -425,8 +427,9 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
             OnPropertyChanged(nameof(IsDemoWithoutPreviousConnection));
             return true;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            ErrorLog.Report(ex);
             SetSaveStatus(SaveStatusKind.SaveFailed);
             HasUnsavedChanges = true;
             return false;
@@ -442,7 +445,7 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
         if (!await PersistConnectionAsync()) return;
         await TestConnectionAsync();
         if (ConnectionState != true) return;
-        _ = LoadDefaultActivityOptionsAsync();
+        LoadDefaultActivityOptionsAsync().Forget();
         DemoStarted?.Invoke(this, EventArgs.Empty);
     }
 

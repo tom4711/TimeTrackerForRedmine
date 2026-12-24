@@ -56,7 +56,7 @@ public class TimeEntryService(
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Zeiteinträge konnten nicht geladen werden ({From:yyyy-MM-dd} bis {To:yyyy-MM-dd}).", from, to);
+            _logger.LogError(ex, "Time entries could not be loaded ({From:yyyy-MM-dd} to {To:yyyy-MM-dd}).", from, to);
             return new TimeEntryLoadResult
             {
                 Success = false,
@@ -125,7 +125,7 @@ public class TimeEntryService(
 
             if (response.IsSuccessStatusCode || response.StatusCode is HttpStatusCode.BadGateway or HttpStatusCode.GatewayTimeout)
             {
-                _logger.LogWarning("Zeiteintrag-Änderung ohne Bestätigung: {StatusCode} {ReasonPhrase}", (int)response.StatusCode, response.ReasonPhrase);
+                _logger.LogWarning("Time entry change was not confirmed: {StatusCode} {ReasonPhrase}", (int)response.StatusCode, response.ReasonPhrase);
                 return UnknownOutcome($"{(int)response.StatusCode} {response.ReasonPhrase}".Trim());
             }
 
@@ -133,7 +133,7 @@ public class TimeEntryService(
             if (issueId.HasValue)
             {
                 _logger.LogWarning(
-                    "Zeiteintrag für Issue {IssueId} fehlgeschlagen: {StatusCode} {ReasonPhrase}",
+                    "Time entry for issue {IssueId} failed: {StatusCode} {ReasonPhrase}",
                     issueId.Value,
                     (int)response.StatusCode,
                     response.ReasonPhrase);
@@ -141,7 +141,7 @@ public class TimeEntryService(
             else
             {
                 _logger.LogWarning(
-                    "Zeiteintrag-Änderung fehlgeschlagen: {StatusCode} {ReasonPhrase}",
+                    "Time entry change failed: {StatusCode} {ReasonPhrase}",
                     (int)response.StatusCode,
                     response.ReasonPhrase);
             }
@@ -158,11 +158,11 @@ public class TimeEntryService(
         {
             if (issueId.HasValue)
             {
-                _logger.LogError(ex, "Zeiteintrag für Issue {IssueId} konnte nicht verarbeitet werden.", issueId.Value);
+                _logger.LogError(ex, "Time entry for issue {IssueId} could not be processed.", issueId.Value);
             }
             else
             {
-                _logger.LogError(ex, "Zeiteintrag konnte nicht verarbeitet werden.");
+                _logger.LogError(ex, "Time entry could not be processed.");
             }
 
             return MayHaveReachedServer(ex)

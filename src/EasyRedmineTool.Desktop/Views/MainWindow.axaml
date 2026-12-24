@@ -205,9 +205,17 @@
         </Grid>
       </Border>
 
-      <Border Grid.Row="1" Classes="notice" Margin="32,12,32,0" IsVisible="{Binding HasPersistenceWarning}">
-        <TextBlock Text="{Binding PersistenceWarning}" />
-      </Border>
+      <StackPanel Grid.Row="1">
+        <Border Classes="notice" Margin="32,12,32,0" IsVisible="{Binding HasPersistenceWarning}">
+          <TextBlock Text="{Binding PersistenceWarning}" />
+        </Border>
+        <Border Classes="notice" Margin="32,12,32,0" IsVisible="{Binding HasUnexpectedError}">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <TextBlock Text="{Binding [shell.unexpectedError], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Classes="ghost compact" Content="{Binding [shell.unexpectedError.dismiss], Source={x:Static loc:UiText.Instance}, x:CompileBindings=False}" Command="{Binding DismissUnexpectedErrorCommand}" />
+          </Grid>
+        </Border>
+      </StackPanel>
 
       <Panel Grid.Row="2" ClipToBounds="True">
         <Grid IsVisible="{Binding IsSettingsVisible}">
