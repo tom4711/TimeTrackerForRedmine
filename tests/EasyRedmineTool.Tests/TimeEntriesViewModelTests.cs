@@ -181,9 +181,9 @@ public class TimeEntriesViewModelTests
         });
         context.TimeEntryService.Entries =
         [
-            new TimeEntryDto { Spent_On = RedmineDates.FormatSpentOn(DateTime.Today), Hours = 2.5 },
-            new TimeEntryDto { Spent_On = RedmineDates.FormatSpentOn(DateTime.Today), Hours = 1.25 },
-            new TimeEntryDto { Spent_On = RedmineDates.FormatSpentOn(DateTime.Today.AddDays(-1)), Hours = 8 }
+            new TimeEntryDto { SpentOn = RedmineDates.FormatSpentOn(DateTime.Today), Hours = 2.5 },
+            new TimeEntryDto { SpentOn = RedmineDates.FormatSpentOn(DateTime.Today), Hours = 1.25 },
+            new TimeEntryDto { SpentOn = RedmineDates.FormatSpentOn(DateTime.Today.AddDays(-1)), Hours = 8 }
         ];
 
         var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
@@ -209,8 +209,8 @@ public class TimeEntriesViewModelTests
             new TimeEntryDto
             {
                 Id = 10,
-                Issue_Id = 42,
-                Spent_On = RedmineDates.FormatSpentOn(DateTime.Today),
+                IssueId = 42,
+                SpentOn = RedmineDates.FormatSpentOn(DateTime.Today),
                 Hours = 1.5,
                 Activity = new TimeEntryActivityDto { Id = 3, Name = "Entwicklung" },
                 Comments = "Fix"
@@ -304,7 +304,7 @@ public class TimeEntriesViewModelTests
         });
         context.TimeEntryService.Entries =
         [
-            new TimeEntryDto { Id = 10, Issue_Id = 42, Spent_On = RedmineDates.FormatSpentOn(DateTime.Today), Hours = 1.5, Activity_Id = 7 }
+            new TimeEntryDto { Id = 10, IssueId = 42, SpentOn = RedmineDates.FormatSpentOn(DateTime.Today), Hours = 1.5, ActivityId = 7 }
         ];
         var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
         try
@@ -445,16 +445,16 @@ public class TimeEntriesViewModelTests
         });
         context.TimeEntryService.Entries =
         [
-            new TimeEntryDto { Id = 1, Issue_Id = 10, Spent_On = "2026-03-04", Hours = 2 },
+            new TimeEntryDto { Id = 1, IssueId = 10, SpentOn = "2026-03-04", Hours = 2 },
             new TimeEntryDto
             {
                 Id = 2,
-                Issue_Id = 20,
-                Spent_On = "2026-03-04",
+                IssueId = 20,
+                SpentOn = "2026-03-04",
                 Hours = 4,
                 Issue = new TimeEntryIssueDto { Id = 20, Subject = "Beta" }
             },
-            new TimeEntryDto { Id = 3, Issue_Id = 30, Spent_On = "2026-03-07", Hours = 1.5 }
+            new TimeEntryDto { Id = 3, IssueId = 30, SpentOn = "2026-03-07", Hours = 1.5 }
         ];
 
         var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
@@ -526,7 +526,7 @@ public class TimeEntriesViewModelTests
         });
         context.TimeEntryService.Entries =
         [
-            new TimeEntryDto { Id = 1, Issue_Id = 10, Spent_On = "2026-03-04", Hours = 2 }
+            new TimeEntryDto { Id = 1, IssueId = 10, SpentOn = "2026-03-04", Hours = 2 }
         ];
 
         var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
@@ -561,8 +561,8 @@ public class TimeEntriesViewModelTests
         });
         context.TimeEntryService.Entries =
         [
-            new TimeEntryDto { Id = 1, Issue_Id = 10, Spent_On = RedmineDates.FormatSpentOn(today), Hours = 2.5 },
-            new TimeEntryDto { Id = 2, Issue_Id = 30, Spent_On = RedmineDates.FormatSpentOn(today.AddDays(-30)), Hours = 8 }
+            new TimeEntryDto { Id = 1, IssueId = 10, SpentOn = RedmineDates.FormatSpentOn(today), Hours = 2.5 },
+            new TimeEntryDto { Id = 2, IssueId = 30, SpentOn = RedmineDates.FormatSpentOn(today.AddDays(-30)), Hours = 8 }
         ];
 
         var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
@@ -574,7 +574,7 @@ public class TimeEntriesViewModelTests
 
         context.TimeEntryService.Entries =
         [
-            new TimeEntryDto { Id = 3, Issue_Id = 10, Spent_On = "2026-03-04", Hours = 4 }
+            new TimeEntryDto { Id = 3, IssueId = 10, SpentOn = "2026-03-04", Hours = 4 }
         ];
         viewModel.SelectedRow!.SpentOn = new DateTime(2026, 3, 4);
         await viewModel.Week.LoadTask;
@@ -596,7 +596,7 @@ public class TimeEntriesViewModelTests
         });
         context.TimeEntryService.Entries =
         [
-            new TimeEntryDto { Id = 1, Issue_Id = 10, Spent_On = "2026-03-04", Hours = 2 }
+            new TimeEntryDto { Id = 1, IssueId = 10, SpentOn = "2026-03-04", Hours = 2 }
         ];
         var viewModel = new TimeEntriesViewModel(context.SettingsService, context.TimeEntryService, new RecordingLinkOpener());
         viewModel.ReloadFavorites();
@@ -780,8 +780,8 @@ public class TimeEntriesViewModelTests
                 _entries.Add(new TimeEntryDto
                 {
                     Id = 500 + _entries.Count,
-                    Issue_Id = request.IssueId,
-                    Spent_On = request.SpentOn,
+                    IssueId = request.IssueId,
+                    SpentOn = request.SpentOn,
                     Hours = request.Hours
                 });
             }

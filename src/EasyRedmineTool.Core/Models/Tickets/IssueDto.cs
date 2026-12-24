@@ -1,4 +1,4 @@
-﻿namespace EasyRedmineTool.Core.Models.Tickets;
+namespace EasyRedmineTool.Core.Models.Tickets;
 
 using System.Text.Json.Serialization;
 
@@ -12,10 +12,10 @@ public record IssueDto
     public NamedEntityDto? Tracker { get; init; }
 
     [JsonPropertyName("assigned_to")]
-    public NamedEntityDto? Assigned_To { get; init; }
+    public NamedEntityDto? AssignedTo { get; init; }
 
     [JsonPropertyName("due_date")]
-    public string? Due_Date { get; init; }
+    public string? DueDate { get; init; }
 
     public DateTime? LastTimeEntryOn { get; init; }
 }

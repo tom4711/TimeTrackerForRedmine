@@ -120,7 +120,7 @@ public partial class TodayTimeEntryRowViewModel : BookingFormViewModel
     public string HoursDisplay => UiFormats.Hours(_entry.Hours);
 
     public string ActivityName =>
-        _entry.Activity?.Name ?? UiText.Instance.Get(TextKeys.BookingActivityFallback, _entry.Activity_Id);
+        _entry.Activity?.Name ?? UiText.Instance.Get(TextKeys.BookingActivityFallback, _entry.ActivityId);
 
     public string CommentsDisplay =>
         string.IsNullOrWhiteSpace(_entry.Comments) ? "—" : _entry.Comments;
@@ -217,7 +217,7 @@ public partial class TodayTimeEntryRowViewModel : BookingFormViewModel
                 {
                     IssueId = IssueId,
                     Hours = parsedHours,
-                    SpentOn = _entry.Spent_On,
+                    SpentOn = _entry.SpentOn,
                     ActivityId = submittedActivity.Id,
                     Comments = submittedComments,
                     CustomFields = TimeEntryCustomFields.ToRequest(submittedFields).ToList()
@@ -230,8 +230,8 @@ public partial class TodayTimeEntryRowViewModel : BookingFormViewModel
                 _entry.Hours = parsedHours;
                 _entry.Comments = submittedComments;
                 _entry.Activity = submittedActivity;
-                _entry.Activity_Id = submittedActivity.Id;
-                _entry.Custom_Fields = submittedFields.Select(field => new TimeEntryCustomFieldValueDto
+                _entry.ActivityId = submittedActivity.Id;
+                _entry.CustomFields = submittedFields.Select(field => new TimeEntryCustomFieldValueDto
                 {
                     Id = field.Id, Name = field.Name, Value = field.Value
                 }).ToList();
@@ -346,7 +346,7 @@ public partial class TodayTimeEntryRowViewModel : BookingFormViewModel
         using var operation = _formLoad.Start();
         try
         {
-            await LoadFormAsync(IssueId, CachedTicket?.Project?.Id, operation.Token, _entry.Custom_Fields);
+            await LoadFormAsync(IssueId, CachedTicket?.Project?.Id, operation.Token, _entry.CustomFields);
         }
         catch (Exception) when (!operation.IsCurrent)
         {
@@ -360,7 +360,7 @@ public partial class TodayTimeEntryRowViewModel : BookingFormViewModel
     }
 
     protected override TimeEntryActivityDto? PickActivity(AppSettings current) =>
-        Activities.FirstOrDefault(activity => activity.Id == _entry.Activity_Id)
+        Activities.FirstOrDefault(activity => activity.Id == _entry.ActivityId)
         ?? Activities.FirstOrDefault(activity => activity.Id == _entry.Activity?.Id)
         ?? Activities.FirstOrDefault();
 }

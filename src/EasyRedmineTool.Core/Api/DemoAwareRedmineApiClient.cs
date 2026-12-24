@@ -26,9 +26,6 @@ public sealed class DemoAwareRedmineApiClient(IEasyRedmineApiClient server, IEas
         CancellationToken cancellationToken = default) =>
         For(connection).GetIssuesAsync(connection, assigneeFilter, statusKind, statusId, cancellationToken);
 
-    public Task<IReadOnlyList<IssueDto>> GetAllMyOpenIssuesAsync(RedmineConnection connection, CancellationToken cancellationToken = default) =>
-        For(connection).GetAllMyOpenIssuesAsync(connection, cancellationToken);
-
     public Task<IssueResponse?> GetIssueByIdAsync(RedmineConnection connection, int issueId, CancellationToken cancellationToken = default) =>
         For(connection).GetIssueByIdAsync(connection, issueId, cancellationToken);
 

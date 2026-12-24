@@ -61,8 +61,8 @@ public class WeeklySummaryViewModelTests
         [
             new TimeEntryDto
             {
-                Issue_Id = 1,
-                Spent_On = RedmineDates.FormatSpentOn(DateTime.Today),
+                IssueId = 1,
+                SpentOn = RedmineDates.FormatSpentOn(DateTime.Today),
                 Hours = 99
             }
         ];
@@ -70,8 +70,8 @@ public class WeeklySummaryViewModelTests
         [
             new TimeEntryDto
             {
-                Issue_Id = 2,
-                Spent_On = RedmineDates.FormatSpentOn(DateTime.Today),
+                IssueId = 2,
+                SpentOn = RedmineDates.FormatSpentOn(DateTime.Today),
                 Hours = 2
             }
         ];
@@ -101,8 +101,8 @@ public class WeeklySummaryViewModelTests
         [
             new TimeEntryDto
             {
-                Issue_Id = 1,
-                Spent_On = RedmineDates.FormatSpentOn(DateTime.Today),
+                IssueId = 1,
+                SpentOn = RedmineDates.FormatSpentOn(DateTime.Today),
                 Hours = 4
             }
         ];
@@ -150,8 +150,8 @@ public class WeeklySummaryViewModelTests
         });
         context.TimeEntryService.NextEntries =
         [
-            new TimeEntryDto { Issue_Id = 1, Spent_On = RedmineDates.FormatSpentOn(DateTime.Today), Hours = 3 },
-            new TimeEntryDto { Issue_Id = 2, Spent_On = RedmineDates.FormatSpentOn(DateTime.Today), Hours = 1 }
+            new TimeEntryDto { IssueId = 1, SpentOn = RedmineDates.FormatSpentOn(DateTime.Today), Hours = 3 },
+            new TimeEntryDto { IssueId = 2, SpentOn = RedmineDates.FormatSpentOn(DateTime.Today), Hours = 1 }
         ];
 
         var viewModel = new WeeklySummaryViewModel(context.SettingsService, context.TimeEntryService);
@@ -189,8 +189,8 @@ public class WeeklySummaryViewModelTests
             });
             context.TimeEntryService.NextEntries =
             [
-                new TimeEntryDto { Issue_Id = 1, Spent_On = RedmineDates.FormatSpentOn(DateTime.Today), Hours = 3.5 },
-                new TimeEntryDto { Issue_Id = 2, Spent_On = RedmineDates.FormatSpentOn(DateTime.Today), Hours = 1 }
+                new TimeEntryDto { IssueId = 1, SpentOn = RedmineDates.FormatSpentOn(DateTime.Today), Hours = 3.5 },
+                new TimeEntryDto { IssueId = 2, SpentOn = RedmineDates.FormatSpentOn(DateTime.Today), Hours = 1 }
             ];
             var viewModel = new WeeklySummaryViewModel(context.SettingsService, context.TimeEntryService);
             var quarterLabel = viewModel.CurrentQuarterLabel;

@@ -11,7 +11,7 @@ public static class WeeklySummaryBuilder
         IReadOnlyDictionary<int, string> ticketSubjectsById)
     {
         return entries
-            .Select(entry => new { Entry = entry, Date = RedmineDates.TryParseSpentOn(entry.Spent_On) })
+            .Select(entry => new { Entry = entry, Date = RedmineDates.TryParseSpentOn(entry.SpentOn) })
             .Where(x => x.Date.HasValue)
             .GroupBy(x => new
             {

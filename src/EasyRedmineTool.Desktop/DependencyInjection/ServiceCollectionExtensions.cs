@@ -1,4 +1,4 @@
-﻿namespace EasyRedmineTool.Desktop.DependencyInjection;
+namespace EasyRedmineTool.Desktop.DependencyInjection;
 
 using EasyRedmineTool.Core.DependencyInjection;
 using EasyRedmineTool.Core.Services;

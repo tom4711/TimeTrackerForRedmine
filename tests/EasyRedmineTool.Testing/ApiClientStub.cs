@@ -26,11 +26,6 @@ public class ApiClientStub : IEasyRedmineApiClient
         CancellationToken cancellationToken = default) =>
         throw new NotSupportedException("This test does not expect the request.");
 
-    public virtual Task<IReadOnlyList<IssueDto>> GetAllMyOpenIssuesAsync(
-        RedmineConnection connection,
-        CancellationToken cancellationToken = default) =>
-        throw new NotSupportedException("This test does not expect the request.");
-
     public virtual Task<IssueResponse?> GetIssueByIdAsync(
         RedmineConnection connection,
         int issueId,

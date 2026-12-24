@@ -60,8 +60,8 @@ public class SeriesBookingViewModelTests
         [
             new TimeEntryDto
             {
-                Issue_Id = 42,
-                Spent_On = RedmineDates.FormatSpentOn(tuesday),
+                IssueId = 42,
+                SpentOn = RedmineDates.FormatSpentOn(tuesday),
                 Hours = 1
             }
         ];
@@ -289,7 +289,7 @@ public class SeriesBookingViewModelTests
         context.TimeEntryService.CreateResult = request =>
         {
             if (context.TimeEntryService.CreatedRequests.Count == 1) return Task.FromResult(new TimeEntryOperationResult { Success = true });
-            if (entryArrived) context.TimeEntryService.Entries = [.. context.TimeEntryService.Entries, new TimeEntryDto { Issue_Id = 42, Spent_On = request.SpentOn, Hours = 2 }];
+            if (entryArrived) context.TimeEntryService.Entries = [.. context.TimeEntryService.Entries, new TimeEntryDto { IssueId = 42, SpentOn = request.SpentOn, Hours = 2 }];
             return Task.FromResult(new TimeEntryOperationResult { Outcome = TimeEntryOutcome.Unknown, Message = "timeout" });
         };
         viewModel.Comments = "Notiz";
@@ -622,7 +622,7 @@ public class SeriesBookingViewModelTests
             viewModel.Hours = "2.5";
             context.TimeEntryService.Entries =
             [
-                new TimeEntryDto { Issue_Id = 42, Spent_On = RedmineDates.FormatSpentOn(new DateTime(2026, 10, 27)), Hours = 1 }
+                new TimeEntryDto { IssueId = 42, SpentOn = RedmineDates.FormatSpentOn(new DateTime(2026, 10, 27)), Hours = 1 }
             ];
             await viewModel.RefreshPreviewCommand.ExecuteAsync(null);
             var planned = viewModel.Preview.CalendarCells.Single(cell => cell.Date == new DateTime(2026, 10, 26));
@@ -881,7 +881,7 @@ public class SeriesBookingViewModelTests
             {
                 Entries = [.. Entries, new TimeEntryDto
                 {
-                    Issue_Id = request.IssueId, Spent_On = request.SpentOn, Hours = request.Hours
+                    IssueId = request.IssueId, SpentOn = request.SpentOn, Hours = request.Hours
                 }];
             }
             return result;

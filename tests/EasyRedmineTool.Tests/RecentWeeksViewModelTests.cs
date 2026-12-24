@@ -105,8 +105,8 @@ public class RecentWeeksViewModelTests
 
     private static TimeEntryDto Entry(DateTime day, double hours) => new()
     {
-        Issue_Id = 1,
-        Spent_On = RedmineDates.FormatSpentOn(day),
+        IssueId = 1,
+        SpentOn = RedmineDates.FormatSpentOn(day),
         Hours = hours
     };
 

@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <!-- The iOS app is AOT-compiled: trimming/AOT analyzers flag reflection-based JSON and similar APIs. -->

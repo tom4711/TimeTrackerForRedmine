@@ -120,7 +120,7 @@ public partial class WeekOverviewViewModel : ViewModelBase, IDisposable
             if (result.Success)
             {
                 _entries = result.Entries.Where(entry =>
-                    RedmineDates.TryParseSpentOn(entry.Spent_On) is { } date &&
+                    RedmineDates.TryParseSpentOn(entry.SpentOn) is { } date &&
                     date >= week && date <= week.AddDays(6)).ToList();
                 _error = LocalizedMessage.None;
                 IsLoaded = true;
@@ -163,7 +163,7 @@ public partial class WeekOverviewViewModel : ViewModelBase, IDisposable
         var settings = _appSettingsService.Load();
         var dailyTarget = WorkTargets.DailyTargetHours(settings.WeeklyTargetHours);
         var byDay = _entries
-            .Select(entry => (Date: RedmineDates.TryParseSpentOn(entry.Spent_On), entry.Hours))
+            .Select(entry => (Date: RedmineDates.TryParseSpentOn(entry.SpentOn), entry.Hours))
             .Where(item => item.Date.HasValue)
             .GroupBy(item => item.Date!.Value)
             .ToDictionary(group => group.Key, group => Math.Round(group.Sum(item => item.Hours), 2));

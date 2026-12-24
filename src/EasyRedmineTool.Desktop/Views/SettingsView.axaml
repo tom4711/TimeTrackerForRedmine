@@ -3,7 +3,6 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:vm="using:EasyRedmineTool.Core.ViewModels"
     xmlns:loc="using:EasyRedmineTool.Core.Localization"
-    xmlns:conv="using:EasyRedmineTool.UI.Converters"
     xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
     x:Class="EasyRedmineTool.Desktop.Views.SettingsView"
     x:DataType="vm:SettingsViewModel">
@@ -155,8 +154,8 @@
                         ItemsSource="{Binding DefaultActivityOptions}"
                         SelectedItem="{Binding SelectedDefaultActivity}">
                 <ComboBox.ItemTemplate>
-                  <DataTemplate x:DataType="x:String">
-                    <TextBlock Text="{Binding ., Converter={x:Static conv:ActivityOptionLabelConverter.Instance}}" />
+                  <DataTemplate x:DataType="vm:ActivityOption">
+                    <TextBlock Text="{Binding Label}" />
                   </DataTemplate>
                 </ComboBox.ItemTemplate>
               </ComboBox>

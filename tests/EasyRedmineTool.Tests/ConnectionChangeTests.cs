@@ -12,7 +12,7 @@ public class ConnectionChangeTests
 
     private readonly BookingLifecycleTests.ControlledTimeService _service = new()
     {
-        Entries = [new() { Id = 10, Issue_Id = 42, Hours = 1, Spent_On = RedmineDates.FormatSpentOn(DateTime.Today) }]
+        Entries = [new() { Id = 10, IssueId = 42, Hours = 1, SpentOn = RedmineDates.FormatSpentOn(DateTime.Today) }]
     };
 
     private void SwitchConnection() => _settings.Value = _settings.Value with

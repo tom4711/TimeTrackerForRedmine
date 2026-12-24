@@ -15,7 +15,7 @@ public static class BookingWeek
         var byDay = new Dictionary<DateTime, List<TimeEntryDto>>();
         foreach (var entry in entries)
         {
-            var spentOn = RedmineDates.TryParseSpentOn(entry.Spent_On);
+            var spentOn = RedmineDates.TryParseSpentOn(entry.SpentOn);
             if (spentOn is not { } day)
             {
                 continue;

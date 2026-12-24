@@ -46,11 +46,11 @@ public sealed class DemoModeTests
         var closed = await demo.GetIssuesAsync(DemoMode.Connection, TicketAssigneeFilter.All, TicketStatusFilterKind.Closed, cancellationToken: ct);
 
         Assert.True(myOpen.Count >= 5);
-        Assert.All(myOpen, issue => Assert.Equal(DemoRedmineApiClient.DemoUserId, issue.Assigned_To?.Id));
-        Assert.All(myOpen, issue => Assert.False(issue.Status?.Is_Closed));
-        Assert.All(unassigned, issue => Assert.Null(issue.Assigned_To));
+        Assert.All(myOpen, issue => Assert.Equal(DemoRedmineApiClient.DemoUserId, issue.AssignedTo?.Id));
+        Assert.All(myOpen, issue => Assert.False(issue.Status?.IsClosed));
+        Assert.All(unassigned, issue => Assert.Null(issue.AssignedTo));
         Assert.NotEmpty(unassigned);
-        Assert.All(closed, issue => Assert.True(issue.Status?.Is_Closed));
+        Assert.All(closed, issue => Assert.True(issue.Status?.IsClosed));
         Assert.NotEmpty(closed);
     }
 
@@ -61,10 +61,10 @@ public sealed class DemoModeTests
 
         var entries = await demo.GetAllMyTimeEntriesAsync(DemoMode.Connection, Today.AddDays(-30), Today, CancellationToken.None);
 
-        var days = entries.Select(e => RedmineDates.TryParseSpentOn(e.Spent_On)!.Value).Distinct().ToList();
+        var days = entries.Select(e => RedmineDates.TryParseSpentOn(e.SpentOn)!.Value).Distinct().ToList();
         Assert.Equal(11, days.Count);
         Assert.DoesNotContain(days, d => d.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday);
-        Assert.Equal(2.5, entries.Where(e => e.Spent_On == RedmineDates.FormatSpentOn(Today)).Sum(e => e.Hours));
+        Assert.Equal(2.5, entries.Where(e => e.SpentOn == RedmineDates.FormatSpentOn(Today)).Sum(e => e.Hours));
         Assert.All(entries, e => Assert.False(string.IsNullOrEmpty(e.Issue?.Subject)));
         Assert.All(entries, e => Assert.False(string.IsNullOrEmpty(e.Activity?.Name)));
     }

@@ -36,11 +36,6 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
         return result?.User.Id;
     }
 
-    public Task<IReadOnlyList<IssueDto>> GetAllMyOpenIssuesAsync(
-        RedmineConnection connection,
-        CancellationToken cancellationToken = default) =>
-        GetIssuesAsync(connection, TicketAssigneeFilter.Me, TicketStatusFilterKind.Open, cancellationToken: cancellationToken);
-
     public async Task<IReadOnlyList<StatusDto>> GetIssueStatusesAsync(
         RedmineConnection connection,
         CancellationToken cancellationToken = default)
@@ -51,7 +46,7 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
         await EnsureSuccessAsync(response, endpoint, cancellationToken);
 
         var result = await ReadAsync(response, RedmineJson.Context.IssueStatusListResponse, endpoint, cancellationToken);
-        return result?.Issue_Statuses ?? [];
+        return result?.IssueStatuses ?? [];
     }
 
     public async Task<IReadOnlyList<IssueDto>> GetIssuesAsync(
@@ -64,7 +59,7 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
         return await GetAllPagesAsync<IssueDto>("issues.json", issue => issue.Id, async offset =>
         {
             var page = await GetIssuesPageAsync(connection, assigneeFilter, statusKind, statusId, PageLimit, offset, cancellationToken);
-            return (page?.Issues ?? [], page?.Total_Count ?? 0, page?.Offset ?? 0, page?.Limit ?? 0);
+            return (page?.Issues ?? [], page?.TotalCount ?? 0, page?.Offset ?? 0, page?.Limit ?? 0);
         });
     }
 
@@ -143,7 +138,7 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
         return await GetAllPagesAsync<TimeEntryDto>("time_entries.json", entry => entry.Id, async offset =>
         {
             var page = await GetMyTimeEntriesPageAsync(connection, from, to, PageLimit, offset, cancellationToken);
-            return (page?.Time_Entries ?? [], page?.Total_Count ?? 0, page?.Offset ?? 0, page?.Limit ?? 0);
+            return (page?.TimeEntries ?? [], page?.TotalCount ?? 0, page?.Offset ?? 0, page?.Limit ?? 0);
         });
     }
 
@@ -202,7 +197,7 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
             }
 
             offset += issues.Count;
-            if (issues.Count == 0 || offset >= batch.Length || offset >= (result?.Total_Count ?? 0) || batch.All(issuesById.ContainsKey))
+            if (issues.Count == 0 || offset >= batch.Length || offset >= (result?.TotalCount ?? 0) || batch.All(issuesById.ContainsKey))
             {
                 return;
             }
@@ -349,10 +344,10 @@ public class EasyRedmineApiClient(HttpClient httpClient, ILogger<EasyRedmineApiC
 
             hadSuccessfulResponse = true;
             var result = await ReadAsync(response, RedmineJson.Context.TimeEntriesListResponse, endpoint, cancellationToken);
-            var entry = result?.Time_Entries?.FirstOrDefault();
-            if (entry?.Custom_Fields is { Count: > 0 })
+            var entry = result?.TimeEntries?.FirstOrDefault();
+            if (entry?.CustomFields is { Count: > 0 })
             {
-                return entry.Custom_Fields;
+                return entry.CustomFields;
             }
         }
 

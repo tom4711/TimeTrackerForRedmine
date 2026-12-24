@@ -1,4 +1,4 @@
-﻿namespace EasyRedmineTool.Desktop;
+namespace EasyRedmineTool.Desktop;
 
 using Avalonia;
 

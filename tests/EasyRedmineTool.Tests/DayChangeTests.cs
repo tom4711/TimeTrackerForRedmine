@@ -23,8 +23,8 @@ public class DayChangeTests
         {
             Entries =
             [
-                new() { Id = 1, Issue_Id = 42, Hours = 5, Spent_On = RedmineDates.FormatSpentOn(Wednesday) },
-                new() { Id = 2, Issue_Id = 42, Hours = 2, Spent_On = RedmineDates.FormatSpentOn(Thursday) }
+                new() { Id = 1, IssueId = 42, Hours = 5, SpentOn = RedmineDates.FormatSpentOn(Wednesday) },
+                new() { Id = 2, IssueId = 42, Hours = 2, SpentOn = RedmineDates.FormatSpentOn(Thursday) }
             ]
         };
         var clock = new ManualClock(new DateTimeOffset(2026, 12, 23, 23, 59, 0, TimeSpan.Zero));
