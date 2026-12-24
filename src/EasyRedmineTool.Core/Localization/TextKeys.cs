@@ -305,10 +305,6 @@ public static class TextKeys
     public const string SeriesBookMany = "series.book.many";
     public const string SeriesConfirmOne = "series.confirm.one";
     public const string SeriesConfirmMany = "series.confirm.many";
-    public const string SeriesSummaryNone = "series.summary.none";
-    public const string SeriesSummaryOne = "series.summary.one";
-    public const string SeriesSummaryMany = "series.summary.many";
-    public const string SeriesSummaryConflicts = "series.summary.conflicts";
     public const string SeriesConfirmEntries = "series.confirm.entries";
     public const string SeriesConfirmPeriod = "series.confirm.period";
     public const string SeriesConfirmTicket = "series.confirm.ticket";

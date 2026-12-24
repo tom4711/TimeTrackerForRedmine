@@ -21,7 +21,7 @@ public sealed class SeriesBookingDatePickerTests
         var uiCulture = CultureInfo.CurrentUICulture;
         UiLanguages.Use("de");
         var settings = new MemorySettings(new AppSettings());
-        using var viewModel = new SeriesBookingViewModel(settings, new TimeEntryServiceStub());
+        using var viewModel = new SeriesBookingViewModel(settings, new TimeEntryServiceStub(), new(new TimeEntryServiceStub()));
         viewModel.FromDate = new DateTime(2026, 12, 3);
         viewModel.ToDate = new DateTime(2026, 12, 3);
         var view = new SeriesBookingView { DataContext = viewModel };
