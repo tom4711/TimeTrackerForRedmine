@@ -24,9 +24,20 @@ persönlichen Daten übertragen.
 
 ## Löschen
 
-Wenn du die App löschst, werden alle lokal gespeicherten Daten entfernt. Den API-Schlüssel kannst du außerdem jederzeit
-in den Einstellungen leeren und in Redmine (Mein Konto → API-Zugriffsschlüssel) neu erzeugen. Für Daten auf deinem
-Redmine-Server ist dessen Betreiber verantwortlich.
+**API-Schlüssel:** Leere ihn in den Einstellungen und speichere, bevor du die App löschst. Damit wird er auch aus dem
+Schlüsselbund bzw. der Anmeldeinformationsverwaltung entfernt; sonst kann er dort nach dem Löschen der App erhalten
+bleiben. In Redmine kannst du ihn jederzeit neu erzeugen (Mein Konto → API-Zugriffsschlüssel), der alte wird dann ungültig.
+
+**iPhone:** Mit der App werden auch ihre übrigen lokal gespeicherten Daten entfernt.
+
+**Desktop:** Einstellungen und zwischengespeicherte Tickets bleiben nach dem Löschen der App erhalten, bis du den Ordner
+`EasyRedmineTool` selbst löschst:
+
+- macOS: `~/Library/Application Support/EasyRedmineTool`
+- Windows: `%AppData%\EasyRedmineTool`
+- Linux: `~/.config/EasyRedmineTool` (je nach System)
+
+Für Daten auf deinem Redmine-Server ist dessen Betreiber verantwortlich.
 
 ## Kontakt
 
