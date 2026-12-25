@@ -1,14 +1,15 @@
 # Datenschutzerklärung – Time Tracker for Redmine (iOS, macOS, Windows, Linux)
 
-Stand: 2. Dezember 2026
+Stand: 25. Dezember 2026
 
 Time Tracker for Redmine ist ein Werkzeug, mit dem du Zeiten in **deinem eigenen** Redmine- bzw. Easy-Redmine-Server buchst.
 
 ## Welche Daten verarbeitet die App?
 
 - **Redmine-Adresse und API-Schlüssel**, die du selbst einträgst. Der API-Schlüssel wird auf dem iPhone im
-  iOS-Schlüsselbund gespeichert (nur auf diesem Gerät, ohne iCloud-Synchronisierung), auf dem Desktop in der lokalen
-  Einstellungsdatei.
+  iOS-Schlüsselbund gespeichert (nur auf diesem Gerät, ohne iCloud-Synchronisierung), auf dem Mac im Schlüsselbund und
+  unter Windows in der Anmeldeinformationsverwaltung (Desktop-App ab Version 0.18.0). Unter Linux und in älteren
+  Desktop-Versionen steht er unverschlüsselt in der lokalen Einstellungsdatei.
 - **Tickets, Aktivitäten und Zeitbuchungen**, die die App von deinem Redmine-Server lädt bzw. dort anlegt. Ein Teil davon
   (z. B. Favoriten und zuletzt geladene Tickets) wird lokal auf dem Gerät zwischengespeichert.
 
