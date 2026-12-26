@@ -20,11 +20,16 @@ public sealed record AppSettings
     public IReadOnlyList<int> LastLoadedTicketIds { get => Connection.LastLoadedTicketIds; init => Connection = Connection with { LastLoadedTicketIds = value }; }
     public IReadOnlyList<TimeEntryCustomFieldDefault> TimeEntryCustomFieldDefaults { get => Connection.TimeEntryCustomFieldDefaults; init => Connection = Connection with { TimeEntryCustomFieldDefaults = value }; }
     public IReadOnlyList<WorkTimerState> WorkTimers { get => Connection.WorkTimers; init => Connection = Connection with { WorkTimers = value }; }
+    public TeamBoardSelection TeamBoard { get => Connection.TeamBoard; init => Connection = Connection with { TeamBoard = value }; }
 
     /// <summary>Tickets of the active connection.</summary>
     public IReadOnlyList<IssueDto> CachedTickets { get; init => field = [.. value ?? []]; } = [];
 
     public bool IsDarkMode { get; init; }
+
+    /// <summary>The team board is optional, so the menu stays short for everyone who does not need it.</summary>
+    public bool IsTeamBoardEnabled { get; init; }
+
     public string UiLanguage { get; init => field = value ?? string.Empty; } = string.Empty;
 
     public TicketAssigneeFilter TicketLoadAssigneeFilter { get; init; } = TicketAssigneeFilter.Me;

@@ -1,0 +1,198 @@
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:EasyRedmineTool.Core.ViewModels"
+    xmlns:ui="using:EasyRedmineTool.UI"
+    xmlns:loc="using:EasyRedmineTool.Core.Localization"
+    xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+    x:Class="EasyRedmineTool.Desktop.Views.TeamBoardView"
+    x:DataType="vm:TeamBoardViewModel">
+  <UserControl.Styles>
+    <Style Selector="Border.board-column">
+      <Setter Property="Width" Value="280" />
+      <Setter Property="Padding" Value="10,12,10,4" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Background" Value="{DynamicResource AppSubtleBackgroundBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Border.board-card">
+      <Setter Property="Margin" Value="0,0,0,8" />
+      <Setter Property="Padding" Value="12,10" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="ListBoxItem:pointerover Border.board-card, ListBoxItem:selected Border.board-card">
+      <Setter Property="BorderBrush" Value="{DynamicResource AppAccentBrush}" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="Auto,Auto,*" Margin="32,28,32,24">
+    <!-- Header -->
+    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="0,0,0,14">
+      <StackPanel Grid.Column="0" Spacing="4">
+        <TextBlock Classes="page-title" Text="{ui:Text {x:Static loc:TextKeys.BoardTitle}}" />
+        <TextBlock Classes="page-subtitle" Text="{ui:Text {x:Static loc:TextKeys.BoardSubtitle}}" TextWrapping="Wrap" />
+        <TextBlock Classes="caption"
+                   Text="{Binding StatusMessage}"
+                   AutomationProperties.LiveSetting="Polite"
+                   TextWrapping="Wrap" />
+      </StackPanel>
+      <Button Grid.Column="1"
+              Classes="primary"
+              VerticalAlignment="Bottom"
+              IsEnabled="{Binding !IsBusy}"
+              Command="{Binding ReloadCommand}">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <materialIcons:MaterialIcon Kind="Refresh" />
+          <TextBlock VerticalAlignment="Center" Text="{ui:Text {x:Static loc:TextKeys.BoardReload}}" />
+        </StackPanel>
+      </Button>
+    </Grid>
+
+    <!-- What the board shows -->
+    <Expander Grid.Row="1"
+              Margin="0,0,0,14"
+              HorizontalAlignment="Stretch"
+              Header="{ui:Text {x:Static loc:TextKeys.BoardConfigure}}"
+              IsExpanded="{Binding IsConfigurationOpen}">
+      <Grid ColumnDefinitions="3*,2*" ColumnSpacing="24">
+        <Grid Grid.Column="0" RowDefinitions="Auto,Auto,Auto,140" RowSpacing="8">
+          <StackPanel Grid.Row="0" Spacing="2">
+            <TextBlock Classes="card-title" Text="{ui:Text {x:Static loc:TextKeys.BoardProjects}}" />
+            <TextBlock Classes="caption" Text="{ui:Text {x:Static loc:TextKeys.BoardProjectsHint}}" TextWrapping="Wrap" />
+          </StackPanel>
+          <Grid Grid.Row="1" ColumnDefinitions="*,*,Auto" ColumnSpacing="8">
+            <ComboBox Grid.Column="0"
+                      HorizontalAlignment="Stretch"
+                      PlaceholderText="{ui:Text {x:Static loc:TextKeys.BoardFilterField}}"
+                      AutomationProperties.Name="{ui:Text {x:Static loc:TextKeys.BoardFilterField}}"
+                      ItemsSource="{Binding FilterFields}"
+                      SelectedItem="{Binding SelectedFilterField}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate><TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" /></DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <ComboBox Grid.Column="1"
+                      HorizontalAlignment="Stretch"
+                      PlaceholderText="{ui:Text {x:Static loc:TextKeys.BoardFilterValue}}"
+                      AutomationProperties.Name="{ui:Text {x:Static loc:TextKeys.BoardFilterValue}}"
+                      IsEnabled="{Binding !!FilterValues.Count}"
+                      ItemsSource="{Binding FilterValues}"
+                      SelectedItem="{Binding SelectedFilterValue}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate><TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" /></DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <Button Grid.Column="2"
+                    Classes="secondary"
+                    Content="{ui:Text {x:Static loc:TextKeys.BoardFilterClear}}"
+                    Command="{Binding ClearFilterCommand}" />
+          </Grid>
+          <TextBlock Grid.Row="2" Classes="caption" Text="{Binding ProjectCountText}" />
+          <ListBox Grid.Row="3" Classes="plain" ItemsSource="{Binding Projects}">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:TeamBoardProjectViewModel">
+                <CheckBox Content="{Binding Name}" IsChecked="{Binding IsSelected}" />
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Grid>
+
+        <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*" RowSpacing="8">
+          <StackPanel Grid.Row="0" Spacing="2">
+            <TextBlock Classes="card-title" Text="{ui:Text {x:Static loc:TextKeys.BoardTickets}}" />
+            <TextBlock Classes="caption" Text="{ui:Text {x:Static loc:TextKeys.BoardTicketsHint}}" TextWrapping="Wrap" />
+          </StackPanel>
+          <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBox Grid.Column="0"
+                     PlaceholderText="{ui:Text {x:Static loc:TextKeys.TicketsIdPlaceholder}}"
+                     AutomationProperties.Name="{ui:Text {x:Static loc:TextKeys.TicketsIdAutomation}}"
+                     Text="{Binding TicketIdToAdd}">
+              <TextBox.KeyBindings>
+                <KeyBinding Gesture="Enter" Command="{Binding AddTicketCommand}" />
+              </TextBox.KeyBindings>
+            </TextBox>
+            <Button Grid.Column="1"
+                    Classes="secondary"
+                    IsEnabled="{Binding !IsBusy}"
+                    Content="{ui:Text {x:Static loc:TextKeys.TicketsAdd}}"
+                    Command="{Binding AddTicketCommand}" />
+          </Grid>
+          <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl ItemsSource="{Binding ExtraTickets}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:TeamBoardTicketViewModel">
+                  <CheckBox IsChecked="{Binding IsSelected}">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                      <TextBlock Grid.Column="0" FontWeight="SemiBold" Text="{Binding IdLabel}" />
+                      <TextBlock Grid.Column="1" Text="{Binding Subject}" TextTrimming="CharacterEllipsis" />
+                    </Grid>
+                  </CheckBox>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Grid>
+      </Grid>
+    </Expander>
+
+    <!-- Board -->
+    <TextBlock Grid.Row="2"
+               Classes="caption"
+               Margin="4,8"
+               Text="{ui:Text {x:Static loc:TextKeys.BoardEmpty}}"
+               TextWrapping="Wrap"
+               IsVisible="{Binding IsEmpty}" />
+    <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" AllowAutoHide="False">
+      <ItemsControl ItemsSource="{Binding Columns}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="12" /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:TeamBoardColumn">
+            <Border Classes="board-column">
+              <Grid RowDefinitions="Auto,*" RowSpacing="10">
+                <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="4,0">
+                  <TextBlock Grid.Column="0" FontWeight="SemiBold" VerticalAlignment="Center" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                  <Border Grid.Column="1" Classes="status-pill">
+                    <TextBlock Text="{Binding Count}" />
+                  </Border>
+                </Grid>
+                <TextBlock Grid.Row="1" Classes="caption" Margin="4,0" Text="{ui:Text {x:Static loc:TextKeys.BoardColumnEmpty}}" IsVisible="{Binding IsEmpty}" />
+                <ListBox Grid.Row="1"
+                         Classes="plain"
+                         AutomationProperties.Name="{Binding Title}"
+                         ItemsSource="{Binding Cards}"
+                         IsVisible="{Binding !IsEmpty}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         DoubleTapped="OnCardDoubleTapped">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:TeamBoardCard">
+                      <Border Classes="board-card" ToolTip.Tip="{ui:Text {x:Static loc:TextKeys.BoardCardTooltip}}">
+                        <StackPanel Spacing="6">
+                          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                            <TextBlock Grid.Column="0" Classes="caption" FontWeight="SemiBold" Text="{Binding IdLabel}" />
+                            <TextBlock Grid.Column="1" Classes="caption" HorizontalAlignment="Right" Text="{Binding Tracker}" TextTrimming="CharacterEllipsis" />
+                          </Grid>
+                          <TextBlock FontWeight="SemiBold" Text="{Binding Subject}" TextWrapping="Wrap" />
+                          <TextBlock Classes="caption" Text="{Binding Project}" TextTrimming="CharacterEllipsis" />
+                          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <TextBlock Grid.Column="0" Classes="caption" Text="{Binding Assignee}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="1" Classes="caption" Text="{Binding Due}" />
+                          </Grid>
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

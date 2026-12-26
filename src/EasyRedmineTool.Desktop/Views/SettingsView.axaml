@@ -166,6 +166,17 @@
         </StackPanel>
       </Border>
 
+      <!-- Optional pages -->
+      <Border Classes="card" Padding="20">
+        <StackPanel Spacing="12">
+          <TextBlock Text="{ui:Text {x:Static loc:TextKeys.SettingsOptional}}" FontSize="16" FontWeight="SemiBold" />
+          <StackPanel Spacing="4">
+            <CheckBox Content="{ui:Text {x:Static loc:TextKeys.SettingsTeamBoard}}" IsChecked="{Binding IsTeamBoardEnabled}" />
+            <TextBlock Classes="caption" Text="{ui:Text {x:Static loc:TextKeys.SettingsTeamBoardHint}}" TextWrapping="Wrap" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
       <!-- Storage -->
       <Border Classes="card" Padding="16,14">
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
