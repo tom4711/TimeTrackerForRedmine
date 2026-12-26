@@ -3,13 +3,18 @@ namespace EasyRedmineTool.Core.Services;
 using EasyRedmineTool.Core;
 using EasyRedmineTool.Core.Api;
 using EasyRedmineTool.Core.Configuration;
+using EasyRedmineTool.Core.Models.Projects;
 using EasyRedmineTool.Core.Models.TimeEntries;
 using EasyRedmineTool.Core.Models.Tickets;
 using EasyRedmineTool.Core.Services.Interfaces;
 
+using System.Collections.Concurrent;
+using System.Net;
+
 public class TicketService(IEasyRedmineApiClient apiClient, TimeProvider? clock = null) : ITicketService
 {
     public const int DefaultTimeEntryLookbackMonths = TicketLoadFilterDefaults.DefaultTimeEntryLookbackMonths;
+    private const int MaxConcurrentProjects = 4;
     private static readonly TimeSpan TimeEntryCacheTtl = TimeSpan.FromMinutes(5);
 
     public static int NormalizeTimeEntryLookbackMonths(int months) =>
@@ -91,6 +96,46 @@ public class TicketService(IEasyRedmineApiClient apiClient, TimeProvider? clock 
         RedmineConnection connection,
         CancellationToken cancellationToken = default) =>
         _apiClient.GetIssueStatusesAsync(connection, cancellationToken);
+
+    public Task<IssueDetailsDto?> GetIssueDetailsAsync(
+        RedmineConnection connection,
+        int issueId,
+        CancellationToken cancellationToken = default) =>
+        _apiClient.GetIssueDetailsAsync(connection, issueId, cancellationToken);
+
+    public Task<IReadOnlyList<IssueDto>> GetIssuesByIdsAsync(
+        RedmineConnection connection,
+        IReadOnlyList<int> issueIds,
+        CancellationToken cancellationToken = default) =>
+        _apiClient.GetIssuesByIdsAsync(connection, issueIds, cancellationToken);
+
+    public Task<IReadOnlyList<ProjectDto>> GetProjectsAsync(
+        RedmineConnection connection,
+        CancellationToken cancellationToken = default) =>
+        _apiClient.GetProjectsAsync(connection, cancellationToken);
+
+    public async Task<IReadOnlyDictionary<int, IReadOnlyList<IssueDto>>> GetTicketsByProjectAsync(
+        RedmineConnection connection,
+        IReadOnlyList<int> projectIds,
+        CancellationToken cancellationToken = default)
+    {
+        var result = new ConcurrentDictionary<int, IReadOnlyList<IssueDto>>();
+        var options = new ParallelOptions { MaxDegreeOfParallelism = MaxConcurrentProjects, CancellationToken = cancellationToken };
+        await Parallel.ForEachAsync(projectIds.Distinct(), options, async (projectId, token) =>
+        {
+            try
+            {
+                var tickets = await _apiClient.GetProjectIssuesAsync(connection, projectId, token);
+                // Servers that do not know the subproject filter also send tickets of subprojects.
+                result[projectId] = tickets.Where(ticket => ticket.Project is null || ticket.Project.Id == projectId).ToList();
+            }
+            catch (RedmineApiException ex) when (ex.StatusCode is (int)HttpStatusCode.Forbidden or (int)HttpStatusCode.NotFound)
+            {
+                // For example a project without ticket tracking; the caller sees that it is missing.
+            }
+        });
+        return result;
+    }
 
     internal static DateTime GetTimeEntryFetchFrom(DateTime to, int lookbackMonths) =>
         to.AddMonths(-NormalizeTimeEntryLookbackMonths(lookbackMonths));

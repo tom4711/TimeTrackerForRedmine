@@ -24,6 +24,7 @@ public enum MainPage
 {
     Settings,
     TicketList,
+    TeamBoard,
     TimeEntries,
     WeeklySummary,
     SeriesBooking,
@@ -41,7 +42,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(
-        nameof(IsSettingsVisible), nameof(IsTicketListVisible), nameof(IsTimeEntriesVisible),
+        nameof(IsSettingsVisible), nameof(IsTicketListVisible), nameof(IsTeamBoardVisible), nameof(IsTimeEntriesVisible),
         nameof(IsWeeklySummaryVisible), nameof(IsSeriesBookingVisible), nameof(IsAboutVisible))]
     private MainPage currentPage;
 
@@ -72,6 +73,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     public MainWindowViewModel(
         SettingsViewModel settingsViewModel,
         TicketListViewModel ticketListViewModel,
+        TeamBoardViewModel teamBoardViewModel,
         TimeEntriesViewModel timeEntriesViewModel,
         WeeklySummaryViewModel weeklySummaryViewModel,
         SeriesBookingViewModel seriesBookingViewModel,
@@ -82,6 +84,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     {
         SettingsViewModel = settingsViewModel;
         TicketListViewModel = ticketListViewModel;
+        TeamBoardViewModel = teamBoardViewModel;
         TimeEntriesViewModel = timeEntriesViewModel;
         WeeklySummaryViewModel = weeklySummaryViewModel;
         SeriesBookingViewModel = seriesBookingViewModel;
@@ -104,6 +107,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
 
     public SettingsViewModel SettingsViewModel { get; }
     public TicketListViewModel TicketListViewModel { get; }
+    public TeamBoardViewModel TeamBoardViewModel { get; }
     public TimeEntriesViewModel TimeEntriesViewModel { get; }
     public WeeklySummaryViewModel WeeklySummaryViewModel { get; }
     public SeriesBookingViewModel SeriesBookingViewModel { get; }
@@ -112,6 +116,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
 
     public bool IsSettingsVisible => CurrentPage == MainPage.Settings;
     public bool IsTicketListVisible => CurrentPage == MainPage.TicketList;
+    public bool IsTeamBoardVisible => CurrentPage == MainPage.TeamBoard;
     public bool IsTimeEntriesVisible => CurrentPage == MainPage.TimeEntries;
     public bool IsWeeklySummaryVisible => CurrentPage == MainPage.WeeklySummary;
     public bool IsSeriesBookingVisible => CurrentPage == MainPage.SeriesBooking;
@@ -194,6 +199,13 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     {
         TicketListViewModel.ReloadSettings();
         CurrentPage = MainPage.TicketList;
+    }
+
+    [RelayCommand]
+    private void OpenTeamBoard()
+    {
+        TeamBoardViewModel.LoadAsync().Forget();
+        CurrentPage = MainPage.TeamBoard;
     }
 
     [RelayCommand]
@@ -331,6 +343,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
 
         SettingsViewModel.Dispose();
         TicketListViewModel.Dispose();
+        TeamBoardViewModel.Dispose();
         TimeEntriesViewModel.Dispose();
         WeeklySummaryViewModel.Dispose();
         SeriesBookingViewModel.Dispose();

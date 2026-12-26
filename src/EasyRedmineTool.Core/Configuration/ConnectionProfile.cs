@@ -12,6 +12,8 @@ public sealed record ConnectionProfile
     /// <summary>Running and paused work timers.</summary>
     public IReadOnlyList<WorkTimerState> WorkTimers { get; init => field = [.. value ?? []]; } = [];
 
+    public TeamBoardSelection TeamBoard { get; init => field = value ?? new(); } = new();
+
     public bool IsConfigured => BaseUrl.Length > 0 || ApiKey.Length > 0;
 
     public RedmineConnection ToConnection() => new(BaseUrl, ApiKey);

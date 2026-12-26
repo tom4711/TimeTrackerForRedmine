@@ -32,6 +32,7 @@ public static class ServiceCollectionExtensions
 
         services.AddTransient(provider => new AboutViewModel(provider.GetRequiredService<ILinkOpener>(), LibraryVersions.All));
         services.AddTransient<MainWindowViewModel>();
+        services.AddTransient<TeamBoardViewModel>();
         services.AddTransient<WeeklySummaryViewModel>();
         services.AddTransient<SeriesBookingViewModel>();
 
