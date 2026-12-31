@@ -1,14 +1,15 @@
 Time Tracker for Redmine auf macOS starten
 ==========================================
 
-1. ZIP entpacken
-2. „Time Tracker for Redmine.app“ per Doppelklick starten
+1. TimeTrackerForRedmine-*-osx-universal.dmg öffnen
+2. „Time Tracker for Redmine.app“ auf den Ordner „Programme“ (Applications) ziehen
+3. Image auswerfen, dann die App aus Programme starten
    (signiert + notarized + stapled — kein Gatekeeper-„Papierkorb“-Dialog)
 
 Einstellungen/API-Schlüssel:
   ~/Library/Application Support/EasyRedmineTool/settings.json
   (Ordnername vom früheren Projektnamen, bleibt für bestehende Installationen)
 
-Universal Binary (Apple Silicon + Intel): TimeTrackerForRedmine-*-osx-universal.zip
+Universal Binary (Apple Silicon + Intel): TimeTrackerForRedmine-*-osx-universal.dmg
 
 Details: docs/MACOS_SIGNING.md
