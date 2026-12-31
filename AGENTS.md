@@ -4,13 +4,7 @@
 
 OpenBoard ist die zentrale Aufgabenliste. Code, Issues und PRs bleiben auf GitHub, die Karte verlinkt dorthin. Kürzel dieses Projekts: RED (im Board „Time Tracker for Redmine“). Es ist noch ein Pilot: keine Zugangsdaten, Bank-, Steuer- oder privaten Daten eintragen.
 
-Zugriff: Agenten schreiben nur auf dem iMac („iMac von Thomas“), per MCP (falls eingerichtet) oder so:
-
-```sh
-OPENBOARD_ACTOR=claude "$HOME/Applications/OpenBoard Pilot.app/Contents/Helpers/openboard" --store "$HOME/Library/Application Support/OpenBoard Pilot/client/store.sqlite" tasks RED
-```
-
-Codex setzt `OPENBOARD_ACTOR=codex`. `--store` nie weglassen, sonst landet alles in einem anderen, leeren Board. Den Ordner „server“ daneben nicht anfassen, er gehört zum Sync. `help` zeigt alle Befehle. Auf dem MacBook Pro gibt es dieselben Pfade, dort aber nur lesen.
+Zugriff: Agenten schreiben nur auf dem iMac, per MCP oder mit dem Befehl aus der lokalen Codex-Anleitung. Codex setzt dabei `OPENBOARD_ACTOR=codex`, Claude `OPENBOARD_ACTOR=claude`. `--store` nie weglassen, sonst landet alles in einem anderen, leeren Board. Den Server-Ordner von OpenBoard nicht anfassen, er gehört zum Sync. `help` zeigt alle Befehle. Auf anderen Rechnern nur lesen.
 
 Ablauf:
 
@@ -21,7 +15,7 @@ Ablauf:
 5. „Done“ erst, wenn es wirklich fertig ist, bei Code nach dem Merge. Wartet es auf Thomas: Frage in die Notiz, Karte mit `release` freigeben, Label auf `wer:thomas`.
 6. Nichts löschen, nur archivieren. Eine Karte ist keine Freigabe für Merge, Release oder Veröffentlichung.
 
-Board nicht beschreibbar (Cloud, MacBook Pro, anderer Rechner, App-Pfad fehlt): Normal weiterarbeiten, keinen eigenen Zugang bauen und nicht behaupten, das Board sei aktuell. Vorher offene PRs und Issues auf Doppelarbeit prüfen. Die letzte Antwort endet mit:
+Board nicht beschreibbar (Cloud, anderer Rechner, App fehlt): Normal weiterarbeiten, keinen eigenen Zugang bauen und nicht behaupten, das Board sei aktuell. Vorher offene PRs und Issues auf Doppelarbeit prüfen. Die letzte Antwort endet mit:
 
 `Board-Nachtrag: [Karte oder „neu“, Projekt] | [Status] | [wer] | [was passiert ist] | [PR oder Issue]`
 
