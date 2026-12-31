@@ -18,7 +18,7 @@ on:
         type: string
         default: all
       sign_macos:
-        description: Build a signed and notarized app bundle for macOS
+        description: Build a signed, notarized, and stapled macOS DMG
         type: boolean
         default: false
       retention_days:
@@ -210,24 +210,39 @@ jobs:
           chmod +x scripts/macos-sign-notarize.sh
           scripts/macos-sign-notarize.sh "publish/osx-universal"
 
-      - name: Create ZIP archive
+      - name: Create, sign, and notarize DMG
+        if: inputs.sign_macos
         env:
-          SIGNED: ${{ inputs.sign_macos }}
+          APPLE_CERTIFICATE_BASE64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
         run: |
           set -euo pipefail
-          cd publish/osx-universal
-          if [[ "$SIGNED" == "true" ]]; then
-            cp ../../docs/macos-starten.txt .
-            zip -ry "../../${PACKAGE}.zip" "Time Tracker for Redmine.app" macos-starten.txt
-          else
-            zip -ry "../../${PACKAGE}.zip" .
+          if [[ -z "${APPLE_CERTIFICATE_BASE64}" || -z "${APPLE_API_KEY_BASE64}" ]]; then
+            echo "::error::macOS signing secrets missing. See docs/MACOS_SIGNING.md"
+            exit 1
           fi
+          chmod +x scripts/macos-create-dmg.sh
+          scripts/macos-create-dmg.sh \
+            "publish/osx-universal/Time Tracker for Redmine.app" \
+            "${PACKAGE}.dmg"
+          echo "PACKAGE_FILE=${PACKAGE}.dmg" >> "$GITHUB_ENV"
+
+      - name: Create ZIP archive
+        if: inputs.sign_macos == false
+        run: |
+          set -euo pipefail
+          (cd publish/osx-universal && zip -ry "../../${PACKAGE}.zip" .)
+          echo "PACKAGE_FILE=${PACKAGE}.zip" >> "$GITHUB_ENV"
 
       - name: Upload build artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ env.PACKAGE }}
-          path: ${{ env.PACKAGE }}.zip
+          path: ${{ env.PACKAGE_FILE }}
           if-no-files-found: error
           retention-days: ${{ inputs.retention_days }}
 
